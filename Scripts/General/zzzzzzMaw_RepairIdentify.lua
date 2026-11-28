@@ -23,9 +23,17 @@
 -- affix rewards, very old loot) keep rolling at their plain item level. Refining
 -- an item in Pandora's Cube rewrites the field and clears its counters.
 --
--- Clicking an item no longer repairs or identifies it (the two checks below run
--- after zzMAW-Skills.lua's and always say no). A hireling with the identifying
--- profession still identifies everything, now on the same tick.
+-- Artifacts are 100x their level for the identify chance (not for repair): about
+-- one rest or a long session in the bag; shops still identify them.
+--
+-- Clicking an item in your bags no longer repairs or identifies it. Right-clicking
+-- an unidentified item in an open chest or on the ground gives it ONE try, with the
+-- same chance: if it fails, the item has a failed identify and gets no more tries
+-- outside the bags (take it, and the background rolls go on, or leave it). Artifacts
+-- carry no counter, so their one try is remembered for the session.
+-- MAW's identify hireling identifies everything, now on the tick and on that
+-- right-click. The Merge's own hireling professions (Global/NPCFollowersSkills.lua,
+-- which loads after this file) still let their items be clicked.
 -- In Austerity this replaces the auto-repair in zzMAW-Skills.lua, which skips Austerity.
 
 MawRepairIdentify = MawRepairIdentify or {}
@@ -35,6 +43,7 @@ R.REPAIR_GROWTH = 1.25
 R.IDENTIFY_GROWTH = 2
 R.REPAIR_MAX = 7		-- failed repairs before the item needs a shop (3 bits)
 R.IDENTIFY_MAX = 3		-- failed identifies before the item needs a shop (2 bits)
+R.ARTIFACT_IDENTIFY_MULT = 100	-- artifacts: item level x this for the identify chance
 
 local MARKER = 0x40000000
 local REPAIR_SHIFT, REPAIR_MASK = 25, 7
@@ -70,6 +79,15 @@ function R.itemLevel(it)
 		L = total
 	end
 	return math.max(L, 1)
+end
+
+-- the level used for an identify roll
+function R.identifyLevel(it, fails)
+	local L = R.itemLevel(it)*R.IDENTIFY_GROWTH^(fails or 0)
+	if IsArtifactItem and IsArtifactItem(it) then
+		L = L*R.ARTIFACT_IDENTIFY_MULT
+	end
+	return L
 end
 
 function R.chance(es, level)
@@ -148,7 +166,7 @@ function R.tickItem(it, repairers, identifiers, hireling, out)
 			it.Identified = true
 			out[#out + 1] = "Identified " .. name(it)
 		elseif identifies < R.IDENTIFY_MAX and #identifiers > 0 then
-			local level = R.itemLevel(it)*R.IDENTIFY_GROWTH^identifies
+			local level = R.identifyLevel(it, identifies)
 			if anySuccess(identifiers, level) then
 				it.Identified = true
 				out[#out + 1] = "Identified " .. name(it)
@@ -201,9 +219,70 @@ function events.CanRepairItem(t)
 	end
 end
 
+-- is this item record in one of the party's inventories?
+local function inPartyBags(it)
+	local p = it["?ptr"]
+	for i = 0, Party.High do
+		local items = Party[i].Items
+		for k = 1, items.High do
+			if items[k]["?ptr"] == p then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local triedThisSession = {}	-- items without a counter (artifacts): one try each
+
+-- the one try outside the bags; true when the item ends up identified
+function R.tryOutsideBags(it, key)
+	local repairs, identifies = R.counters(it)
+	if identifies ~= nil and identifies > 0 then
+		return false
+	end
+	if identifies == nil and triedThisSession[key] then
+		return false
+	end
+	if identifyHireling() then
+		it.Identified = true
+		Game.ShowStatusText("Identified " .. name(it))
+		return true
+	end
+	local identifiers = rollers(const.Skills.IdentifyItem)
+	if #identifiers == 0 then
+		return false	-- nobody can try: nothing used up
+	end
+	if anySuccess(identifiers, R.identifyLevel(it, 0)) then
+		it.Identified = true
+		Game.ShowStatusText("Identified " .. name(it))
+		return true
+	end
+	if identifies ~= nil then
+		R.setCounters(it, repairs, 1)
+	else
+		triedThisSession[key] = true
+	end
+	Game.ShowStatusText("Couldn't identify " .. name(it) .. ": take it or leave it")
+	return false
+end
+
+-- right-click: one try in an open chest or on the ground, never in the bags
 function events.CanIdentifyItem(t)
-	if vars.AusterityMode then
-		t.CanIdentify = false
+	if not vars.AusterityMode then
+		return
+	end
+	local it = t.Item
+	t.CanIdentify = it ~= nil and it.Identified == true
+	if not it or it.Number == 0 or it.Identified then
+		return
+	end
+	local outside = t.Object ~= nil
+		or (Game.CurrentScreen == const.Screens.Chest and not inPartyBags(it))
+	if outside then
+		local key = (t.ObjectIndex and ("object " .. t.ObjectIndex) or tostring(it["?ptr"]))
+			.. " " .. tostring(Map and Map.Name) .. " " .. it.Number
+		t.CanIdentify = R.tryOutsideBags(it, key)
 	end
 end
 
@@ -220,5 +299,5 @@ function R.report(it)
 	return string.format("item level %d, failed repairs %s, failed identifies %s | best repair ES %d: %.0f%% | best identify ES %d: %.0f%%",
 		L, tostring(repairs), tostring(identifies),
 		rep, 100*R.chance(rep, L*R.REPAIR_GROWTH^(repairs or 0)),
-		idf, 100*R.chance(idf, L*R.IDENTIFY_GROWTH^(identifies or 0)))
+		idf, 100*R.chance(idf, R.identifyLevel(it, identifies)))
 end
