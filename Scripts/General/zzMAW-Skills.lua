@@ -20,6 +20,23 @@ function events.LoadMap(wasInGame)
 		end
 	end
 end
+--Austerity: raising a skill past 3/6/9 grants the next mastery the class allows
+local masteryRequirement={3,6,9}
+function events.Action(t)
+    if t.Action==121 and vars.AusterityMode then
+        local skill=t.Param
+        local pl=Party[Game.CurrentPlayer]
+        local s,m=SplitSkill(Skillz.get(pl,skill))
+        local currentSkill=s
+        if pl.SkillPoints>s then
+            currentSkill=currentSkill+1
+        end
+        if masteryRequirement[m] and currentSkill>masteryRequirement[m] and Skillz.MasteryLimit(pl,skill)>m then
+            Skillz.set(pl,skill,JoinSkill(s, m+1))
+        end
+    end
+end
+
 
 -- weapon base recovery bonuses
 baseRecovery =
