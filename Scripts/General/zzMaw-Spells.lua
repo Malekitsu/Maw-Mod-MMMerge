@@ -263,7 +263,7 @@ function events.PlayerCastSpell(t)
 	end
 	
 	--heroism
-	if t.SpellId==const.Spells.Heroism and not vars.MAWSETTINGS.buffRework=="ON" then
+	if t.SpellId==const.Spells.Heroism and vars.MAWSETTINGS.buffRework~="ON" then
 		if not t.RemoteData then
 			t.Skill = 0
 			local s,m = SplitSkill(t.Player:GetSkill(const.Skills.Spirit))
@@ -421,7 +421,7 @@ function events.PlayerCastSpell(t)
 	end
 	
 	--REGENERATION
-	if t.SpellId==71 and not vars.MAWSETTINGS.buffRework=="ON" then
+	if t.SpellId==71 and vars.MAWSETTINGS.buffRework~="ON" then
 		if not t.RemoteData then
 			RunNextTick(function()
 				regenerationCasted={true,t.Skill,t.Mastery}
@@ -498,7 +498,7 @@ function events.PlayerCastSpell(t)
 	end
 	
 	--protection from Magic, no need for online code
-	if t.SpellId==75 and not vars.MAWSETTINGS.buffRework=="ON" then
+	if t.SpellId==75 and vars.MAWSETTINGS.buffRework~="ON" then
 		local s,m = SplitSkill(t.Player:GetSkill(const.Skills.Body))
 		if m>=4 then
 			t.Skill=10
@@ -1100,7 +1100,7 @@ schoolToBuff={
 }
 
 function elementalBuffs()
-	if not vars.MAWSETTINGS.buffRework=="ON" then
+	if vars.MAWSETTINGS.buffRework~="ON" then
 		--buffs to apply
 		for i=0, Party.High do
 			local pl=Party[i]
@@ -1133,13 +1133,13 @@ function elementalBuffs()
 					end
 				end
 			end
-		end
-		--vampire night preservation
-		local race=Game.CharacterPortraits[pl.Face].Race
-		if race==const.Race.Vampire then
-			local hour=Game.Time%const.Day/const.Hour
-			if (hour>21 or hour<5 or  Map.IndoorOrOutdoor==1) and Map.Name~="7d25.blv" then
-				pl.SpellBuffs[const.PlayerBuff.Preservation].ExpireTime=math.max(Game.Time+const.Minute*5, pl.SpellBuffs[const.PlayerBuff.Preservation].ExpireTime)
+			--vampire night preservation (inside the loop: it needs this pl)
+			local race=Game.CharacterPortraits[pl.Face].Race
+			if race==const.Race.Vampire then
+				local hour=Game.Time%const.Day/const.Hour
+				if (hour>21 or hour<5 or  Map.IndoorOrOutdoor==1) and Map.Name~="7d25.blv" then
+					pl.SpellBuffs[const.PlayerBuff.Preservation].ExpireTime=math.max(Game.Time+const.Minute*5, pl.SpellBuffs[const.PlayerBuff.Preservation].ExpireTime)
+				end
 			end
 		end
 		if Party.High==0 then
