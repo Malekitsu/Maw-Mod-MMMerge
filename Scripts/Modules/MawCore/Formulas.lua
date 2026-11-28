@@ -246,9 +246,9 @@ end
 --   heals:  base x focusHealBaseScale(a) + school x scaling x focusHealDiceScale(a)
 --   mana:   (cost^(a/focusCostDiv + focusCostAdd) + a^focusFlatPow/focusFlatDiv) x (1 - 0.125m)
 Formulas.focusBasePow     = 3.5
-Formulas.focusBaseDiv     = 5000
-Formulas.focusDicePow     = 2.5
-Formulas.focusDiceDiv     = 280
+Formulas.focusBaseDiv     = 2180	--a middle spell (base 3k, average roll k) is about 1/3 base
+Formulas.focusDicePow     = 3	--A^3/2260: same as A^2.5/358 at Ascension 40, lower before
+Formulas.focusDiceDiv     = 2260
 Formulas.focusHealBasePow = 2.5
 Formulas.focusHealBaseDiv = 100
 Formulas.focusHealDicePow = 2.5
