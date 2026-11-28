@@ -1340,8 +1340,11 @@ function events.PlayerAttacked(t)
 	end
 end
 
---AUTOREPAIR
+--AUTOREPAIR (Austerity: zzzzzzMaw_RepairIdentify.lua repairs and identifies by skill rolls instead)
 function events.Regeneration(t)
+	if vars.AusterityMode then
+		return
+	end
 	repair=0
 	for i=0,Party.High do
 		v=Party[i]
