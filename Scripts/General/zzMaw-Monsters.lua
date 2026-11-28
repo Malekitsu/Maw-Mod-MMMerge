@@ -3749,7 +3749,7 @@ function mawTick_TurnbasedMoveLimit()
 			elseif Game.TurnBasedPhase==3 then
 				local dist=getDistance(turnBaseStartPositionX, turnBaseStartPositionY, Party.Z)
 				if dist>370 then
-					Game.TurnBasedPhase=1
+					Game.TurnBasedState.PartyMoveTimeLeft=0
 				end
 			end
 		end
