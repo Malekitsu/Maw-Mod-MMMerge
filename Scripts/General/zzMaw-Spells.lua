@@ -2131,7 +2131,27 @@ function events.CalcSpellDamage(t)
 end
 
 
-function ascendSpellDamage(skill, mastery, spell, index)
+--spells that borrow another spell's numbers (lifedrain and souldrinker copies)
+local spellAlias={[200]=111, [201]=99}
+
+--trained level of the spell's own school, without item bonuses: it sets how much each
+--die is worth, while t.Skill (items included) still sets how many dice are rolled.
+--No player or no school (racial spells) returns nil, which counts as an even split.
+local function trainedSchoolSkill(spell, index)
+	local pl
+	if index then
+		pl=Party.PlayersArray[index]
+	elseif Game.CurrentPlayer and Game.CurrentPlayer>=0 and Game.CurrentPlayer<=Party.High then
+		pl=Party[Game.CurrentPlayer]
+	end
+	local id=spellAlias[spell] or spell
+	if not pl or id<1 or id>99 then
+		return nil
+	end
+	return (SplitSkill(pl.Skills[12+math.floor((id-1)/11)]))
+end
+
+function ascendSpellDamage(skill, mastery, spell, index, school)
 	--empower spell buff
 	local empowerMult=1
 	if vars.MAWSETTINGS.buffRework=="ON" and vars.mawbuff[28] then
@@ -2143,8 +2163,20 @@ function ascendSpellDamage(skill, mastery, spell, index)
 	diceMax=spellPowers[spell].diceMax*empowerMult
 	damageAdd=spellPowers[spell].dmgAdd*empowerMult
 	
-	diceMax=diceMax*MawCore.Formulas.spellDiceScale(skill)*MawCore.Formulas.spellDamageMult
-	damageAdd=damageAdd*MawCore.Formulas.spellAddScale(skill)*MawCore.Formulas.spellDamageMult
+	local F=MawCore.Formulas
+	if school==nil then
+		school=trainedSchoolSkill(spell, index)
+	end
+	diceMax=diceMax*F.spellDiceScale(skill, school)*F.spellDamageMult
+	damageAdd=damageAdd*F.spellAddScale(skill)*F.spellDamageMult
+	
+	--cheap-spell boost on the flat part and the dice. Only the top of the dice range
+	--scales, so the top also gets (boost-1)*diceMin: the average roll then gets the
+	--full boost, (diceMin + diceMax*boost + (boost-1)*diceMin)/2 = boost*(diceMin+diceMax)/2
+	local costOf=spellPowers[spellAlias[spell] or spell]
+	local boost=F.spellCheapBoost(skill, costOf and costOf.cost and costOf.cost[4])
+	damageAdd=damageAdd*boost
+	diceMax=diceMax*boost+(boost-1)*diceMin
 		
 	diceMin, diceMax, damageAdd = round(diceMin), round(diceMax), round(damageAdd)
 	return diceMin, diceMax, damageAdd
