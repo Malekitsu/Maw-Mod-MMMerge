@@ -236,6 +236,53 @@ function Formulas.spellCheapBoost(a, cost)
 	return R/((R - 1)*A.boostDecay^a + 1)
 end
 
+-- Focused Ascension: a character whose TRAINED Ascension is above their TRAINED
+-- Meditation casts with these curves (isAscensionFocused in zzMaw-Spells.lua).
+-- Base and dice grow separately so that on an ideal spell (base 3k, k per school
+-- point, school = Ascension) the base stays about 1/7 of the damage. Mana puts the
+-- spell's own cost in the exponent: cheap spells stay castable, expensive ones
+-- price themselves out. Cast time keeps the normal 1.015^a slowdown.
+--   damage: 0.7 x (dmgAdd x focusBaseScale(a) + school x die x focusDiceScale(a))
+--   heals:  base x focusHealBaseScale(a) + school x scaling x focusHealDiceScale(a)
+--   mana:   (cost^(a/focusCostDiv + focusCostAdd) + a^focusFlatPow/focusFlatDiv) x (1 - 0.125m)
+Formulas.focusBasePow     = 3.5
+Formulas.focusBaseDiv     = 5000
+Formulas.focusDicePow     = 2.5
+Formulas.focusDiceDiv     = 280
+Formulas.focusHealBasePow = 2.5
+Formulas.focusHealBaseDiv = 100
+Formulas.focusHealDicePow = 2.5
+Formulas.focusHealDiceDiv = 1000
+Formulas.focusHealDrift   = 0.997
+Formulas.focusCostDiv     = 25
+Formulas.focusCostAdd     = 1.2
+Formulas.focusFlatPow     = 3.25
+Formulas.focusFlatDiv     = 500
+
+function Formulas.focusBaseScale(a)
+	return 1 + a^Formulas.focusBasePow/Formulas.focusBaseDiv
+end
+
+function Formulas.focusDiceScale(a)
+	return 1 + a^Formulas.focusDicePow/Formulas.focusDiceDiv
+end
+
+function Formulas.focusHealBaseScale(a)
+	return (1 + a^Formulas.focusHealBasePow/Formulas.focusHealBaseDiv)*Formulas.focusHealDrift^a
+end
+
+function Formulas.focusHealDiceScale(a)
+	return (1 + a^Formulas.focusHealDicePow/Formulas.focusHealDiceDiv)*Formulas.focusHealDrift^a
+end
+
+--focused mana cost of a spell whose normal base cost is `cost`, before Personality
+function Formulas.focusMana(cost, a, m)
+	if not cost or cost <= 0 then
+		return 0
+	end
+	return (cost^(a/Formulas.focusCostDiv + Formulas.focusCostAdd) + a^Formulas.focusFlatPow/Formulas.focusFlatDiv)*(1 - 0.125*(m or 0))
+end
+
 -- Ascension curves for healing spells (ascendHealingValues) and the
 -- mana cost of damage / control spells (ascendSpellCosts / ascendCCSpellCosts)
 function Formulas.healScalingScale(s)
