@@ -244,7 +244,8 @@ end
 -- price themselves out. Cast time keeps the normal 1.015^a slowdown.
 --   damage: 0.7 x (dmgAdd x focusBaseScale(a) + school x die x focusDiceScale(a))
 --   heals:  base x focusHealBaseScale(a) + school x scaling x focusHealDiceScale(a)
---   mana:   (cost^(a/focusCostDiv + focusCostAdd) + a^focusFlatPow/focusFlatDiv) x (1 - 0.125m)
+--   mana:   (cost^(a/focusCostDiv + focusCostAdd) + a^focusFlatPow/focusFlatDiv
+--            + max(cost - focusCostRankOffset, 0) x a) x (1 - 0.125m)
 Formulas.focusBasePow     = 3.5
 Formulas.focusBaseDiv     = 2180	--a middle spell (base 3k, average roll k) is about 1/3 base
 Formulas.focusDicePow     = 3	--A^3/2260: same as A^2.5/358 at Ascension 40, lower before
@@ -276,11 +277,14 @@ function Formulas.focusHealDiceScale(a)
 end
 
 --focused mana cost of a spell whose normal base cost is `cost`, before Personality
+Formulas.focusCostRankOffset = 2	--(cost - 2) x rank: burst isn't free at low rank; 2-mana spells pay nothing extra
+
 function Formulas.focusMana(cost, a, m)
 	if not cost or cost <= 0 then
 		return 0
 	end
-	return (cost^(a/Formulas.focusCostDiv + Formulas.focusCostAdd) + a^Formulas.focusFlatPow/Formulas.focusFlatDiv)*(1 - 0.125*(m or 0))
+	return (cost^(a/Formulas.focusCostDiv + Formulas.focusCostAdd) + a^Formulas.focusFlatPow/Formulas.focusFlatDiv
+		+ math.max(cost - Formulas.focusCostRankOffset, 0)*a)*(1 - 0.125*(m or 0))
 end
 
 -- Ascension curves for healing spells (ascendHealingValues) and the
