@@ -557,8 +557,9 @@ local function tooltipStatCompare(t)
 			local pl=Party[i]
 			local hp=pl.HP
 			local sp=pl.SP
-			local maxHP=vars.currentHPPool[i]
-			local maxSP=vars.currentManaPool[i]
+			--the pools only exist with Buff Rework on
+			local maxHP=vars.currentHPPool and vars.currentHPPool[i]
+			local maxSP=vars.currentManaPool and vars.currentManaPool[i]
 			local playerIndex=pl:GetIndex()
 			local oldDPS1, oldDPS2, oldDPS3, oldVitality=calcPowerVitality(pl)
 			--substitute item
@@ -645,8 +646,8 @@ local function tooltipStatCompare(t)
 			if GetLegendaryAffix(t.Item)==32 then
 				buffManaLock()
 			end
-			vars.currentHPPool[i]=maxHP
-			vars.currentManaPool[i]=maxSP
+			if vars.currentHPPool then vars.currentHPPool[i]=maxHP end
+			if vars.currentManaPool then vars.currentManaPool[i]=maxSP end
 		end
 	end
 end

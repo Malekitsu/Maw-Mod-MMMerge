@@ -405,7 +405,7 @@ local function stage_massDistortion(t)
 
 			mult=3.33*(1+lvl/75)
 			if mon.NameId>=220 and mon.NameId<300 then
-				mult=mult*2*(1+mon.Level/80)
+				mult=mult*2*(1+lvl/80)	--the real level: mon.Level stops at 255
 			end
 		else
 			mult=massHPMULT[Game.BolsterAmount] or 1
@@ -413,7 +413,7 @@ local function stage_massDistortion(t)
 		if vars.AusterityMode then
 			mult=mult*4
 		end
-		t.Result=t.Result/mult^0.5*math.max(1, (mon.Level/250)^2)
+		t.Result=t.Result/mult^0.5*math.max(1, (lvl/250)^2)
 	end
 	
 end
