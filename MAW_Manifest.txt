@@ -320,6 +320,7 @@ Scripts/Modules/MawCore/Skills.lua
 Scripts/Modules/MawCore/SkillsUI.lua
 Scripts/Modules/MawCore/SkillTooltip.lua
 Scripts/Modules/MawCore/SpecialItems.lua
+Scripts/Modules/MawCore/Spellstrike.lua
 Scripts/Modules/MawCore/Sync.lua
 Scripts/Modules/MawCore/Tooltip.lua
 Scripts/Modules/MawCore/TrainerHint.lua
