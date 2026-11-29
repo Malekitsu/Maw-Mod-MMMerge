@@ -27,13 +27,12 @@ function Fixes.start()
 	end)
 
 	-- 2. Recovery-time floor. 0x42DA51 is "push 30" (6A 1E) -- the clamp the
-	--    engine applies right after computing attack recovery. Patch the
-	--    immediate to 1 so recovery can go below 30.
+	--    engine applies right after computing attack recovery; the turn-based
+	--    charge has its own at 0x406BB9. Game.MinMeleeRecoveryTime rewrites
+	--    both, set to 1 so recovery can go below 30.
 	Engine.patch("RecoveryFloor",
-		"MAW_Fixes port: minimum attack recovery 30 -> 1", function()
-		mem.IgnoreProtection(true)
-		mem.u1[A.RecoveryFloorPush + 1] = 1
-		mem.IgnoreProtection(false)
+		"MAW_Fixes port: minimum attack recovery 30 -> 1, also turn-based", function()
+		Game.MinMeleeRecoveryTime = 1
 	end)
 
 	-- 3. Backpack item limit. Equipped items take item records too, and the
@@ -125,6 +124,20 @@ function Fixes.start()
 		local y = bit.arshift(t.LParam, 16)
 		if y >= edge then
 			Engine.moveCursorBy(0, edge - 1 - y)
+			t.Handled = true
+		end
+	end
+
+	function events.Action(t)
+		if t.Action ~= 23 or not Game.TurnBased or Game.TurnBasedPhase ~= 2 then
+			return
+		end
+		local queue = Game.TurnBasedQueue
+		if queue.High < 0 then
+			return
+		end
+		local head = queue[0]
+		if head.Kind ~= 4 or head.Index ~= Game.CurrentPlayer or head.RecoveryDelay ~= 0 then
 			t.Handled = true
 		end
 	end

@@ -42,7 +42,6 @@ Engine.Addr = {
 
 	-- MAW_Fixes.dll patch sites (see Fixes.lua):
 	SkillHintRowFormat = 0x4F3BF8,	-- .data format string "%s\12%05u\t110%d\12..."
-	RecoveryFloorPush  = 0x42DA51,	-- "push 30" clamping attack recovery; +1 = the immediate
 
 	-- Skillz.dll port sites (see Skills.lua). The buffed-skill function at
 	-- GetSkillFunction is wrapped by MMExtension's GetSkill event
