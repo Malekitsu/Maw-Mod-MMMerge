@@ -1328,9 +1328,10 @@ function events.Regeneration(t)
 	repair=0
 	for i=0,Party.High do
 		v=Party[i]
-		ko = v.Eradicated or v.Dead or v.Stoned or v.Paralyzed or v.Unconscious or v.Asleep
+		--condition fields hold a time, 0 when the condition is off
+		local ko = v.Eradicated~=0 or v.Dead~=0 or v.Stoned~=0 or v.Paralyzed~=0 or v.Unconscious~=0 or v.Asleep~=0
 		r,m = SplitSkill(v:GetSkill(const.Skills.Repair))
-		if r*m>repair and (ko == 0) then
+		if r*m>repair and not ko then
 			repair=r*m
 		end
 	end
