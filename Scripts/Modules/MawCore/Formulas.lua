@@ -152,17 +152,135 @@ function Formulas.mawPlayerHitChance(pl, mon, range, bonus)
 	return Formulas.mawHitChance(atk, getMonsterLevel(mon), Formulas.blessHitBonus(pl))
 end
 
+-- Austerity uses its own spell damage formula (below); every other mode keeps MAW's.
+-- vars is nil before a game is loaded, which counts as not Austerity.
+function Formulas.austerity()
+	return vars ~= nil and vars.AusterityMode == true
+end
+
+-- MAW's spell damage from Ascension (a):
+--   flat part: dmgAdd  x (1 + spellAddPerSkillSq*a^2) x spellSkillBase^a
+--   dice top:  diceMax x (1 + spellDicePerSkill*a) x spellSkillBase^a
 Formulas.spellDicePerSkill  = 0.02
 Formulas.spellAddPerSkillSq = 0.01
 Formulas.spellSkillBase     = 1.02
 Formulas.spellDamageMult    = 0.7
 
-function Formulas.spellDiceScale(s)
-	return (1 + Formulas.spellDicePerSkill*s)*Formulas.spellSkillBase^s
+-- Austerity: spell damage from Ascension (a) and the trained level of the spell's own school (s).
+--   flat part: dmgAdd  x spellAddNorm  x (1 + spellAddPerSkillSq*a^2) x spellSkillBase^a
+--   dice top:  diceMax x spellDiceNorm x (1 + spellDicePerSkill*a) x (1 + spellDicePerSchool*s) x spellSkillBase^a
+-- spellSkillBase equals the 1.015^a recovery slowdown, so per second Ascension only adds
+-- the polynomial part and Ascension-heavy builds keep a steady lead instead of running away.
+-- The two norms keep an even split (a = s) at MAW's damage around Ascension 45 (base +8%
+-- at 20 to -10% at 70, dice -16% at 20 to +13% at 70).
+-- Cheap-spell boost: R = (spellBoostRefCost/cost)^spellBoostCostExp is how far below the
+-- reference spell a cheaper spell sits on the cost curve; Ascension closes that gap by
+-- (1 - spellBoostDecay) per point and never quite reaches it. Costs at or above the
+-- reference get no boost.
+Formulas.austeritySpell = {
+	dicePerSkill  = 0.02,
+	dicePerSchool = 0.02,
+	addPerSkillSq = 0.015,
+	skillBase     = 1.015,
+	addNorm       = 0.85,
+	diceNorm      = 0.665,
+	boostRefCost  = 30,
+	boostCostExp  = 0.7,
+	boostDecay    = 0.98,
+}
+
+-- the Ascension part alone (the Ascension tooltip shows these)
+function Formulas.spellAddAscension(a)
+	if Formulas.austerity() then
+		local A = Formulas.austeritySpell
+		return (1 + A.addPerSkillSq*a*a)*A.skillBase^a
+	end
+	return (1 + Formulas.spellAddPerSkillSq*a*a)*Formulas.spellSkillBase^a
 end
 
-function Formulas.spellAddScale(s)
-	return (1 + Formulas.spellAddPerSkillSq*s*s)*Formulas.spellSkillBase^s
+function Formulas.spellDiceAscension(a)
+	if Formulas.austerity() then
+		local A = Formulas.austeritySpell
+		return (1 + A.dicePerSkill*a)*A.skillBase^a
+	end
+	return (1 + Formulas.spellDicePerSkill*a)*Formulas.spellSkillBase^a
+end
+
+function Formulas.spellAddScale(a)
+	if Formulas.austerity() then
+		return Formulas.austeritySpell.addNorm*Formulas.spellAddAscension(a)
+	end
+	return Formulas.spellAddAscension(a)
+end
+
+-- s: trained school skill; callers without one (estimates, racial spells) get an even split
+function Formulas.spellDiceScale(a, s)
+	if Formulas.austerity() then
+		local A = Formulas.austeritySpell
+		s = s or a
+		return A.diceNorm*Formulas.spellDiceAscension(a)*(1 + A.dicePerSchool*s)
+	end
+	return Formulas.spellDiceAscension(a)
+end
+
+-- 1 outside Austerity
+function Formulas.spellCheapBoost(a, cost)
+	if not Formulas.austerity() or not cost or cost <= 0 then
+		return 1
+	end
+	local A = Formulas.austeritySpell
+	local R = (A.boostRefCost/cost)^A.boostCostExp
+	if R <= 1 then
+		return 1
+	end
+	return R/((R - 1)*A.boostDecay^a + 1)
+end
+
+-- Focused Ascension: a character whose TRAINED Ascension is above their TRAINED
+-- Meditation casts with these curves (isAscensionFocused in zzMaw-Spells.lua).
+-- Base and dice grow separately so that on an ideal spell (base 3k, k per school
+-- point, school = Ascension) the base stays about 1/7 of the damage. Mana puts the
+-- spell's own cost in the exponent: cheap spells stay castable, expensive ones
+-- price themselves out. Cast time keeps the normal 1.015^a slowdown.
+--   damage: 0.7 x (dmgAdd x focusBaseScale(a) + school x die x focusDiceScale(a))
+--   heals:  base x focusHealBaseScale(a) + school x scaling x focusHealDiceScale(a)
+--   mana:   (cost^(a/focusCostDiv + focusCostAdd) + a^focusFlatPow/focusFlatDiv) x (1 - 0.125m)
+Formulas.focusBasePow     = 3.5
+Formulas.focusBaseDiv     = 5000
+Formulas.focusDicePow     = 2.5
+Formulas.focusDiceDiv     = 280
+Formulas.focusHealBasePow = 2.5
+Formulas.focusHealBaseDiv = 100
+Formulas.focusHealDicePow = 2.5
+Formulas.focusHealDiceDiv = 1000
+Formulas.focusHealDrift   = 0.997
+Formulas.focusCostDiv     = 25
+Formulas.focusCostAdd     = 1.2
+Formulas.focusFlatPow     = 3.25
+Formulas.focusFlatDiv     = 500
+
+function Formulas.focusBaseScale(a)
+	return 1 + a^Formulas.focusBasePow/Formulas.focusBaseDiv
+end
+
+function Formulas.focusDiceScale(a)
+	return 1 + a^Formulas.focusDicePow/Formulas.focusDiceDiv
+end
+
+function Formulas.focusHealBaseScale(a)
+	return (1 + a^Formulas.focusHealBasePow/Formulas.focusHealBaseDiv)*Formulas.focusHealDrift^a
+end
+
+function Formulas.focusHealDiceScale(a)
+	return (1 + a^Formulas.focusHealDicePow/Formulas.focusHealDiceDiv)*Formulas.focusHealDrift^a
+end
+
+--focused mana cost of a spell whose normal base cost is `cost`, before Personality
+function Formulas.focusMana(cost, a, m)
+	if not cost or cost <= 0 then
+		return 0
+	end
+	return (cost^(a/Formulas.focusCostDiv + Formulas.focusCostAdd) + a^Formulas.focusFlatPow/Formulas.focusFlatDiv)*(1 - 0.125*(m or 0))
 end
 
 -- Ascension curves for healing spells (ascendHealingValues) and the

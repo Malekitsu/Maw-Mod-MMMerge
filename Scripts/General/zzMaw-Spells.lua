@@ -2070,7 +2070,8 @@ function events.CalcSpellDamage(t)
 			end
 			t.Result=damageAdd+damage
 		else
-			t.Result=damageAdd+spellPowers[t.Spell].diceMax*t.Skill
+			--equal dice (Meteor Shower, Starburst, Armageddon...): use the ascended value
+			t.Result=damageAdd+diceMax*t.Skill
 		end
 	end
 	
@@ -2131,7 +2132,83 @@ function events.CalcSpellDamage(t)
 end
 
 
-function ascendSpellDamage(skill, mastery, spell, index)
+--spells that borrow another spell's numbers (lifedrain and souldrinker copies)
+local spellAlias={[200]=111, [201]=99}
+
+--the character a spell number belongs to: the caster when known, else the character
+--the spell book is being recalculated for (ascension), else the selected one
+ascensionPlayer=nil
+local function spellOwner(index)
+	if index then
+		return Party.PlayersArray[index]
+	end
+	if ascensionPlayer then
+		return ascensionPlayer
+	end
+	if Game.CurrentPlayer and Game.CurrentPlayer>=0 and Game.CurrentPlayer<=Party.High then
+		return Party[Game.CurrentPlayer]
+	end
+end
+
+--trained level of the spell's own school, without item bonuses: it sets how much each
+--die is worth, while t.Skill (items included) still sets how many dice are rolled.
+--Spells 100-132 are the racial schools (Dark Elf, Vampire, Dragon), numbered on the same
+--11-per-school pattern. No player found returns nil, which counts as an even split.
+local function trainedSchoolSkill(spell, index)
+	local pl=spellOwner(index)
+	local id=spellAlias[spell] or spell
+	if not pl or id<1 or id>132 then
+		return nil
+	end
+	return (SplitSkill(pl.Skills[12+math.floor((id-1)/11)]))
+end
+
+-----------------------
+--Focused Ascension
+-----------------------
+--A character whose trained Ascension is above their trained Meditation casts with the
+--focused curves in MawCore.Formulas (focusBaseScale, focusDiceScale, focusMana...):
+--far more damage and healing per cast, mana that grows with the spell's own cost.
+--Item bonuses don't count for the comparison, so swapping gear can't flip it.
+--Classes with their own spell rules (the groups in focusExcludedGroups, and dragons),
+--racial spells (100+) and the spells below keep the normal formula. Seraphs can focus,
+--and spellstrike adds its weapon part on top. Austerity only.
+focusExcludedSpells={
+	[44]=true,	--Mass Distortion
+	[55]=true,	--Resurrection
+}
+
+focusExcludedGroups={shaman=true, dk=true, elementalist=true, assassin=true}
+
+function ascensionFocusAllowed(pl)
+	if not (vars and vars.AusterityMode) then
+		return false
+	end
+	if not pl or pl.Class==10 or pl.Class==11 then
+		return false
+	end
+	local group=MawCore.Classes and MawCore.Classes.of and MawCore.Classes.of(pl)
+	if group and focusExcludedGroups[group.name] then
+		return false
+	end
+	return true
+end
+
+function isAscensionFocused(pl)
+	if not ascensionFocusAllowed(pl) then
+		return false
+	end
+	local ascension=SplitSkill(pl.Skills[const.Skills.Learning])
+	local meditation=SplitSkill(pl.Skills[const.Skills.Meditation])
+	return ascension>meditation
+end
+
+function isFocusSpell(spell)
+	local id=spellAlias[spell] or spell
+	return id>=1 and id<=99 and not focusExcludedSpells[id]
+end
+
+function ascendSpellDamage(skill, mastery, spell, index, school)
 	--empower spell buff
 	local empowerMult=1
 	if vars.MAWSETTINGS.buffRework=="ON" and vars.mawbuff[28] then
@@ -2143,8 +2220,30 @@ function ascendSpellDamage(skill, mastery, spell, index)
 	diceMax=spellPowers[spell].diceMax*empowerMult
 	damageAdd=spellPowers[spell].dmgAdd*empowerMult
 	
-	diceMax=diceMax*MawCore.Formulas.spellDiceScale(skill)*MawCore.Formulas.spellDamageMult
-	damageAdd=damageAdd*MawCore.Formulas.spellAddScale(skill)*MawCore.Formulas.spellDamageMult
+	local F=MawCore.Formulas
+	--focused Ascension: base and dice get their own curves, no cheap-spell boost.
+	--The low end of the die stays put and the top takes all the scaling, so the
+	--average roll gets the full multiplier and the "1-X" spell texts stay true.
+	if isFocusSpell(spell) and isAscensionFocused(spellOwner(index)) then
+		local diceMult=F.focusDiceScale(skill)*F.spellDamageMult
+		diceMax=round((diceMin+diceMax)*diceMult-diceMin)
+		diceMin=round(diceMin)
+		damageAdd=round(damageAdd*F.focusBaseScale(skill)*F.spellDamageMult)
+		return diceMin, diceMax, damageAdd
+	end
+	if school==nil then
+		school=trainedSchoolSkill(spell, index)
+	end
+	diceMax=diceMax*F.spellDiceScale(skill, school)*F.spellDamageMult
+	damageAdd=damageAdd*F.spellAddScale(skill)*F.spellDamageMult
+	
+	--cheap-spell boost on the flat part and the dice. Only the top of the dice range
+	--scales, so the top also gets (boost-1)*diceMin: the average roll then gets the
+	--full boost, (diceMin + diceMax*boost + (boost-1)*diceMin)/2 = boost*(diceMin+diceMax)/2
+	local costOf=spellPowers[spellAlias[spell] or spell]
+	local boost=F.spellCheapBoost(skill, costOf and costOf.cost and costOf.cost[4])
+	damageAdd=damageAdd*boost
+	diceMax=diceMax*boost+(boost-1)*diceMin
 		
 	diceMin, diceMax, damageAdd = round(diceMin), round(diceMax), round(damageAdd)
 	return diceMin, diceMax, damageAdd
@@ -2457,16 +2556,43 @@ function getBaseHealingSpells()
 	}
 end
 
+--normal-difficulty heal costs: focused Ascension puts these in the cost exponent and
+--multiplies by the Insanity premium (insanity cost / normal cost) afterwards
+local healNormalCost={[49]={0,5,10,20}, [54]={0,0,25,40}, [55]={0,0,0,100}, [68]={2,4,6,8}, [74]={0,0,15,25}, [77]={0,0,0,30}}
+
+--focused heal numbers for one mastery: base, scaling and mana cost before Personality.
+--Also used by spellstrike's channeled healing (Spellstrike.lua), which prices heals per player.
+function focusedHealValues(spell, mastery, a, am)
+	local base=getBaseHealingSpells()[spell]
+	local F=MawCore.Formulas
+	local normal=healNormalCost[spell] and healNormalCost[spell][mastery] or 0
+	local cost=0
+	if normal>0 then
+		cost=F.focusMana(normal, a, am)*base.Cost[mastery]/normal
+	end
+	return base.Base[mastery]*F.focusHealBaseScale(a), base.Scaling[mastery]*F.focusHealDiceScale(a), cost
+end
+
 local function ascendHealingSpells(pl, s, m, personalityReduction)
 	-----------------------
 	--Healing Spells
 	-----------------------
 	healingSpells=getBaseHealingSpells()
+	local focused=isAscensionFocused(pl)
+	local F=MawCore.Formulas
 	for i=1, 6 do
+		local spell=healingList[i]
 		for v=1,4 do
-			local baseCost = healingSpells[healingList[i]].Cost[v]*MawCore.Formulas.spellManaScale(s, m)
-			healingSpells[healingList[i]].Cost[v]=math.min(round(baseCost*personalityReduction), 65000)
-			healingSpells[healingList[i]].Scaling[v], healingSpells[healingList[i]].Base[v]=ascendSpellHealing(s, m, healingList[i], v)
+			if focused and isFocusSpell(spell) then
+				local base, scaling, focusCost=focusedHealValues(spell, v, s, m)
+				healingSpells[spell].Cost[v]=math.min(round(focusCost*personalityReduction), 65000)
+				healingSpells[spell].Base[v]=round(base)
+				healingSpells[spell].Scaling[v]=round(scaling)
+			else
+				local baseCost = healingSpells[spell].Cost[v]*MawCore.Formulas.spellManaScale(s, m)
+				healingSpells[spell].Cost[v]=math.min(round(baseCost*personalityReduction), 65000)
+				healingSpells[spell].Scaling[v], healingSpells[spell].Base[v]=ascendSpellHealing(s, m, spell, v)
+			end
 		end
 	end
 	for i=1, 6 do
@@ -2643,6 +2769,42 @@ local function ascendRemaining(pl, s, m, id)
 	end
 end
 
+--Focused Ascension: every other spell up to 99 gets the focused mana cost (damage,
+--control, utility, and buffs while Buff Rework is off). Healing spells are priced in
+--ascendHealingSpells; buffs under Buff Rework reserve mana instead of costing it.
+--Game.Spells costs are shared by the whole party, so every cost this pass sets is
+--put back to the spell's base cost before the next character is recalculated
+--(the normal passes then set the ones they manage, as before).
+local focusTouched={}
+local function restoreFocusCosts()
+	for id in pairs(focusTouched) do
+		for v=1,4 do
+			Game.Spells[id]["SpellPoints" .. masteryName[v]]=spellCost[id][masteryName[v]]
+		end
+		focusTouched[id]=nil
+	end
+end
+
+local function ascendFocusCosts(pl, s, m, personalityReduction)
+	if not isAscensionFocused(pl) then
+		return
+	end
+	local F=MawCore.Formulas
+	local rework=vars.MAWSETTINGS.buffRework=="ON"
+	for id=1,99 do
+		local reserved=rework and ((buffSpell and buffSpell[id]) or (utilitySpell and utilitySpell[id]))
+		if isFocusSpell(id) and not (healingSpells and healingSpells[id]) and not reserved then
+			for v=1,4 do
+				local base=spellCost[id][masteryName[v]]
+				if base and base>0 then
+					Game.Spells[id]["SpellPoints" .. masteryName[v]]=math.min(math.ceil(F.focusMana(base, s, m)*personalityReduction), 65000)
+					focusTouched[id]=true
+				end
+			end
+		end
+	end
+end
+
 function ascension(customIndex)
 	local index=customIndex or Game.CurrentPlayer
 	if index> Party.High then
@@ -2651,6 +2813,7 @@ function ascension(customIndex)
 	if index>=0 and index<=Party.High then
 		lastAscension.index, lastAscension.frame, lastAscension.seq=index, MawCore.Scheduler.frame, MawCore.Classes.presentSeq
 		local pl=Party[index]
+		restoreFocusCosts()
 		
 		--necessary to make dk/assassin tooltips work
 		if table.find(dkClass, pl.Class) then
@@ -2665,6 +2828,7 @@ function ascension(customIndex)
 		local s, m, elementalist, id = ascensionLevel(pl)
 		local personalityReduction = getPersonalityManaCostReduction(pl)
 
+		ascensionPlayer=pl
 		ascendSpellCosts(pl, s, m, elementalist, id, personalityReduction)
 		ascendDamageTooltips(s, m)
 		ascendHealingSpells(pl, s, m, personalityReduction)
@@ -2672,6 +2836,8 @@ function ascension(customIndex)
 		ascendRemaining(pl, s, m, id)
 		ascendCCSpellCosts(pl, s, m, personalityReduction)
 		ascendCCTooltips(pl, s)
+		ascendFocusCosts(pl, s, m, personalityReduction)
+		ascensionPlayer=nil
 	end
 end
 
@@ -2925,6 +3091,19 @@ function mawBuffCast(pl, index, spellId)
 		end
 
 		local cost=getBuffCost(pl, spellId)
+
+		--focused Ascension: Immolation still reserves its usual share, but only if its
+		--focused cast cost would fit in the caster's maximum mana
+		if spellId==const.Spells.Immolation and isAscensionFocused(pl) then
+			local s, m=SplitSkill(pl:GetSkill(const.Skills.Learning))
+			local _, fireM=SplitSkill(pl:GetSkill(const.Skills.Fire))
+			local base=spellPowers[spellId].cost[math.max(fireM, 1)]
+			local castCost=math.ceil(MawCore.Formulas.focusMana(base, s, m)*getPersonalityManaCostReduction(pl))
+			if castCost>pl:GetFullSP() then
+				Game.ShowStatusText(string.format("Immolation would cost %s mana, more than your maximum", castCost))
+				return
+			end
+		end
 
 		if vars.legendaries and vars.legendaries[index] and table.find(vars.legendaries[index], 32) then --reserve HP instead
 			if vars.currentHPPool[id]<cost and not Game:GetCurrentHouse() then

@@ -224,16 +224,38 @@ SkillTooltip.set(const.Skills.Learning, 1, function(pl)
 		end
 		return StrColor(255, 100, 100, "+" .. v .. "%")
 	end
-	return string.format("%s\n\nCurrent bonuses at skill %s:\n- Damage base: %s\n- Damage scaling: %s\n\n- Healing base: %s\n- Healing scaling: %s\n\n- Mana cost: %s\n- Control spells mana cost: %s\n- Cast time: %s\n",
+	-- focused Ascension (trained Ascension above trained Meditation, zzMaw-Spells.lua)
+	local focusLine = ""
+	if ascensionFocusAllowed and ascensionFocusAllowed(pl) then
+		local a = SplitSkill(pl.Skills[const.Skills.Learning])
+		local med = SplitSkill(pl.Skills[const.Skills.Meditation])
+		if isAscensionFocused(pl) then
+			return string.format("%s\n\n%s (trained Ascension %s is above Meditation %s)\n\nCurrent bonuses at skill %s:\n- Damage base: %s\n- Damage scaling: %s\n\n- Healing base: %s\n- Healing scaling: %s\n\n- Mana cost grows with the spell's own cost:\n  a 2 mana spell costs %s, a 10 mana spell %s, a 30 mana spell %s\n- Cast time: %s\n",
+				baseAscStr,
+				StrColor(255, 170, 0, "Focused casting: ON"), a, med,
+				StrColor(255, 255, 100, round(s * 10) / 10),
+				StrColor(0, 255, 0, "+" .. pct(F.focusBaseScale(s)) .. "%"),
+				StrColor(0, 255, 0, "+" .. pct(F.focusDiceScale(s)) .. "%"),
+				StrColor(0, 255, 0, "+" .. pct(F.focusHealBaseScale(s)) .. "%"),
+				StrColor(0, 255, 0, "+" .. pct(F.focusHealDiceScale(s)) .. "%"),
+				StrColor(255, 100, 100, shortenNumber(math.ceil(F.focusMana(2, s, m)), 3)),
+				StrColor(255, 100, 100, shortenNumber(math.ceil(F.focusMana(10, s, m)), 3)),
+				StrColor(255, 100, 100, shortenNumber(math.ceil(F.focusMana(30, s, m)), 3)),
+				StrColor(255, 100, 100, "+" .. pct(1.015 ^ s) .. "%"))
+		end
+		focusLine = string.format("\nFocused casting: OFF. Train Ascension above Meditation (now %s vs %s) for much stronger, much costlier spells.\n", a, med)
+	end
+	return string.format("%s\n\nCurrent bonuses at skill %s:\n- Damage base: %s\n- Damage scaling: %s\n\n- Healing base: %s\n- Healing scaling: %s\n\n- Mana cost: %s\n- Control spells mana cost: %s\n- Cast time: %s\n%s",
 		baseAscStr,
 		StrColor(255, 255, 100, round(s * 10) / 10),
-		StrColor(0, 255, 0, "+" .. pct(F.spellAddScale(s)) .. "%"),
-		StrColor(0, 255, 0, "+" .. pct(F.spellDiceScale(s)) .. "%"),
+		StrColor(0, 255, 0, "+" .. pct(F.spellAddAscension(s)) .. "%"),
+		StrColor(0, 255, 0, "+" .. pct(F.spellDiceAscension(s)) .. "%"),
 		StrColor(0, 255, 0, "+" .. pct(F.healBaseScale(s)) .. "%"),
 		StrColor(0, 255, 0, "+" .. pct(F.healScalingScale(s)) .. "%"),
 		manaStr(F.spellManaScale(s, m)),
 		manaStr(F.ccManaScale(s, m)),
-		StrColor(255, 100, 100, "+" .. pct(1.015 ^ s) .. "%"))
+		StrColor(255, 100, 100, "+" .. pct(1.015 ^ s) .. "%"),
+		focusLine)
 end, "ascension bonuses")
 
 SkillTooltip.set(const.Skills.Spear, 5, function(pl)
