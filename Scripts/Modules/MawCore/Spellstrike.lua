@@ -11,6 +11,8 @@
 --      weapon speed, might, crit and Weak applied the same way a real hit gets them;
 --      both arrows of a Master bow shot) x spell recovery / weapon recovery. Spells keep
 --      their own recovery.
+--      The weapon part is divided by 1 + DIVISOR_STEP (0.5) for each maxed mastery, see
+--      Spellstrike.divisor and SKILL_POINTS_TEXT (the Skill Points description).
 --      Mana held by reserved spells (getReservedManaShare in zzMaw-Spells, Buff Rework
 --      only) takes the same share off the weapon part: 80% of the mana pool reserved =
 --      80% less weapon damage.
@@ -21,7 +23,7 @@
 --      HEAL_SLOT) is a heal (Remove Curse, Heal, Cure Disease, Power Cure), every weapon
 --      hit casts it: heal x min(1, weapon recovery / spell recovery), paying the same
 --      share of its mana, and not at all when the mana is short. With two arrows per bow
---      shot each arrow does half.
+--      shot each arrow does half. The divisor applies to the heal and its mana alike.
 --
 -- The weapon is the bow when the target is beyond MELEE_RANGE (or only a bow is
 -- equipped), otherwise the melee weapon. Blasters count as melee, as in the mod's own
@@ -68,6 +70,52 @@ local function hasSpellstrike(pl)
 	return extra ~= nil and SPELLSTRIKE_KINDS[extra.Kind] ~= nil
 end
 Spellstrike.hasSpellstrike = hasSpellstrike
+
+-- the divisor on the weapon part: 1 + DIVISOR_STEP for each of
+--   a weapon skill at the class's highest mastery (any weapon, counted once)
+--   a magic school at the class's highest mastery (counted once)
+--   Meditation at Master, and again at Grandmaster
+--   Armsmaster at Grandmaster
+--   Ascension at Master or Grandmaster
+-- "Highest mastery" is the class's own cap (Game.Classes.Skills); a skill the class
+-- can only have at Novice never counts. Trained masteries only.
+Spellstrike.DIVISOR_STEP = 0.5
+local S = const.Skills
+local WEAPON_SKILLS = {S.Staff, S.Sword, S.Dagger, S.Axe, S.Spear, S.Bow, S.Mace, S.Blaster, S.Unarmed}
+local MAGIC_SCHOOLS = {S.Fire, S.Air, S.Water, S.Earth, S.Spirit, S.Mind, S.Body, S.Light, S.Dark}
+
+local function atClassMax(pl, skill)
+	local caps = Game.Classes.Skills[pl.Class]
+	local cap = caps and caps[skill] or 0
+	if cap < 2 then
+		return false
+	end
+	local _, m = SplitSkill(pl.Skills[skill])
+	return m >= cap
+end
+
+local function anyAtClassMax(pl, list)
+	for _, skill in ipairs(list) do
+		if atClassMax(pl, skill) then
+			return true
+		end
+	end
+	return false
+end
+
+function Spellstrike.divisor(pl)
+	local n = 0
+	if anyAtClassMax(pl, WEAPON_SKILLS) then n = n + 1 end
+	if anyAtClassMax(pl, MAGIC_SCHOOLS) then n = n + 1 end
+	local _, med = SplitSkill(pl.Skills[S.Meditation])
+	if med >= 3 then n = n + 1 end
+	if med >= 4 then n = n + 1 end
+	local _, arms = SplitSkill(pl.Skills[S.Armsmaster])
+	if arms >= 4 then n = n + 1 end
+	local _, asc = SplitSkill(pl.Skills[S.Learning])
+	if asc >= 3 then n = n + 1 end
+	return 1 + Spellstrike.DIVISOR_STEP*n, n
+end
 
 -- ===========================================================================
 -- Helpers
@@ -280,7 +328,8 @@ local function stage_spellWeapon(t)
 	-- what the weapon deals in the time the spell takes
 	local damage = weaponHit(pl, mon, bow)*arrowsPerShot(pl, bow)
 		*getSpellDelay(pl, spell)/math.max(1, weaponDelay(pl, bow))
-	-- reserved mana takes the same share off it
+	-- maxed masteries divide it, reserved mana takes the same share off it
+	damage = damage/Spellstrike.divisor(pl)
 	damage = damage*(1 - reservedShare(pl))
 	if table.find(aoespells, spell) then
 		damage = damage/AOE_DIVIDER
@@ -333,6 +382,7 @@ local function stage_onHitHeal(t)
 			share = share/2		-- two arrows per shot
 		end
 	end
+	share = share/Spellstrike.divisor(pl)	-- the heal and its mana alike
 	if not payMana(pl, cost*share) then return end
 
 	local amount = round(heal*share)
@@ -454,7 +504,34 @@ end
 -- Activation
 -- ===========================================================================
 
+-- the rules, on the Skill Points description (Austerity only)
+local SKILL_POINTS_TEXT = "\n\nEvery character without special rules for spells has spellstrike; "
+	.. "their weapon damage is added to spelldamage. The weapon damage is divided by 1 + 0.5 for each of these:"
+	.. "\n- a weapon skill at the highest mastery your class can reach (melee and bow count once)"
+	.. "\n- a magic school at the highest mastery your class can reach (counts once)"
+	.. "\n- Meditation at Master, and again at Grandmaster"
+	.. "\n- Armsmaster at Grandmaster"
+	.. "\n- Ascension at Master or Grandmaster"
+
+local function skillPointsText(pl)
+	local text = SKILL_POINTS_TEXT
+	if pl and hasSpellstrike(pl) then
+		local d, n = Spellstrike.divisor(pl)
+		text = text .. ("\n\nThis character: weapon damage divided by %s (%d counted)."):format(d, n)
+	elseif pl then
+		text = text .. "\n\nThis character has no spellstrike."
+	end
+	return text
+end
+Spellstrike.skillPointsText = skillPointsText
+
 function Spellstrike.start()
+	function events.BuildStatInformationBox(t)
+		if vars and vars.AusterityMode and t.Header and t.Header:lower():find("skill points", 1, true) then
+			t.Text = (t.Text or "") .. skillPointsText(t.Player)
+		end
+	end
+
 	local pipe = MawCore.Damage.pipe
 	pipe:addStage("spellstrike-weapon", "before", "res-and-retaliation")
 	pipe:on("spellstrike-weapon", "Spellstrike", stage_spellWeapon)
