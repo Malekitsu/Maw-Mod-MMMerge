@@ -10,7 +10,7 @@
 -- handler in zzMaw-Items.lua that hands the game its numbers), so the character sheet,
 -- the hits and spellstrike's weapon part all use it. This file loads after zzMaw-Items.lua.
 
-local PER_RANK = 0.04
+local PER_RANK = 0.05
 
 function MawUnarmedBareMult(pl)
 	if not (vars and vars.AusterityMode) or not pl or pl:GetActiveItem(0) or pl:GetActiveItem(1) then
