@@ -1431,10 +1431,10 @@ function MawRegen(timePassed)
 				waitHP[i]=200
 			elseif waitHP[i]>0 then
 				waitHP[i]=waitHP[i]-timeMultiplier
-			else
+			elseif not vars.AusterityMode then	--Austerity: no x2 after a while without losing HP
 				mult=2
 			end
-			if (not Party.EnemyDetectorYellow and not Party.EnemyDetectorRed) then
+			if not vars.AusterityMode and (not Party.EnemyDetectorYellow and not Party.EnemyDetectorRed) then	--Austerity: no x4 out of combat
 				mult=mult*4
 			end
 		
@@ -1473,10 +1473,10 @@ function MawRegen(timePassed)
 				waitSP[i]=200
 			elseif waitSP[i]>0 then
 				waitSP[i]=waitSP[i]-timeMultiplier
-			else
+			elseif not vars.AusterityMode then	--Austerity: no x2 after a while without spending SP
 				mult=2
 			end
-			if (not Party.EnemyDetectorYellow and not Party.EnemyDetectorRed) then
+			if not vars.AusterityMode and (not Party.EnemyDetectorYellow and not Party.EnemyDetectorRed) then	--Austerity: no x4 out of combat
 				mult=mult*4
 			end
 			local SPREGEN
