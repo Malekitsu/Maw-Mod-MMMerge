@@ -163,6 +163,7 @@ Scripts/General/zzzMaw_Experience.lua
 Scripts/General/zzzOnlineVariableSender.lua
 Scripts/General/zzzzMalekith-Randomizer.lua
 Scripts/General/zzzzzMaw_Core.lua
+Scripts/General/zzzzzzMaw_SpellTweaks.lua
 Scripts/Global/Convert Blv.lua
 Scripts/Global/Editor Base.lua
 Scripts/Global/Editor BSP.lua
