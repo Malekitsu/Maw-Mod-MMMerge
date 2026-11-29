@@ -167,6 +167,7 @@ Scripts/General/zzzzzzMaw_PermanentBuffs.lua
 Scripts/General/zzzzzzMaw_RepairIdentify.lua
 Scripts/General/zzzzzzMaw_ShopPrices.lua
 Scripts/General/zzzzzzMaw_SpellTweaks.lua
+Scripts/General/zzzzzzMaw_Unarmed.lua
 Scripts/Global/Convert Blv.lua
 Scripts/Global/Editor Base.lua
 Scripts/Global/Editor BSP.lua
