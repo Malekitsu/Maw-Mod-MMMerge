@@ -3240,7 +3240,7 @@ local function addMiscAttack(pl, tab)
 		end
 	end
 	local buff=pl.SpellBuffs[6]
-	if buff.ExpireTime>Game.Time and not vars.MAWSETTINGS.buffRework=="ON" then --hammerhand buff
+	if buff.ExpireTime>Game.Time and vars.MAWSETTINGS.buffRework~="ON" then --hammerhand buff
 		tab[41]=tab[41]+buff.Power
 		tab[42]=tab[42]+buff.Power
 		tab[43]=tab[43]+buff.Power

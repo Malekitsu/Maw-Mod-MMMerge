@@ -549,7 +549,7 @@ function events.GetAttackDelay(t)
 	end
 	local speedEffect = GetSpeedBonus(t.Player)
 	bonusSpeed=bonusSpeed+speedEffect
-	if not vars.MAWSETTINGS.buffRework=="ON" and (t.Player.SpellBuffs[const.PlayerBuff.Haste].ExpireTime>Game.Time or Party.SpellBuffs[const.PartyBuff.Haste].ExpireTime>Game.Time) then
+	if vars.MAWSETTINGS.buffRework~="ON" and (t.Player.SpellBuffs[const.PlayerBuff.Haste].ExpireTime>Game.Time or Party.SpellBuffs[const.PartyBuff.Haste].ExpireTime>Game.Time) then
 		bonusSpeed=bonusSpeed+20
 	end
 	
@@ -1444,7 +1444,7 @@ function MawRegen(timePassed)
 	for i=0,Party.High do
 		pl=Party[i]
 		local Cond = pl:GetMainCondition()
-		if (Cond == 18 or Cond == 17 or Cond < 14) and pl.Insane==0 and (not vars.MAWSETTINGS.buffRework=="ON" or (vars.currentManaPool and type(vars.currentManaPool[i])=="number")) then
+		if (Cond == 18 or Cond == 17 or Cond < 14) and pl.Insane==0 and (vars.MAWSETTINGS.buffRework~="ON" or (vars.currentManaPool and type(vars.currentManaPool[i])=="number")) then
 			lastSP[i]=lastSP[i] or pl.SP
 			waitSP[i]=waitSP[i] or 0
 			mult=1
