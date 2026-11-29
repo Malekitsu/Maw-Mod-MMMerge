@@ -20,6 +20,33 @@ function events.LoadMap(wasInGame)
 		end
 	end
 end
+--a spellstrike character can ask auto-mastery to hold back masteries that raise its
+--divisor (H on the Stats or Skills page, Spellstrike.lua); a trainer still sells them
+function MawHoldsBackMastery(pl, skill, mastery)
+    local ss=MawCore and MawCore.Spellstrike
+    return ss~=nil and ss.holdsMasteries(pl) and ss.raisesDivisor(pl, skill, mastery)
+end
+
+--Austerity: raising a skill past 3/6/9 grants the next mastery the class allows
+local masteryRequirement={3,6,9}
+function events.Action(t)
+    if t.Action==121 and vars.AusterityMode then
+        local skill=t.Param
+        local pl=Party[Game.CurrentPlayer]
+        local s,m=SplitSkill(Skillz.get(pl,skill))
+        local currentSkill=s
+        if pl.SkillPoints>s then
+            currentSkill=currentSkill+1
+        end
+        if masteryRequirement[m] and currentSkill>masteryRequirement[m] and Skillz.MasteryLimit(pl,skill)>m then
+            if MawHoldsBackMastery(pl, skill, m+1) then
+                return
+            end
+            Skillz.set(pl,skill,JoinSkill(s, m+1))
+        end
+    end
+end
+
 
 -- weapon base recovery bonuses
 baseRecovery =
@@ -263,6 +290,9 @@ end
 
 local function restoreMasteries(pl, skill)
 	if skill>39 then	-- to do it better later
+		return
+	end
+	if vars.AusterityMode then	--Austerity: auto-mastery gives masteries back as skills are raised
 		return
 	end
 	local currentCost=SplitSkill(pl.Skills[skill])+1
