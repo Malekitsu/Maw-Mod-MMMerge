@@ -2026,7 +2026,11 @@ end
 function events.CalcSpellDamage(t)
 	--mass distorsion
 	if t.Spell == 44 then 
-		t.Result = math.min(t.HP*0.15+t.HP*t.Skill*0.005)
+		if vars.AusterityMode then
+			t.Result = t.HP*(0.02+0.02*t.Skill)	--Austerity: 2% of current HP + 2% per Earth skill; at most 90% after the divisors (Damage.lua)
+		else
+			t.Result = math.min(t.HP*0.15+t.HP*t.Skill*0.005)
+		end
 		return
 	end
 	--check for spell tier
@@ -2477,7 +2481,12 @@ local function ascendSpellCosts(pl, s, m, elementalist, id, personalityReduction
 			end
 		end
 		if num==44 then	
-			Game.Spells[num]["SpellPointsGM"]=math.ceil(math.min(pl.LevelBase, 255)^1.4/12.5 * personalityReduction)
+			if vars.AusterityMode then	--Austerity: trained Earth^2.1/15, no items: the player sets the price
+				local earth=SplitSkill(pl.Skills[const.Skills.Earth])
+				Game.Spells[num]["SpellPointsGM"]=math.min(math.max(math.ceil(earth^2.1/15 * personalityReduction), 1), 65000)
+			else
+				Game.Spells[num]["SpellPointsGM"]=math.ceil(math.min(pl.LevelBase, 255)^1.4/12.5 * personalityReduction)
+			end
 		end
 	end				
 end
@@ -2511,7 +2520,11 @@ local function ascendDamageTooltips(s, m)
 	Game.SpellsTxt[41].Description=string.format("Releases a magical stone into the world that will explode when it comes into contact with a creature or enough time passes.  The rock will bounce and roll until it finds a resting spot, so be careful not to be caught in the blast.  The explosion causes %s points of damage plus 1-%s points of damage per point of skill in Earth Magic.",dmgAddTooltip(s, m,41),diceMaxTooltip(s, m,41))
 	Game.SpellsTxt[43].Description=string.format("Launches a magical stone which bursts in air, sending shards of explosive earth raining to the ground.  The damage is 1-%s per point of skill in Earth Magic for each shard.  This spell can only be used outdoors.",diceMaxTooltip(s, m,43))
 	--Game.SpellsTxt[44].Description=string.format("Increases the weight of a single target enormously for an instant, causing internal damage equal to %s%% of the monster's hit points plus another %s%% per point of skill in Earth Magic.  The bigger they are, the harder they fall.",dmgAddTooltip(s, m,44),diceMaxTooltip(s, m,44))
-	Game.SpellsTxt[44].Description="Increases the weight of a single target enormously for an instant, causing internal damage equal to 15%% of the monster's hit points plus another 0.5%% per point of skill in Earth Magic. The bigger they are, the harder they fall."
+	if vars and vars.AusterityMode then
+		Game.SpellsTxt[44].Description="Increases the weight of a single target enormously for an instant, causing internal damage equal to 2%% of the monster's current hit points plus another 2%% per point of skill in Earth Magic, at most 90%%. The bigger they are, the harder they fall."
+	else
+		Game.SpellsTxt[44].Description="Increases the weight of a single target enormously for an instant, causing internal damage equal to 15%% of the monster's hit points plus another 0.5%% per point of skill in Earth Magic. The bigger they are, the harder they fall."
+	end
 	Game.SpellsTxt[52].Description=string.format("This spell weakens the link between a target's body and soul, causing %s + 2-%s points of damage per point of skill in Spirit Magic to all monsters near the caster.",dmgAddTooltip(s, m,52),diceMaxTooltip(s, m,52))
 	Game.SpellsTxt[59].Description=string.format("Fires a bolt of mental force which damages a single target's nervous system.  Mind Blast does %s points of damage plus 1-%s per point of skill in Mind Magic.",dmgAddTooltip(s, m,59),diceMaxTooltip(s, m,59))
 	Game.SpellsTxt[65].Description=string.format("Similar to Mind Blast, Psychic Shock targets a single creature with mind damaging magic--only it has a much greater effect.  Psychic Shock does %s points of damage plus 1-%s per point of skill in Mind Magic.",dmgAddTooltip(s, m,65),diceMaxTooltip(s, m,65))

@@ -185,6 +185,11 @@ function getSpellDelay(pl,spell)
 			ascensionSkill=math.floor(ascensionSkill)
 		end
 	end
+	--Austerity, Mass Distortion: slowed by character level instead of Ascension, about the
+	--average character's Ascension at that level (Estimates: 4.6 + level/6.9)
+	if spell==44 and vars.AusterityMode then
+		ascensionSkill=pl.LevelBase/7+4
+	end
 	
 
 	--shield/armor impair
