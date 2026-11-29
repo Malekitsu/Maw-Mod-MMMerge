@@ -84,37 +84,68 @@ local S = const.Skills
 local WEAPON_SKILLS = {S.Staff, S.Sword, S.Dagger, S.Axe, S.Spear, S.Bow, S.Mace, S.Blaster, S.Unarmed}
 local MAGIC_SCHOOLS = {S.Fire, S.Air, S.Water, S.Earth, S.Spirit, S.Mind, S.Body, S.Light, S.Dark}
 
-local function atClassMax(pl, skill)
+-- mastery of a skill, or `asMastery` for `asSkill` (to ask "what if")
+local function masteryOf(pl, skill, asSkill, asMastery)
+	if skill == asSkill then
+		return asMastery
+	end
+	local _, m = SplitSkill(pl.Skills[skill])
+	return m
+end
+
+local function atClassMax(pl, skill, asSkill, asMastery)
 	local caps = Game.Classes.Skills[pl.Class]
 	local cap = caps and caps[skill] or 0
 	if cap < 2 then
 		return false
 	end
-	local _, m = SplitSkill(pl.Skills[skill])
-	return m >= cap
+	return masteryOf(pl, skill, asSkill, asMastery) >= cap
 end
 
-local function anyAtClassMax(pl, list)
+local function anyAtClassMax(pl, list, asSkill, asMastery)
 	for _, skill in ipairs(list) do
-		if atClassMax(pl, skill) then
+		if atClassMax(pl, skill, asSkill, asMastery) then
 			return true
 		end
 	end
 	return false
 end
 
-function Spellstrike.divisor(pl)
+-- asSkill/asMastery (optional): count as if that skill had that mastery
+function Spellstrike.divisor(pl, asSkill, asMastery)
 	local n = 0
-	if anyAtClassMax(pl, WEAPON_SKILLS) then n = n + 1 end
-	if anyAtClassMax(pl, MAGIC_SCHOOLS) then n = n + 1 end
-	local _, med = SplitSkill(pl.Skills[S.Meditation])
+	if anyAtClassMax(pl, WEAPON_SKILLS, asSkill, asMastery) then n = n + 1 end
+	if anyAtClassMax(pl, MAGIC_SCHOOLS, asSkill, asMastery) then n = n + 1 end
+	local med = masteryOf(pl, S.Meditation, asSkill, asMastery)
 	if med >= 3 then n = n + 1 end
 	if med >= 4 then n = n + 1 end
-	local _, arms = SplitSkill(pl.Skills[S.Armsmaster])
-	if arms >= 4 then n = n + 1 end
-	local _, asc = SplitSkill(pl.Skills[S.Learning])
-	if asc >= 3 then n = n + 1 end
+	if masteryOf(pl, S.Armsmaster, asSkill, asMastery) >= 4 then n = n + 1 end
+	if masteryOf(pl, S.Learning, asSkill, asMastery) >= 3 then n = n + 1 end
 	return 1 + Spellstrike.DIVISOR_STEP*n, n
+end
+
+-- would raising this skill to this mastery raise the divisor?
+function Spellstrike.raisesDivisor(pl, skill, mastery)
+	local _, now = Spellstrike.divisor(pl)
+	local _, after = Spellstrike.divisor(pl, skill, mastery)
+	return after > now
+end
+
+-- Auto-mastery (zzMAW-Skills.lua) normally grants every mastery as a skill passes
+-- 3/6/9, also after a skill reset (Austerity doesn't restore stored masteries; auto-
+-- mastery gives them back). A character can ask it to hold back the ones that raise
+-- the divisor: H on the Stats or Skills page switches it. Off by default; kept per
+-- character in the save. A trainer still sells them.
+function Spellstrike.holdsMasteries(pl)
+	return hasSpellstrike(pl) and vars.holdDivisorMasteries ~= nil
+		and vars.holdDivisorMasteries[pl:GetIndex()] == true
+end
+
+local function toggleHoldMasteries(pl)
+	vars.holdDivisorMasteries = vars.holdDivisorMasteries or {}
+	local id = pl:GetIndex()
+	vars.holdDivisorMasteries[id] = not vars.holdDivisorMasteries[id] or nil
+	return vars.holdDivisorMasteries[id] == true
 end
 
 -- ===========================================================================
@@ -518,6 +549,11 @@ local function skillPointsText(pl)
 	if pl and hasSpellstrike(pl) then
 		local d, n = Spellstrike.divisor(pl)
 		text = text .. ("\n\nThis character: weapon damage divided by %s (%d counted)."):format(d, n)
+		if Spellstrike.holdsMasteries(pl) then
+			text = text .. "\nHolding back: auto-mastery skips masteries that would raise the divisor (a trainer still sells them). Press H to stop holding back."
+		else
+			text = text .. "\nAuto-mastery gives every mastery, including ones that raise the divisor. Press H to hold those back."
+		end
 	elseif pl then
 		text = text .. "\n\nThis character has no spellstrike."
 	end
@@ -529,6 +565,23 @@ function Spellstrike.start()
 	function events.BuildStatInformationBox(t)
 		if vars and vars.AusterityMode and t.Header and t.Header:lower():find("skill points", 1, true) then
 			t.Text = (t.Text or "") .. skillPointsText(t.Player)
+		end
+	end
+
+	-- H on the Stats or Skills page: auto-mastery holds back divisor masteries, or not
+	function events.KeyDown(t)
+		if t.Key ~= const.Keys.H or not (vars and vars.AusterityMode) or Game.CurrentScreen ~= 7
+			or (Game.CurrentCharScreen ~= 100 and Game.CurrentCharScreen ~= 101) then
+			return
+		end
+		local pl = Party[Game.CurrentPlayer]
+		if not pl then return end
+		if not hasSpellstrike(pl) then
+			Game.ShowStatusText("No spellstrike: auto-mastery gives every mastery")
+		elseif toggleHoldMasteries(pl) then
+			Game.ShowStatusText("Auto-mastery: holding back divisor masteries")
+		else
+			Game.ShowStatusText("Auto-mastery: every mastery")
 		end
 	end
 
