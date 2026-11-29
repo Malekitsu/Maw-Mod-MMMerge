@@ -1603,7 +1603,7 @@ end
 
 --Berserk/Enslave enter engine aim mode BEFORE PlayerCastSpell can fire, so
 --both quick-cast entries bypass the engine entirely (NOTES.md).
-local aimlessQuickCC={[const.Spells.Berserk]=true,[const.Spells.Enslave]=true}
+local aimlessQuickCC={[const.Spells.Berserk]=true,[const.Spells.Enslave]=true,[const.Spells.Paralyze]=true}
 
 --entry 1: the Merge's extra quick-spell slots (Lua hotkeys -> CastQuickSpell)
 function events.GameInitialized2()
