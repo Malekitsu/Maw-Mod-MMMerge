@@ -261,7 +261,7 @@ end, "ascension bonuses")
 SkillTooltip.set(const.Skills.Spear, 5, function(pl)
 	local s = SplitSkill(pl:GetSkill(const.Skills.Spear))
 	local mult = meleeMult(pl)
-	local damageIncrease = round((2 + s * 0.02) * mult * 10) / 10
+	local damageIncrease = round((3 + s * 0.03) * mult * 10) / 10
 	local it = pl:GetActiveItem(1)
 	if it then
 		if GetWeaponSkillFor(pl, it) == const.Skills.Spear and IsTwoHandedWeapon(it) then
