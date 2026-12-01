@@ -903,6 +903,10 @@ function events.GameInitialized2()
 	-- set "Hire" topic
 	function events.EnterNPC(npc)
 
+		if (npc == 1059 or npc == 1069) and Game.NPC[npc].Joins == 0 then
+			Game.NPC[npc].Joins = 1
+		end
+
 		if NPCWillSpeak(npc) then
 			SetHireTopic(npc)
 		end
