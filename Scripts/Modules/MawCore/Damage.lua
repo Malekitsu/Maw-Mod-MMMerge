@@ -404,16 +404,23 @@ local function stage_massDistortion(t)
 		if massHPMULT[Game.BolsterAmount]=="doom" then
 
 			mult=3.33*(1+lvl/75)
-			if mon.NameId>=220 and mon.NameId<300 then
-				mult=mult*2*(1+mon.Level/80)
+			if mon.NameId>=220 and mon.NameId<300 and not vars.AusterityMode then
+				mult=mult*2*(1+lvl/80)	--the real level: mon.Level stops at 255
 			end
 		else
 			mult=massHPMULT[Game.BolsterAmount] or 1
 		end
 		if vars.AusterityMode then
+			--bosses get the boss divisor in every difficulty; no (level/250)^2 bonus;
+			--never more than 90% of the monster's current HP (proxy units here, like t.Result)
+			if mon.NameId>=220 and mon.NameId<300 then
+				mult=mult*2*(1+lvl/80)
+			end
 			mult=mult*4
+			t.Result=math.min(t.Result/mult^0.5, 0.9*mon.HP)
+		else
+			t.Result=t.Result/mult^0.5*math.max(1, (lvl/250)^2)
 		end
-		t.Result=t.Result/mult^0.5*math.max(1, (mon.Level/250)^2)
 	end
 	
 end

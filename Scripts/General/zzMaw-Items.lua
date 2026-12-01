@@ -3240,7 +3240,7 @@ local function addMiscAttack(pl, tab)
 		end
 	end
 	local buff=pl.SpellBuffs[6]
-	if buff.ExpireTime>Game.Time and not vars.MAWSETTINGS.buffRework=="ON" then --hammerhand buff
+	if buff.ExpireTime>Game.Time and vars.MAWSETTINGS.buffRework~="ON" then --hammerhand buff
 		tab[41]=tab[41]+buff.Power
 		tab[42]=tab[42]+buff.Power
 		tab[43]=tab[43]+buff.Power
@@ -4031,12 +4031,12 @@ end
 
 function mawStoreShop()
 
-	--broken price fix
+	--broken price fix (Austerity: zzzzzzMaw_ShopPrices.lua prices the shops instead)
 	id=Game:GetCurrentHouse()
 	merchantFix=false
 	for i=0,Party.High do
 		s,m=SplitSkill(Party[i].Skills[const.Skills.Merchant])
-		if s>15 or m>=4 then
+		if (s>15 or m>=4) and not vars.AusterityMode then
 			Game.Houses[id].Val=1
 			merchantFix=true
 		end
@@ -4217,9 +4217,12 @@ function events.CanShopOperateOnItem(t)
 	end
 end
 ]]
---increase prices
+--increase prices (Austerity: zzzzzzMaw_ShopPrices.lua prices identify and repair instead)
 local houseValues={}
 function events.GetShopItemTreatment(t)
+	if vars.AusterityMode then
+		return
+	end
 	local id=GetCurrentHouse()
 	Game.Houses[id].Val=houseValues[id] or Game.Houses[id].Val
 	if vars.Mode==2 then

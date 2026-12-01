@@ -163,6 +163,11 @@ Scripts/General/zzzMaw_Experience.lua
 Scripts/General/zzzOnlineVariableSender.lua
 Scripts/General/zzzzMalekith-Randomizer.lua
 Scripts/General/zzzzzMaw_Core.lua
+Scripts/General/zzzzzzMaw_PermanentBuffs.lua
+Scripts/General/zzzzzzMaw_RepairIdentify.lua
+Scripts/General/zzzzzzMaw_ShopPrices.lua
+Scripts/General/zzzzzzMaw_SpellTweaks.lua
+Scripts/General/zzzzzzMaw_Unarmed.lua
 Scripts/Global/Convert Blv.lua
 Scripts/Global/Editor Base.lua
 Scripts/Global/Editor BSP.lua
@@ -316,6 +321,7 @@ Scripts/Modules/MawCore/Skills.lua
 Scripts/Modules/MawCore/SkillsUI.lua
 Scripts/Modules/MawCore/SkillTooltip.lua
 Scripts/Modules/MawCore/SpecialItems.lua
+Scripts/Modules/MawCore/Spellstrike.lua
 Scripts/Modules/MawCore/Sync.lua
 Scripts/Modules/MawCore/Tooltip.lua
 Scripts/Modules/MawCore/TrainerHint.lua

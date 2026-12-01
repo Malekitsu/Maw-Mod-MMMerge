@@ -20,6 +20,33 @@ function events.LoadMap(wasInGame)
 		end
 	end
 end
+--a spellstrike character can ask auto-mastery to hold back masteries that raise its
+--divisor (H on the Stats or Skills page, Spellstrike.lua); a trainer still sells them
+function MawHoldsBackMastery(pl, skill, mastery)
+    local ss=MawCore and MawCore.Spellstrike
+    return ss~=nil and ss.holdsMasteries(pl) and ss.raisesDivisor(pl, skill, mastery)
+end
+
+--Austerity: raising a skill past 3/6/9 grants the next mastery the class allows
+local masteryRequirement={3,6,9}
+function events.Action(t)
+    if t.Action==121 and vars.AusterityMode then
+        local skill=t.Param
+        local pl=Party[Game.CurrentPlayer]
+        local s,m=SplitSkill(Skillz.get(pl,skill))
+        local currentSkill=s
+        if pl.SkillPoints>s then
+            currentSkill=currentSkill+1
+        end
+        if masteryRequirement[m] and currentSkill>masteryRequirement[m] and Skillz.MasteryLimit(pl,skill)>m then
+            if MawHoldsBackMastery(pl, skill, m+1) then
+                return
+            end
+            Skillz.set(pl,skill,JoinSkill(s, m+1))
+        end
+    end
+end
+
 
 -- weapon base recovery bonuses
 baseRecovery =
@@ -263,6 +290,9 @@ end
 
 local function restoreMasteries(pl, skill)
 	if skill>39 then	-- to do it better later
+		return
+	end
+	if vars.AusterityMode then	--Austerity: auto-mastery gives masteries back as skills are raised
 		return
 	end
 	local currentCost=SplitSkill(pl.Skills[skill])+1
@@ -549,7 +579,7 @@ function events.GetAttackDelay(t)
 	end
 	local speedEffect = GetSpeedBonus(t.Player)
 	bonusSpeed=bonusSpeed+speedEffect
-	if not vars.MAWSETTINGS.buffRework=="ON" and (t.Player.SpellBuffs[const.PlayerBuff.Haste].ExpireTime>Game.Time or Party.SpellBuffs[const.PartyBuff.Haste].ExpireTime>Game.Time) then
+	if vars.MAWSETTINGS.buffRework~="ON" and (t.Player.SpellBuffs[const.PlayerBuff.Haste].ExpireTime>Game.Time or Party.SpellBuffs[const.PartyBuff.Haste].ExpireTime>Game.Time) then
 		bonusSpeed=bonusSpeed+20
 	end
 	
@@ -1323,14 +1353,18 @@ function events.PlayerAttacked(t)
 	end
 end
 
---AUTOREPAIR
+--AUTOREPAIR (Austerity: zzzzzzMaw_RepairIdentify.lua repairs and identifies by skill rolls instead)
 function events.Regeneration(t)
+	if vars.AusterityMode then
+		return
+	end
 	repair=0
 	for i=0,Party.High do
 		v=Party[i]
-		ko = v.Eradicated or v.Dead or v.Stoned or v.Paralyzed or v.Unconscious or v.Asleep
+		--condition fields hold a time, 0 when the condition is off
+		local ko = v.Eradicated~=0 or v.Dead~=0 or v.Stoned~=0 or v.Paralyzed~=0 or v.Unconscious~=0 or v.Asleep~=0
 		r,m = SplitSkill(v:GetSkill(const.Skills.Repair))
-		if r*m>repair and (ko == 0) then
+		if r*m>repair and not ko then
 			repair=r*m
 		end
 	end
@@ -1410,10 +1444,10 @@ function MawRegen(timePassed)
 				waitHP[i]=200
 			elseif waitHP[i]>0 then
 				waitHP[i]=waitHP[i]-timeMultiplier
-			else
+			elseif not vars.AusterityMode then	--Austerity: no x2 after a while without losing HP
 				mult=2
 			end
-			if (not Party.EnemyDetectorYellow and not Party.EnemyDetectorRed) then
+			if not vars.AusterityMode and (not Party.EnemyDetectorYellow and not Party.EnemyDetectorRed) then	--Austerity: no x4 out of combat
 				mult=mult*4
 			end
 		
@@ -1444,7 +1478,7 @@ function MawRegen(timePassed)
 	for i=0,Party.High do
 		pl=Party[i]
 		local Cond = pl:GetMainCondition()
-		if (Cond == 18 or Cond == 17 or Cond < 14) and pl.Insane==0 and (not vars.MAWSETTINGS.buffRework=="ON" or (vars.currentManaPool and type(vars.currentManaPool[i])=="number")) then
+		if (Cond == 18 or Cond == 17 or Cond < 14) and pl.Insane==0 and (vars.MAWSETTINGS.buffRework~="ON" or (vars.currentManaPool and type(vars.currentManaPool[i])=="number")) then
 			lastSP[i]=lastSP[i] or pl.SP
 			waitSP[i]=waitSP[i] or 0
 			mult=1
@@ -1452,10 +1486,10 @@ function MawRegen(timePassed)
 				waitSP[i]=200
 			elseif waitSP[i]>0 then
 				waitSP[i]=waitSP[i]-timeMultiplier
-			else
+			elseif not vars.AusterityMode then	--Austerity: no x2 after a while without spending SP
 				mult=2
 			end
-			if (not Party.EnemyDetectorYellow and not Party.EnemyDetectorRed) then
+			if not vars.AusterityMode and (not Party.EnemyDetectorYellow and not Party.EnemyDetectorRed) then	--Austerity: no x4 out of combat
 				mult=mult*4
 			end
 			local SPREGEN
