@@ -245,6 +245,7 @@ mem.hook(NewCode + 6, function(d) -- mouse click
 	events.call("PickObject", t)
 
 	if t.Handled then
+		d.esp = d.esp + 4
 		d:push(0x421347)
 		return true
 	end
