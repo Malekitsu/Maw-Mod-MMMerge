@@ -70,8 +70,34 @@ function events.GameInitialized2()
 	end
 end
 
+--Austerity: the Shaman line has one HP per level less and Sekhem and Marabou top
+--out at Expert Dagger. The data tables hold the other modes' values; these are
+--set again whenever checkPromo runs, so loading a save of the other kind undoes them.
+local shamanDataHP, shamanDataDagger
+function events.GameInitialized2()
+	shamanDataHP, shamanDataDagger={}, {}
+	for _,c in ipairs{59, 60, 61} do
+		shamanDataHP[c]=Game.Classes.HPFactor[c]
+		shamanDataDagger[c]=Game.Classes.Skills[c][const.Skills.Dagger]
+	end
+end
+
+local function shamanAusterityClasses()
+	if not shamanDataHP then
+		return
+	end
+	local austerity=vars and vars.AusterityMode
+	for c,hp in pairs(shamanDataHP) do
+		oldHP[c]=austerity and hp-1 or hp
+		Game.Classes.HPFactor[c]=oldHP[c]
+		local dagger=shamanDataDagger[c]
+		Game.Classes.Skills[c][const.Skills.Dagger]=austerity and math.min(dagger, const.Expert) or dagger
+	end
+end
+
 promotionCount={}
 function checkPromo()
+	shamanAusterityClasses()
 	for i= 0,Game.Classes.HPFactor.High do
 		--extablish which class needs upgrade
 		if Game.ClassesExtra[i].Step==2 then
@@ -451,7 +477,7 @@ end
 --SHAMAN
 ---------------------------------------
 function events.GameInitialized2()
-	Game.ClassDescriptions[59] = "The Shaman is a mystical warrior whose knowledge of magic enhances his martial prowess.\nYou can check following values by checking magic schools description in skills menu.\n - Each school will provide a unique bonus. There is strength in diversifying as well as specialization\n - Each point in Air will reduce damage a % pr rank reduced by level\n - Water reduces damage taken by a flat amount: a quarter of an average hit at your level at the reference rank, growing with the square of your Water rank. Better against weaker enemies\n - Each point in spirit will increase healing and spell damage by a %\n - Fire adds a share of each melee hit as fire damage: 15% at the reference rank, growing with the square of your Fire rank\n - Earth increases melee damage: 15% at the reference rank, growing with the square of your Earth rank\n - Each point in Body will heal by flat amount\n - Each point in mind will restore a flat amount of mana\n\nThe reference rank is about 80% of the skill a character of your level usually has (where a Shaman spreading points over all seven schools sits). Damage spells get no Ascension; their mana cost grows with your total school levels, like their damage bonus."
+	Game.ClassDescriptions[59] = "The Shaman is a mystical warrior whose knowledge of magic enhances his martial prowess.\nYou can check following values by checking magic schools description in skills menu.\n - Each school will provide a unique bonus. There is strength in diversifying as well as specialization\n - Each point in Air will reduce damage a % pr rank reduced by level\n - Each point in Water will reduce damage by a flat number, making water better for weaker enemies, or if your defenses are already strong\n - Each point in spirit will increase healing and spell damage by a %\n - Fire will deal a % of current monster HP as fire damage, partially piercing this resistance. The bosskiller.\n - Each point in Earth will increase melee damage by a flat amount\n - Each point in Body will heal by flat amount\n - Each point in mind will restore a flat amount of mana\n\nIn Austerity: Fire adds a share of each melee hit as fire damage and Earth adds melee damage, 15% each at the reference rank; Water takes a quarter of an average hit at your level off every hit taken; all three grow with the square of your rank. The reference rank is about 80% of the skill a character of your level usually has. Damage spells get no Ascension; their mana cost grows with your total school levels, and heals cost more the same way. HP per level is one lower, and Sekhem and Marabou top out at Expert Dagger."
 end
 
 

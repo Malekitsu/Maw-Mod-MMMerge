@@ -1158,10 +1158,16 @@ local function stage_legendaries(t)
 			t.Result=t.Result+dmg
 		end
 	end
-	--shaman fire damage: a share of the weapon hit before resistances (Formulas.shamanFirePct)
+	--shaman fire damage: in Austerity a share of the weapon hit before resistances
+	--(Formulas.shamanFirePct); otherwise 0.1% of the monster's current HP per Fire point
 	if table.find(shamanClass, pl.Class) and t.DamageKind==4 and data.Object==nil and t.Result>0 then	
 		local s1=SplitSkill(pl.Skills[const.Skills.Fire])
-		local fireDamage=(t.WeaponRoll or t.Result)*Formulas.shamanFirePct*Formulas.shamanSchoolFactor(s1, pl.LevelBase)
+		local fireDamage
+		if vars.AusterityMode then
+			fireDamage=(t.WeaponRoll or t.Result)*Formulas.shamanFirePct*Formulas.shamanSchoolFactor(s1, pl.LevelBase)
+		else
+			fireDamage=math.max(MawCore.MonsterHP.current(mon)*s1*0.001,s1)
+		end
 		fireDamage=resDivide(fireDamage, mon.Resistances[0])
 		t.Result=t.Result+fireDamage
 	end
