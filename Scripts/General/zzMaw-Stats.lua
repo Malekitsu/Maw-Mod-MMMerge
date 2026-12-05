@@ -212,7 +212,8 @@ function getSpellDelay(pl,spell)
 		end
 	end
 
-	if CCMAP[spell] then
+	--Austerity keeps the old CC: recovery like any other spell
+	if CCMAP[spell] and not vars.AusterityMode then
 		local school=math.ceil(spell/11)+11
 		local s,m=SplitSkill(pl:GetSkill(school))
 		local speedMultiplier=1.015^(ascensionSkill-s)

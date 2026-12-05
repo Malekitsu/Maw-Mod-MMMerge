@@ -1431,6 +1431,47 @@ function getCCDiffMult(bolster)
 	return diffMult
 end
 
+--Austerity: the chance-based CC from before the February 2026 rework, as it stood
+--from 15 Nov 2025. A cast lands with base chance x (1 + school skill x ChanceMult),
+--at least 15% (Stun: no floor) and at most 100%, where base chance = 30/(30 +
+--level/4 + resistance) and resistance is counted the old way (the monster's own
+--plus half a point per level above its base level); bosses count the excess
+--double. A landed CC lasts a flat time (OLD_CC_MINUTES: no mastery, Ascension,
+--resistance, solo bonus or diminishing returns), mana comes from the caster's
+--level instead of Ascension, and recovery is that of any other spell.
+OLD_CC_MINUTES={
+	[const.Spells.Stun]=2, [const.Spells.Slow]=6, [60]=7, [const.Spells.Charm]=12,
+	[const.Spells.Berserk]=3, [const.Spells.MassFear]=5, [const.Spells.Fear]=3,
+	[const.Spells.Enslave]=4, [const.Spells.Paralyze]=4, [const.Spells.ShrinkingRay]=4,
+	[const.Spells.DarkGrasp]=6, [const.Spells.TurnUndead]=5, [const.Spells.ControlUndead]=4,
+}
+
+function oldCCActive()
+	return vars~=nil and vars.AusterityMode==true
+end
+
+function oldCCDuration(spellId)
+	return (OLD_CC_MINUTES[spellId] or 0)*const.Minute
+end
+
+--the resistance a monster carried under the old bolster
+function oldCCResistance(mon, damageKind)
+	local lvl=math.min(getMonsterLevel(mon), 255)
+	local bolster=math.max(round((lvl-Game.MonstersTxt[mon.Id].Level)/2), 0)
+	return math.min(mon.Resistances[damageKind]+bolster, bolster+200)
+end
+
+function oldCCChance(mon, cc, pl, spellId)
+	local s=SplitSkill(pl:GetSkill(cc.School or const.Skills.Earth))
+	local lvl=math.min(getMonsterLevel(mon), 255)
+	local newLevel=calcEffectChance(lvl, oldCCResistance(mon, cc.DamageKind or const.Damage.Earth), s, cc.ChanceMult, mon)
+	local hit=30/(30+newLevel/4)
+	if spellId~=const.Spells.Stun then
+		hit=math.max(0.15, hit)
+	end
+	return hit
+end
+
 function events.Action(t)
 	--[[
 	local id=Game.CurrentPlayer
@@ -1472,6 +1513,26 @@ end
 --One source for CC application (MawCore/NOTES.md): engineApplied caps the
 --engine's roll (min: 0 duration = resist), the impact path extends (max).
 function applyCCDebuff(mon, cc, pl, spellId, resistance, engineApplied)
+	if oldCCActive() then
+		--engineApplied: the cast's own roll already landed it; otherwise roll here
+		if getBossSkill(mon)=="Unstoppable" then
+			return false
+		end
+		if not engineApplied and math.random()>=oldCCChance(mon, cc, pl, spellId) then
+			return false
+		end
+		local expire=Game.Time+oldCCDuration(spellId)
+		local debuffs=type(cc.Debuff)=="table" and cc.Debuff or {cc.Debuff}
+		for v=1,#debuffs do
+			local buff=mon.SpellBuffs[debuffs[v]]
+			if engineApplied then
+				buff.ExpireTime=math.min(buff.ExpireTime, expire)
+			else
+				buff.ExpireTime=math.max(buff.ExpireTime, expire)
+			end
+		end
+		return true
+	end
 	local s, m = SplitSkill(pl:GetSkill(cc.School))
 	local duration = cc.Duration * GetCCMasteryMult(cc, m)
 	if spellId ~= 122 then
@@ -1676,7 +1737,12 @@ function events.PlayerCastSpell(t)
 			-- Pre-check if debuff duration would be > 0 (without recording history)
 			local preDuration = cc.Duration
 			if Party.High==0 then preDuration = preDuration*3 end
-			local wouldApply = checkDebuffDuration(mon, cc, preDuration) > 0
+			local wouldApply
+			if oldCCActive() then
+				wouldApply = getBossSkill(mon)~="Unstoppable" and oldCCChance(mon, cc, t.Player, t.SpellId)>math.random()
+			else
+				wouldApply = checkDebuffDuration(mon, cc, preDuration) > 0
+			end
 			--if hit>math.random() then
 			if wouldApply then
 				mon.Resistances[cc.DamageKind]=0
@@ -1810,6 +1876,24 @@ function events.MonsterAttacked(t)
 	local cc = CCMAP[const.Spells.Fear]
 	local before = mon.SpellBuffs[cc.Debuff].ExpireTime
 	local res = mon.Resistances[cc.DamageKind]
+	if oldCCActive() then
+		--the old roll decides the engine's own: primed here, before it resolves the hit
+		local lvl = mon.Level
+		if getBossSkill(mon)~="Unstoppable" and oldCCChance(mon, cc, pl, const.Spells.Fear)>math.random() then
+			mon.Resistances[cc.DamageKind] = 0
+			mon.Level = 0
+		else
+			mon.Resistances[cc.DamageKind] = 65000
+		end
+		RunNextTick(function()
+			mon.Resistances[cc.DamageKind] = res
+			mon.Level = lvl
+			if mon.SpellBuffs[cc.Debuff].ExpireTime > before then
+				applyCCDebuff(mon, cc, pl, const.Spells.Fear, res, true)
+			end
+		end)
+		return
+	end
 	RunNextTick(function()
 		if mon.SpellBuffs[cc.Debuff].ExpireTime > before then
 			applyCCDebuff(mon, cc, pl, const.Spells.Fear, res, true)
@@ -2395,9 +2479,15 @@ end
 
 --Mana cost of the control spells.
 local function ascendCCSpellCosts(pl, s, m, personalityReduction)
+	--Austerity (old CC): the caster's level sets the cost, x(1 + 2 x difficulty), at every mastery
+	local oldCC=oldCCActive()
+	local diff=oldCC and getCCDiffMult(Game.BolsterAmount)
 	for key, value in pairs(CCMAP) do
 		for i=1,4 do
 			local baseCost = spellCost[key][masteryName[i]]*MawCore.Formulas.ccManaScale(s, m)
+			if oldCC then
+				baseCost = round((value.BaseCost+pl.LevelBase/value.ScalingCost/3)*(1+diff*2))
+			end
 			local finalCost=math.min(math.ceil(baseCost * personalityReduction), 65000)
 			Game.Spells[key]["SpellPoints" .. masteryName[i]]=finalCost
 		end
@@ -2429,6 +2519,26 @@ end
 local masteryField={"Normal", "Expert", "Master", "GM"}
 
 local function ascendCCTooltips(pl, s)
+	if oldCCActive() then
+		--old CC: a flat duration, and the chance against a monster of your level
+		--(resistance about half its level, as under the old bolster)
+		local L=math.min(pl.LevelBase, 255)
+		for key, value in pairs(CCMAP) do
+			local seconds=oldCCDuration(key)/const.Minute*MawCore.Formulas.gameMinuteSeconds
+			local skill=SplitSkill(pl:GetSkill(value.School or const.Skills.Earth))
+			local chance=math.min(30/(30+L*0.75)*(1+skill*value.ChanceMult), 1)
+			if key~=const.Spells.Stun then
+				chance=math.max(chance, 0.15)
+			end
+			local line=string.format("Duration: %g seconds\nChance: %d%% against a monster of your level (+%g%% per skill level)",
+				seconds, round(chance*100), value.ChanceMult*100)
+			local minMastery=GetSpellMinMastery(key)
+			for m=1,#masteryField do
+				Game.SpellsTxt[key][masteryField[m]] = m<minMastery and "n/a" or line
+			end
+		end
+		return
+	end
 	local resistance=pl.LevelBase/CC_TOOLTIP_LEVELS_PER_RESISTANCE
 	for key, value in pairs(CCMAP) do
 		--same shape as applyCCDebuff

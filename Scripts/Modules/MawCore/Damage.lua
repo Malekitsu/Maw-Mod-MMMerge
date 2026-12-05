@@ -364,7 +364,12 @@ local function stage_stunSpellPrime(t)
 		local res=mon.Resistances[const.Damage.Earth]
 		local lvl=mon.Level
 		local s,m=SplitSkill(t.Player:GetSkill(const.Skills.Earth))
-		local newLevel=calcEffectChance(lvl, res, s, cc.ChanceMult, mon)
+		--Austerity (old CC): resistance counted the way the old bolster did
+		local chanceRes=res
+		if vars.AusterityMode and oldCCResistance then
+			chanceRes=oldCCResistance(mon, const.Damage.Earth)
+		end
+		local newLevel=calcEffectChance(lvl, chanceRes, s, cc.ChanceMult, mon)
 		local hit=(30/(30+newLevel/4))
 		--mapping
 		hit=affixCut(hit, 13)

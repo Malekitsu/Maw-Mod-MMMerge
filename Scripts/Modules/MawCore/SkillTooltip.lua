@@ -253,7 +253,7 @@ SkillTooltip.set(const.Skills.Learning, 1, function(pl)
 		StrColor(0, 255, 0, "+" .. pct(F.healBaseScale(s)) .. "%"),
 		StrColor(0, 255, 0, "+" .. pct(F.healScalingScale(s)) .. "%"),
 		manaStr(F.spellManaScale(s, m)),
-		manaStr(F.ccManaScale(s, m)),
+		(vars and vars.AusterityMode) and "set by your level, not Ascension" or manaStr(F.ccManaScale(s, m)),
 		StrColor(255, 100, 100, "+" .. pct(1.015 ^ s) .. "%"),
 		focusLine)
 end, "ascension bonuses")
