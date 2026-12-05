@@ -388,6 +388,43 @@ function Formulas.mindLeech(s)
 	return s^1.25
 end
 
+-- Shaman Fire, Earth and Water passives, steady across levels. The reference rank is
+-- shamanSchoolRef x the expected skill for the character's level (about what a Shaman
+-- spreading points over all seven schools has). At the reference rank Fire adds 15% of
+-- the melee hit as fire damage, Earth adds 15% melee damage and Water takes 25% off an
+-- average hit; each grows with (rank/reference)^2.
+Formulas.shamanSchoolRef = 0.81
+Formulas.shamanFirePct   = 0.15
+Formulas.shamanEarthPct  = 0.15
+Formulas.shamanWaterPct  = 0.25
+
+function Formulas.shamanSchoolReference(level)
+	return Formulas.shamanSchoolRef*math.max(estimateSkill(math.max(level or 1, 1)), 1)
+end
+
+function Formulas.shamanSchoolFactor(s, level)
+	return (s/Formulas.shamanSchoolReference(level))^2
+end
+
+-- Shaman damage spells use no Ascension; their mana cost grows like their damage bonus
+-- (1 + sum of trained schools/200), squared. Heals keep Ascension and cost x (1 + sum/400),
+-- like their healing bonus.
+function Formulas.shamanSchoolSum(pl)
+	local sum = 0
+	for school = 12, 18 do
+		sum = sum + SplitSkill(pl.Skills[school])
+	end
+	return sum
+end
+
+function Formulas.shamanSpellCostMult(sum)
+	return (1 + sum/200)^2
+end
+
+function Formulas.shamanHealCostMult(sum)
+	return 1 + sum/400
+end
+
 -- Death Knight active Blood Leech per hit (spell 74 doubles it at its
 -- call sites).
 function Formulas.bloodLeech(fullHP, s, m)

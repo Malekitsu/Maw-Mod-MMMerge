@@ -590,6 +590,7 @@ local function stage_weaponRecompute(t)
   if data.Player.Weak and data.Player.Weak > 0 then
     t.Result = t.Result * 0.5
   end
+  t.WeaponRoll = t.Result	-- the weapon hit before resistances (Shaman Fire reads it)
   if isCarnageHit(data) then
     t.Result = t.Result * carnageHitMult(t)
   end
@@ -1157,11 +1158,10 @@ local function stage_legendaries(t)
 			t.Result=t.Result+dmg
 		end
 	end
-	--shaman fire damage
+	--shaman fire damage: a share of the weapon hit before resistances (Formulas.shamanFirePct)
 	if table.find(shamanClass, pl.Class) and t.DamageKind==4 and data.Object==nil and t.Result>0 then	
 		local s1=SplitSkill(pl.Skills[const.Skills.Fire])
-		local fireDamage=s1*0.001
-		fireDamage=math.max(MawCore.MonsterHP.current(mon)*fireDamage,s1)
+		local fireDamage=(t.WeaponRoll or t.Result)*Formulas.shamanFirePct*Formulas.shamanSchoolFactor(s1, pl.LevelBase)
 		fireDamage=resDivide(fireDamage, mon.Resistances[0])
 		t.Result=t.Result+fireDamage
 	end
