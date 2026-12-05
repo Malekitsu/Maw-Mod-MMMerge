@@ -507,6 +507,7 @@ function Classes.eleSpellbook(t)
 end
 
 function Classes.eleCastRotation(t)
+	if t.MeleeDirect then return end	-- a melee school ability, not a spell
 	if vars.disableRotation and vars.disableRotation[t.PlayerIndex] then
 		return
 	end
@@ -625,6 +626,7 @@ function Classes.assassinSpellbook(t)
 end
 
 function Classes.assassinCastStacks(t)
+	if t.MeleeDirect then return end	-- a melee school ability, not a spell
 	local pl=t.Player
 	if table.find(assassinClass,pl.Class) then
 		if assassinSpells[t.SpellId] and assassinSpells[t.SpellId].StackCost>0 then 

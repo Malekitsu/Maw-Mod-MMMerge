@@ -164,6 +164,17 @@ function Engine.asmproc(code)
 	return mem.asmproc(code)
 end
 
+-- One melee hit from a player on a monster, through the engine's own
+-- party-hits-monster routine (HitMonsterResolution): to-hit roll, damage,
+-- kill and experience as a normal swing. No knockback (zero velocity).
+-- Used by the melee school's Whirlwind; the calling convention is the one
+-- Core/events.lua hooks this routine with (fastcall + 1 stack argument).
+local hitVelocity
+function Engine.hitMonsterFromPlayer(pl, monIndex)
+	hitVelocity = hitVelocity or Engine.alloc(12)
+	mem.call(Engine.Addr.HitMonsterResolution, 2, pl:GetIndex()*8 + 4, monIndex, hitVelocity)
+end
+
 -- Permanently allocated zeroed-by-us buffer (mem.StaticAlloc).
 function Engine.alloc(size)
 	local p = mem.StaticAlloc(size)

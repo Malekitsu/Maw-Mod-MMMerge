@@ -1124,6 +1124,11 @@ local function stage_legendaries(t)
 		fireAuraDamage=fireAuraDamage*mult
 		enchantDamage=enchantDamage*mult
 	end
+	--melee school abilities scale the weapon's enchants like its damage
+	if t.MeleeAbilityMult then
+		fireAuraDamage=fireAuraDamage*t.MeleeAbilityMult
+		enchantDamage=enchantDamage*t.MeleeAbilityMult
+	end
 	t.Result=t.Result+fireAuraDamage+enchantDamage
 	if not physRes then
 		t.ElementalDamage=(t.ElementalDamage or 0)+fireAuraDamage+enchantDamage
@@ -1511,6 +1516,11 @@ local function stage_trackAndClamp(t)
 			end
 		else
 			name=t.Player.Name
+		end
+		if t.AbilityName then	--a Weapon Mastery ability names itself, the way a spell does
+			name=t.AbilityName
+			shoot="hits"
+			attackIsSpell=true
 		end
 		if damage>MawCore.MonsterHP.current(t.Monster) then
 			shoot="inflicts"
