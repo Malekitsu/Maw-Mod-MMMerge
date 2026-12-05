@@ -392,7 +392,14 @@ end, "armsmaster supreme requirement")
 local function registerClassBuilders()
 	local ST=MawCore.SkillTooltip
 	local EV="Effects vary per spell"
-	local ASC="\n\nEvery 7 Skill level adds 1 level into ascension.\n"
+	local ASC="\n\nEvery 7 levels in your magic schools add 1 level of Ascension to your healing and control spells. Damage spells get no Ascension; their mana cost grows with your total school levels instead.\n"
+	local function shamanRef(pl)
+		return round(Formulas.shamanSchoolReference(pl.LevelBase))
+	end
+	local function shamanPct(pl, skill, pct)
+		local s=SplitSkill(pl.Skills[skill])
+		return round(pct*Formulas.shamanSchoolFactor(s, pl.LevelBase)*1000)/10
+	end
 
 	--what the old reset branches forced, where that differs from the store:
 	--EV mastery rows for 16-19, plus the part-1 school texts from
@@ -415,8 +422,8 @@ local function registerClassBuilders()
 	--was shamanSkills(true)
 	{match=function(pl) return table.find(shamanClass, pl.Class) end, slots={
 		[12]={[1]=function(pl)
-			local m1=SplitSkill(pl.Skills[const.Skills.Fire])
-			return MawSchoolDescBase[12] .. ASC .. "Melee attacks deal an extra " .. m1/10 .. "% of monster Hit points as fire damage."
+			return MawSchoolDescBase[12] .. ASC .. "Melee attacks deal an extra " .. shamanPct(pl, const.Skills.Fire, Formulas.shamanFirePct)
+				.. "% of the weapon hit as fire damage (" .. Formulas.shamanFirePct*100 .. "% at rank " .. shamanRef(pl) .. ", growing with the square of your rank)."
 		end},
 		[13]={[1]=function(pl)
 			local m2=SplitSkill(pl.Skills[const.Skills.Air])
@@ -424,13 +431,13 @@ local function registerClassBuilders()
 			return MawSchoolDescBase[13] .. ASC .. "Reduce all damage taken by " .. airReduction .. "%\n"
 		end},
 		[14]={[1]=function(pl)
-			local m3=SplitSkill(pl.Skills[const.Skills.Water])
-			local lvl=getPartyLevel(4)
-			local _,_,_,avgTaken=getPlayerEstimatedVitality(lvl+1)
-			local waterReduction=round(getMonsterDamage(false,(lvl+1))*(m3/estimateSkill(lvl))*avgTaken*0.99^estimateSkill(lvl)/2) --on average 1/2 of a B monster
-			return MawSchoolDescBase[14] .. ASC .. "Reduce all damage taken by " .. waterReduction .. "(calculated after resistances)\n"
+			return MawSchoolDescBase[14] .. ASC .. "Reduce all damage taken by " .. shamanWaterFlat(pl) .. " (calculated after resistances, never below 25% of the hit). That is "
+				.. Formulas.shamanWaterPct*100 .. "% of an average hit at your level at rank " .. shamanRef(pl) .. ", growing with the square of your rank.\n"
 		end},
-		[15]={[1]=MawSchoolDescBase[15] .. ASC .. "Increases melee damage 0.5-1-1.5-2 (at N-E-M-GM) per Earth Magic Level\n"},
+		[15]={[1]=function(pl)
+			return MawSchoolDescBase[15] .. ASC .. "Increases melee damage by " .. shamanPct(pl, const.Skills.Earth, Formulas.shamanEarthPct)
+				.. "% (" .. Formulas.shamanEarthPct*100 .. "% at rank " .. shamanRef(pl) .. ", growing with the square of your rank).\n"
+		end},
 		[16]={[1]=function(pl)
 			local m5=SplitSkill(pl.Skills[const.Skills.Spirit])
 			return MawSchoolDescBase[16] .. ASC .. "Increases melee damage by " .. m5 .. "%\n"

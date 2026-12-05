@@ -2468,10 +2468,15 @@ GetAscensionLevel=ascensionLevel
 
 --Mana cost of every damage spell.
 local function ascendSpellCosts(pl, s, m, elementalist, id, personalityReduction)
+	--Shaman: no Ascension on damage spells; cost grows like their damage bonus instead
+	local costMult=MawCore.Formulas.spellManaScale(s, m)
+	if table.find(shamanClass, pl.Class) then
+		costMult=MawCore.Formulas.shamanSpellCostMult(MawCore.Formulas.shamanSchoolSum(pl))
+	end
 	for v=1,#spells do 
 		local num=spells[v]
 		for i=1,4 do
-			local baseCost = spellCost[num][masteryName[i]]*MawCore.Formulas.spellManaScale(s, m)
+			local baseCost = spellCost[num][masteryName[i]]*costMult
 			Game.Spells[num]["SpellPoints" .. masteryName[i]]=math.min(math.ceil(baseCost * personalityReduction), 65000)
 			if elementalist then
 				local baseCost=round((spellCost[num][masteryName[i]]+vars.eleStacks[id])*MawCore.Formulas.spellManaScale(s, m))
@@ -2617,10 +2622,12 @@ local function ascendHealingSpells(pl, s, m, personalityReduction)
 			s=s+skill
 		end
 		local mult=1+s/400
+		local costMult=MawCore.Formulas.shamanHealCostMult(s)
 		for i=1,5 do
 			for v=1,4 do
 				healingSpells[healingList[i]].Scaling[v]=round(healingSpells[healingList[i]].Scaling[v]*mult)
 				healingSpells[healingList[i]].Base[v]=round(healingSpells[healingList[i]].Base[v]*mult)
+				healingSpells[healingList[i]].Cost[v]=math.min(round(healingSpells[healingList[i]].Cost[v]*costMult), 65000)
 			end
 		end
 	end
@@ -2841,7 +2848,8 @@ function ascension(customIndex)
 
 		ascensionPlayer=pl
 		ascendSpellCosts(pl, s, m, elementalist, id, personalityReduction)
-		ascendDamageTooltips(s, m)
+		--Shaman damage spells use the Ascension skill itself, not the school average
+		ascendDamageTooltips(table.find(shamanClass, pl.Class) and SplitSkill(pl:GetSkill(const.Skills.Learning)) or s, m)
 		ascendHealingSpells(pl, s, m, personalityReduction)
 		ascendHealingTooltips()
 		ascendRemaining(pl, s, m, id)
