@@ -1517,6 +1517,11 @@ local function stage_trackAndClamp(t)
 		else
 			name=t.Player.Name
 		end
+		if t.AbilityName then	--a Weapon Mastery ability names itself, the way a spell does
+			name=t.AbilityName
+			shoot="hits"
+			attackIsSpell=true
+		end
 		if damage>MawCore.MonsterHP.current(t.Monster) then
 			shoot="inflicts"
 		end

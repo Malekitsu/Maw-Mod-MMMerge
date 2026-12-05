@@ -1,18 +1,23 @@
--- MeleeSchool.lua -- Austerity: a "Melee" school for every class line.
+-- MeleeSchool.lua -- Austerity: a "Weapon Mastery" school for every class line.
 --
 -- Each class line gets whichever of Water, Spirit and Dark Magic none of its
--- promotions can learn (in that order of preference) and sees it as "Melee"
+-- promotions can learn (in that order of preference) and sees it as "Weapon Mastery"
 -- while that character is selected, the way the Death Knight sees Frost /
 -- Blood / Unholy. Instead of spells the school teaches weapon abilities,
 -- unlocked by mastery (no spell books). They cost no mana: recovery is the
 -- price. Each rank adds 1% to every ability's damage multiplier.
 --
---   Novice       Hamstring  next weapon hit: 50% damage, slows the target,
---                           twice the recovery
---   Expert       Lunge      next weapon hit: 250% damage, twice the recovery,
---                           and double damage taken until that recovery ends
---   Master       Multishot  a fan of arrows from the bow (1/3/5/7 by Bow
---                           mastery), 40% of a bow shot each, normal recovery
+--   Novice       Hamstring  a melee hit on the nearest monster in reach (with
+--                           none in reach and a bow, one poisoned shot): 50%
+--                           damage, slows the target, twice the recovery
+--   Expert       Lunge      the same hit at 250% damage, twice the recovery, and
+--                           double damage taken until that recovery ends
+--   Master       Poison     Poison Spray's fan from the bow (1/3/5/7 by Bow
+--                Multishot  mastery), 40% of a bow shot each, nothing to
+--                           monsters in melee reach, normal recovery; with a
+--                           monster in reach, a plain melee attack instead
+--   Melee hits come from the engine (to-hit roll, swing); shots are Poison
+--   Spray cast directly. Neither makes a spell sound.
 --   Grandmaster  Whirlwind  a melee hit on every monster in reach, 40% each,
 --                           twice the recovery
 --
@@ -46,12 +51,13 @@ MeleeSchool.SLOTS = SLOTS
 -- damage multiplier per ability; each rank of the school adds RANK_PCT
 MeleeSchool.PCT = {[HAMSTRING] = 0.50, [LUNGE] = 2.50, [MULTISHOT] = 0.40, [WHIRLWIND] = 0.40}
 MeleeSchool.RANK_PCT = 0.01
-MeleeSchool.NAMES = {[HAMSTRING] = "Hamstring", [LUNGE] = "Lunge", [MULTISHOT] = "Multishot", [WHIRLWIND] = "Whirlwind"}
+MeleeSchool.NAMES = {[HAMSTRING] = "Hamstring", [LUNGE] = "Lunge", [MULTISHOT] = "Poison Multishot", [WHIRLWIND] = "Whirlwind"}
 local REACH = 400			-- Whirlwind: edge distance, as Spellstrike's melee range
 local SHOT_RANGE = 8000		-- Multishot: farthest monster it aims at
-local SPRAY = const.Spells.PoisonSpray	-- Multishot borrows Poison Spray's fan...
-local ARROW_OBJ = 545					-- ...with arrows (ObjList "Arrow") instead of poison
+local SPRAY = const.Spells.PoisonSpray	-- poisoned shots: Poison Spray's fan and graphics, bow damage
 local SHOOT, SHOOT_FIRE = 133, 134
+
+MeleeSchool.SCHOOL_NAME = "Weapon Mastery"
 
 local function austerity()
 	return vars ~= nil and vars.AusterityMode == true
@@ -196,11 +202,11 @@ local function abilityText(pl, ability)
 		local function secs(mastery)
 			return cc and round(cc.Duration*GetCCMasteryMult(cc, mastery)/const.Minute*MawCore.Formulas.gameMinuteSeconds*10)/10 or 0
 		end
-		return string.format("Your next weapon hit deals %s%% damage and slows the target to half speed (a quarter with a Grandmaster weapon). That hit takes twice the normal recovery.\n\nThe slow lasts %ss with a Novice weapon up to %ss with a Grandmaster one, x1.015 per 3 ranks of the weapon (the bow for a bow hit), the way Ascension lengthens the Slow spell. Physical resistance shortens it.\n\nCast it again to cancel.", pct(m), secs(1), secs(4))
+		return string.format("A melee attack on the nearest monster in reach dealing %s%% damage that slows it to half speed (a quarter with a Grandmaster weapon). With nothing in reach and a bow equipped, it fires one poisoned shot at the nearest monster instead. Takes twice the normal recovery.\n\nThe slow lasts %ss with a Novice weapon up to %ss with a Grandmaster one, x1.015 per 3 ranks of the weapon (the bow for a bow hit), the way Ascension lengthens the Slow spell. Physical resistance shortens it.", pct(m), secs(1), secs(4))
 	elseif ability == LUNGE then
-		return string.format("Your next weapon hit deals %s%% damage and takes twice the normal recovery. Until that recovery ends you take double damage. It does not stack.\n\nCast it again to cancel.", pct(m))
+		return string.format("A melee attack on the nearest monster in reach dealing %s%% damage. With nothing in reach and a bow equipped, it fires one poisoned shot at the nearest monster instead. Takes twice the normal recovery, and until that recovery ends you take double damage.", pct(m))
 	elseif ability == MULTISHOT then
-		return string.format("Fires a fan of arrows at the nearest monster: 1, 3, 5 or 7 arrows at Bow Novice, Expert, Master or Grandmaster, each dealing %s%% of a bow shot as physical damage. No double arrow and no Grandmaster fire arrows. Normal bow recovery. Needs a bow.", pct(m))
+		return string.format("Sprays a fan of poisoned shots at the nearest monster: 1, 3, 5 or 7 shots at Bow Novice, Expert, Master or Grandmaster, each dealing %s%% of a bow shot as physical damage. With a monster in melee reach you make a plain melee attack instead, and shots that reach a monster in melee reach do no damage. No double arrow and no Grandmaster fire arrows. Normal bow recovery. Needs a bow.", pct(m))
 	elseif ability == WHIRLWIND then
 		return string.format("Strikes every monster within reach with a melee hit dealing %s%% damage each. Takes twice the normal recovery.", pct(m))
 	end
@@ -208,7 +214,7 @@ local function abilityText(pl, ability)
 end
 
 local function schoolText(pl)
-	return string.format("Melee is the art of fighting with weapons. Instead of spells it teaches combat abilities that use your weapon's damage, one at each mastery. They cost no mana: their price is recovery time, and the school cannot learn spells from books.\n\nEach rank adds %s%% to the damage of every ability (now +%s%%). The school's mastery goes as high as your class's best weapon mastery.\n",
+	return string.format("Weapon Mastery is the art of fighting with weapons. Instead of spells it teaches combat abilities that use your weapon's damage, one at each mastery. They cost no mana: their price is recovery time, and the school cannot learn spells from books.\n\nEach rank adds %s%% to the damage of every ability (now +%s%%). The school's mastery goes as high as your class's best weapon mastery.\n",
 		pct(MeleeSchool.RANK_PCT), pct(rankBonus(pl)))
 end
 
@@ -230,7 +236,7 @@ end
 
 -- ===========================================================================
 -- Presentation: while a melee-school character is selected the host school
--- reads "Melee" and its four slots show the abilities at no mana. reset()
+-- reads "Weapon Mastery" and its four slots show the abilities at no mana. reset()
 -- puts back exactly what apply() changed.
 -- ===========================================================================
 
@@ -265,7 +271,7 @@ function MeleeSchool.apply(index)
 		return
 	end
 	applied = {skill = host, name = Skillz.getName(host), spells = {}}
-	Skillz.setName(host, "Melee")
+	Skillz.setName(host, MeleeSchool.SCHOOL_NAME)
 	for ability, id in ipairs(SLOTS[host]) do
 		local txt, sp = Game.SpellsTxt[id], Game.Spells[id]
 		local saved = {text = {}, cost = {}}
@@ -317,7 +323,7 @@ local function canLearnSpell(t)
 	local host = hostOf(t.Player)
 	if host and t.Spell and math.floor((t.Spell - 1)/11) + 12 == host then
 		t.NeedMastery = 5
-		Game.ShowStatusText("Melee abilities come with mastery, not from books")
+		Game.ShowStatusText(MeleeSchool.SCHOOL_NAME .. " abilities come with mastery, not from books")
 	end
 end
 
@@ -325,12 +331,13 @@ end
 -- Abilities
 -- ===========================================================================
 
-local armed = {}	-- [player index] = HAMSTRING / LUNGE, waiting for the next weapon hit
 local exposed = {}	-- [player index] = true while a Lunge's recovery runs
-local whirl			-- {id =, mult =} while Whirlwind's hits resolve
-local shotPending = {}	-- [player index] = true from Multishot to its direct cast
-local shotArrows = {}	-- [object index] = {id =, mult =, time =} for Multishot's arrows
-local sprayBackup		-- Poison Spray's projectile and costs while Multishot borrows it
+local direct		-- {id =, ability =, mult =} while engine melee hits resolve (nil ability = a plain attack)
+local pending = {}	-- [player index] = {spell =, ability =, bow =, mult =, delay =} from an ability to its direct cast
+local tagged = {}	-- [object index] = {id =, ability =, bow =, mult =} for the projectiles of that cast
+local borrowed = {}	-- [spell] = {cost = {}} while an ability borrows that spell
+local quiet = false	-- an ability's direct cast is being processed: its cast sound is dropped
+local silent = {}	-- [object index] = true: an ability projectile's sounds are dropped
 
 local ai = const.AIState
 local gone = {[ai.Dying] = true, [ai.Dead] = true, [ai.Removed] = true, [ai.Summoned] = true, [ai.Invisible] = true}
@@ -345,30 +352,60 @@ local function edgeDistance(mon)
 	return math.sqrt(dx*dx + dy*dy + dz*dz) - mon.BodyRadius
 end
 
--- recovery: the ability's own, overriding whatever the engine set
-local function setRecovery(pl, delay)
+local function nearestTarget(range)
+	local target, best = nil, range
+	for i = 0, Map.Monsters.High do
+		local mon = Map.Monsters[i]
+		if hostileAlive(mon) then
+			local d = edgeDistance(mon)
+			if d < best then
+				target, best = i, d
+			end
+		end
+	end
+	return target
+end
+
+local function hasBow(pl)
+	local it = pl:GetActiveItem(2)
+	return it ~= nil and GetWeaponSkillFor(pl, it) == S.Bow
+end
+
+local function later(ticks, f)
 	RunNextTick(function()
-		pl:SetRecoveryDelay(delay)
+		if ticks <= 1 then
+			f()
+		else
+			later(ticks - 1, f)
+		end
 	end)
 end
 
--- the next weapon hit's recovery counts twice
-local function doubleRecovery(pl, bow)
-	local delay = pl:GetAttackDelay(bow)
+-- recovery: the ability's own, overriding whatever the engine set
+local function setRecovery(pl, delay, lunge)
 	RunNextTick(function()
-		if Game.TurnBased then
-			pl:SetRecoveryDelay(2*delay)
-			return
-		end
-		local left = pl.RecoveryDelay
 		pl:SetRecoveryDelay(delay)
-		pl.RecoveryDelay = pl.RecoveryDelay + left
+		if lunge then
+			exposed[pl:GetIndex()] = true
+		end
 	end)
+end
+
+-- real melee hits from the engine (to-hit roll, the damage pipeline, the
+-- usual messages) on these monsters at the ability's multiplier
+local function meleeHits(pl, targets, ability, mult)
+	direct = {id = pl:GetIndex(), ability = ability, mult = mult}
+	for _, i in ipairs(targets) do
+		local ok, err = pcall(MawCore.Engine.hitMonsterFromPlayer, pl, i)
+		if not ok then
+			direct = nil
+			error(err)
+		end
+	end
+	direct = nil
 end
 
 local function whirlwind(pl)
-	local id = pl:GetIndex()
-	local mult = MeleeSchool.mult(pl, WHIRLWIND)
 	local targets = {}
 	for i = 0, Map.Monsters.High do
 		local mon = Map.Monsters[i]
@@ -382,105 +419,124 @@ local function whirlwind(pl)
 	end
 	-- GetAttackDelay also refreshes damageMultiplier, which the melee recompute reads
 	local delay = pl:GetAttackDelay(false)
-	whirl = {id = id, mult = mult}
-	for _, i in ipairs(targets) do
-		local ok, err = pcall(MawCore.Engine.hitMonsterFromPlayer, pl, i)
-		if not ok then
-			whirl = nil
-			error(err)
-		end
-	end
-	whirl = nil
+	meleeHits(pl, targets, WHIRLWIND, MeleeSchool.mult(pl, WHIRLWIND))
 	setRecovery(pl, 2*delay)
 end
 
--- Multishot borrows Poison Spray: arrows for projectiles and no mana cost,
--- for exactly the one direct cast; sprayRestore() puts both back
-local function sprayBorrow()
-	if sprayBackup then
+-- An ability that fires borrows Poison Spray for exactly one direct cast at no
+-- mana cost; restore() puts the costs back.
+local function borrow(spell)
+	if borrowed[spell] then
 		return
 	end
-	local sp = Game.Spells[SPRAY]
-	sprayBackup = {obj = Game.SpellObjId[SPRAY], cost = {}}
+	local sp = Game.Spells[spell]
+	local b = {cost = {}}
 	for i = 1, 4 do
-		sprayBackup.cost[i] = sp["SpellPoints" .. masteryName[i]]
+		b.cost[i] = sp["SpellPoints" .. masteryName[i]]
 		sp["SpellPoints" .. masteryName[i]] = 0
 	end
-	Game.SpellObjId[SPRAY] = ARROW_OBJ
+	borrowed[spell] = b
 end
 
-local function sprayRestore()
-	if not sprayBackup then
+local function restore(spell)
+	local b = borrowed[spell]
+	if not b then
 		return
 	end
-	local sp = Game.Spells[SPRAY]
+	local sp = Game.Spells[spell]
 	for i = 1, 4 do
-		sp["SpellPoints" .. masteryName[i]] = sprayBackup.cost[i]
+		sp["SpellPoints" .. masteryName[i]] = b.cost[i]
 	end
-	Game.SpellObjId[SPRAY] = sprayBackup.obj
-	sprayBackup = nil
+	borrowed[spell] = nil
 end
 
--- if the direct cast never comes through, give Poison Spray back anyway
-local function sprayWatchdog(id, ticks)
+local function restoreAll()
+	for spell in pairs(borrowed) do
+		restore(spell)
+	end
+end
+
+-- if the direct cast never comes through, give the spell back anyway
+local function watchdog(id, ticks)
 	RunNextTick(function()
-		if not shotPending[id] then
+		local p = pending[id]
+		if not p then
 			return
 		end
 		if ticks <= 0 then
-			shotPending[id] = nil
-			sprayRestore()
+			pending[id] = nil
+			restore(p.spell)
 		else
-			sprayWatchdog(id, ticks - 1)
+			watchdog(id, ticks - 1)
 		end
 	end)
 end
 
+-- a poisoned shot or fan from the bow: Poison Spray cast directly, its
+-- projectiles carrying a bow shot. Queued next tick: the spell slot being
+-- processed now is cleared after this event
+local function fire(pl, p, mastery, target)
+	local id = pl:GetIndex()
+	local s = SplitSkill(pl:GetSkill(S.Bow))
+	p.spell = SPRAY
+	RunNextTick(function()
+		pending[id] = p
+		borrow(SPRAY)
+		CastSpellDirect(SPRAY, math.max(s, 1), mastery, id, target, nil, 3)
+		watchdog(id, 30)
+	end)
+end
+
+-- Poison Multishot: the fan, or a plain melee attack when a monster is in reach
 local function multishot(pl)
-	local bow = pl:GetActiveItem(2)
-	local s, m = SplitSkill(pl:GetSkill(S.Bow))
-	if not bow or GetWeaponSkillFor(pl, bow) ~= S.Bow or s <= 0 then
-		Game.ShowStatusText("Multishot needs a bow")
+	local _, m = SplitSkill(pl:GetSkill(S.Bow))
+	if not hasBow(pl) then
+		Game.ShowStatusText(MeleeSchool.NAMES[MULTISHOT] .. " needs a bow")
 		return
 	end
-	local target, best = nil, SHOT_RANGE
-	for i = 0, Map.Monsters.High do
-		local mon = Map.Monsters[i]
-		if hostileAlive(mon) then
-			local d = edgeDistance(mon)
-			if d < best then
-				target, best = i, d
-			end
-		end
+	local close = nearestTarget(REACH)
+	if close then
+		local delay = pl:GetAttackDelay(false)
+		meleeHits(pl, {close}, nil, 1)
+		setRecovery(pl, delay)
+		return
 	end
+	local target = nearestTarget(SHOT_RANGE)
 	if not target then
 		Game.ShowStatusText("No target")
 		return
 	end
-	local id = pl:GetIndex()
-	-- queued next tick: the spell slot being processed now is cleared after this event
-	RunNextTick(function()
-		shotPending[id] = true
-		sprayBorrow()
-		CastSpellDirect(SPRAY, s, math.max(m, 1), id, target, nil, 3)
-		sprayWatchdog(id, 30)
-	end)
+	fire(pl, {ability = MULTISHOT, bow = true, mult = MeleeSchool.mult(pl, MULTISHOT),
+		delay = pl:GetAttackDelay(true)}, math.max(m, 1), target)
 end
 
-local function toggleArm(pl, ability)
-	local id = pl:GetIndex()
-	if armed[id] == ability then
-		armed[id] = nil
-		Game.ShowStatusText(MeleeSchool.NAMES[ability] .. " cancelled")
-	else
-		armed[id] = ability
-		Game.ShowStatusText(MeleeSchool.NAMES[ability] .. ": next weapon hit")
+-- Hamstring / Lunge: a melee hit on the nearest monster in reach; with
+-- nothing in reach and a bow equipped, a single poisoned shot at the nearest
+local function strike(pl, ability)
+	local mult = MeleeSchool.mult(pl, ability)
+	local target = nearestTarget(REACH)
+	if target then
+		local delay = pl:GetAttackDelay(false)
+		meleeHits(pl, {target}, ability, mult)
+		setRecovery(pl, 2*delay, ability == LUNGE)
+		return
 	end
+	if not hasBow(pl) then
+		Game.ShowStatusText("No monster in reach")
+		return
+	end
+	target = nearestTarget(SHOT_RANGE)
+	if not target then
+		Game.ShowStatusText("No target")
+		return
+	end
+	-- GetAttackDelay also refreshes damageMultiplier, which the shot reads
+	fire(pl, {ability = ability, bow = true, mult = mult, delay = 2*pl:GetAttackDelay(true)}, 1, target)
 end
 
 local function perform(pl, ability)
 	if ability == HAMSTRING or ability == LUNGE then
-		toggleArm(pl, ability)
+		strike(pl, ability)
 	elseif ability == MULTISHOT then
 		multishot(pl)
 	elseif ability == WHIRLWIND then
@@ -489,28 +545,35 @@ local function perform(pl, ability)
 end
 
 -- first PlayerCastSpell handler: ability casts end here (handled, so the
--- engine casts nothing); Multishot's own direct cast passes through. Both are
--- marked MeleeDirect so the elementalist and assassin handlers leave them alone
+-- engine casts nothing); an ability's own direct cast passes through, its
+-- projectiles tagged and silenced. Both are marked MeleeDirect so the
+-- elementalist and assassin handlers leave them alone
 local function castSpell(t)
 	if not austerity() then
 		return
 	end
 	local pl, id = t.Player, t.PlayerIndex
-	if shotPending[id] and t.SpellId == SPRAY then
-		shotPending[id] = nil
+	local p = pending[id]
+	if p and t.SpellId == p.spell then
+		pending[id] = nil
 		t.MeleeDirect = true
+		quiet = true
 		BeginGrabObjects()
-		local mult = MeleeSchool.mult(pl, MULTISHOT)
-		local delay = pl:GetAttackDelay(true)
 		RunNextTick(function()
+			quiet = false
 			local base = Map.Objects[0]["?ptr"]
 			for _, o in ipairs{GrabObjects()} do
-				if o.Spell == SPRAY then
-					shotArrows[(o["?ptr"] - base)/o["?size"]] = {id = id, mult = mult, time = Game.Time}
+				if o.Spell == p.spell then
+					local i = (o["?ptr"] - base)/o["?size"]
+					tagged[i] = {id = id, ability = p.ability, bow = p.bow, mult = p.mult}
+					silent[i] = true
 				end
 			end
-			sprayRestore()
-			pl:SetRecoveryDelay(delay)
+			restore(p.spell)
+			pl:SetRecoveryDelay(p.delay)
+			if p.ability == LUNGE then
+				exposed[id] = true
+			end
 		end)
 		return
 	end
@@ -522,6 +585,18 @@ local function castSpell(t)
 	t.MeleeDirect = true	-- class handlers that key on spell ids skip it
 	if unlocked(pl, ability) then
 		perform(pl, ability)
+	end
+end
+
+-- the abilities sound like a plain weapon hit: no cast or projectile sounds
+local function playSound(t)
+	if quiet then
+		t.Allow = false
+		return
+	end
+	local ref = t.ObjRef
+	if ref and ref % 8 == 2 and silent[(ref - 2)/8] then
+		t.Allow = false
 	end
 end
 
@@ -602,47 +677,43 @@ local function stage_melee(t)
 	local id = pl:GetIndex()
 	local obj = data.Object
 
-	-- Multishot's arrows: a bow shot each, physical, at the ability's multiplier
+	-- poisoned shots: Poison Multishot's fan (a bow shot each, nothing to a
+	-- monster in melee reach) and the bow version of Hamstring / Lunge
 	if obj and data.ObjectIndex and data.Spell == SPRAY then
-		local arrow = shotArrows[data.ObjectIndex]
-		if arrow and arrow.id == id then
-			shotArrows[data.ObjectIndex] = nil
-			t.Result = arrowHit(pl, t.Monster)*arrow.mult
+		local i = data.ObjectIndex
+		local shot = tagged[i]
+		if shot and shot.id == id then
+			tagged[i] = nil
+			later(30, function()
+				silent[i] = nil
+			end)
+			t.Result = arrowHit(pl, t.Monster)*shot.mult
 			t.DamageKind = const.Damage.Phys
-			t.MeleeAbility, t.MeleeAbilityMulti = true, true
+			t.MeleeAbility = true
+			t.AbilityName = MeleeSchool.NAMES[shot.ability]
+			if shot.ability == MULTISHOT then
+				t.MeleeAbilityMulti = true
+				if edgeDistance(t.Monster) <= REACH then
+					t.Result = 0
+				end
+			elseif shot.ability == HAMSTRING then
+				hamstring(t, pl, true)
+			end
 		end
 		return
 	end
 
-	-- Whirlwind's hits: real melee hits at the ability's multiplier
-	if whirl and whirl.id == id and obj == nil and t.DamageKind == const.Damage.Phys then
-		t.Result = t.Result*whirl.mult
-		t.MeleeAbility, t.MeleeAbilityMulti, t.MeleeAbilityMult = true, true, whirl.mult
-		return
-	end
-
-	-- Hamstring / Lunge: the next weapon hit
-	local ability = armed[id]
-	if not ability then
-		return
-	end
-	local bow
-	if obj == nil and t.DamageKind == const.Damage.Phys then
-		bow = false
-	elseif obj and (data.Spell == SHOOT or data.Spell == SHOOT_FIRE) then
-		bow = true
-	else
-		return
-	end
-	armed[id] = nil
-	local mult = MeleeSchool.mult(pl, ability)
-	t.Result = t.Result*mult
-	t.MeleeAbility, t.MeleeAbilityMult = true, mult
-	doubleRecovery(pl, bow)
-	if ability == HAMSTRING then
-		hamstring(t, pl, bow)
-	else
-		exposed[id] = true
+	-- engine melee hits: Whirlwind, Hamstring, Lunge (a plain attack keeps its numbers)
+	if direct and direct.ability and direct.id == id and obj == nil and t.DamageKind == const.Damage.Phys then
+		local ability = direct.ability
+		t.Result = t.Result*direct.mult
+		t.MeleeAbility, t.MeleeAbilityMult = true, direct.mult
+		t.AbilityName = MeleeSchool.NAMES[ability]
+		if ability == WHIRLWIND then
+			t.MeleeAbilityMulti = true
+		elseif ability == HAMSTRING then
+			hamstring(t, pl, false)
+		end
 	end
 end
 
@@ -676,10 +747,15 @@ function MeleeSchool.start()
 	-- ahead of every other handler: buff, CC and class handlers key on the spell id
 	events.AddFirst("PlayerCastSpell", castSpell)
 
+	function events.PlaySound(t)
+		playSound(t)
+	end
+
 	function events.LoadMap()
 		applyCaps()
-		armed, exposed, shotPending, shotArrows = {}, {}, {}, {}
-		sprayRestore()
+		exposed, pending, tagged, silent = {}, {}, {}, {}
+		quiet = false
+		restoreAll()
 	end
 
 	function events.Action(t)
