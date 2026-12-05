@@ -50,6 +50,15 @@ function events.KeyDown(t)
     end
 end
 
+local function orderIndex(number)
+	local i = table.find(alchemyItemsOrder, number)
+	if i then
+		return i
+	end
+	i = table.find(craftingItemsOrder, number)
+	return i and #alchemyItemsOrder + i
+end
+
 local function itemOrder(a, b, alchemyFirst)
 	-- Special sorting for items with number >= 220 and < 300
 	if alchemyFirst then
@@ -63,8 +72,8 @@ local function itemOrder(a, b, alchemyFirst)
 		end
 
 		-- Sorting according to alchemyItemsOrder
-		local indexA = table.find(alchemyItemsOrder,a["Number"])
-		local indexB = table.find(alchemyItemsOrder,b["Number"])
+		local indexA = orderIndex(a["Number"])
+		local indexB = orderIndex(b["Number"])
 		if indexA and a.Number<=1060 and a.Number>1050 and a.BonusStrength==0 then
 			indexA=indexA+10
 		end
@@ -427,7 +436,10 @@ alchemyItemsOrder = {
 	205, 1007, 1763, 206, 1008, 207, 1009, 208, 1010, 209, 1011,
 	210, 1012, 1762, 211, 1013, 212, 1014, 213, 1015, 214, 1016,
 	215, 1017, 216, 1018, 217, 1019, 218, 1020, 219, 1021, 
-	1069, 1068, 1064, 1067, 1065, 1063, 1070, 1066, 1061, 1062, 1060, 1059, 1058, 1057, 1056, 1055, 1054, 1053, 1052, 1051,
+	1069,
+}
+craftingItemsOrder = {
+	1068, 1064, 1067, 1065, 1063, 1070, 1066, 1061, 1062, 1060, 1059, 1058, 1057, 1056, 1055, 1054, 1053, 1052, 1051,
 	1050, 1049, 1048, 1047, 1046, 1045, 1044, 1043, 1042, 1041,
 }
 itemEquipStat={
