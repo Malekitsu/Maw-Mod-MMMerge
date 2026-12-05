@@ -577,6 +577,11 @@ local function registerClassBuilders()
 	end
 
 	local function classText(pl, id, part)
+		--Austerity melee school: its host school reads as Melee for this player
+		local melee=MawCore.MeleeSchool and MawCore.MeleeSchool.tooltip(pl, id, part)
+		if melee then
+			return melee
+		end
 		for i=1,#classSpecs do
 			if classSpecs[i].match(pl) then
 				local v=slotText(classSpecs[i].slots, pl, id, part)
@@ -603,6 +608,11 @@ local function registerClassBuilders()
 		cover(classSpecs[i].slots)
 	end
 	cover(neutralText)
+	cover({	--melee school hosts (MeleeSchool.lua)
+		[const.Skills.Water]={true,true,true,true,true},
+		[const.Skills.Spirit]={true,true,true,true,true},
+		[const.Skills.Dark]={true,true,true,true,true},
+	})
 	for id, parts in pairs(covered) do
 		for part in pairs(parts) do
 			ST.set(id, part, classText, "class school text")

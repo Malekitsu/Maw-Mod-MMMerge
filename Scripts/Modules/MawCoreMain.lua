@@ -61,6 +61,7 @@ MawCore.ModuleOrder = {
 	"DamageState",	-- the two damage values legacy files share (MP hook points)
 	"Damage",		-- CalcDamageToMonster pipeline (DAMAGE_PIPELINE.md)
 	"Spellstrike",	-- Austerity: spells add weapon damage, weapon hits channel heals
+	"MeleeSchool",	-- Austerity: a Melee school of weapon abilities for every class line
 	"Sync",			-- multiplayer: host/client role, host-owned game state
 }
 

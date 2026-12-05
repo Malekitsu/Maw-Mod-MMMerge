@@ -115,7 +115,14 @@ end
 function Spellstrike.divisor(pl, asSkill, asMastery)
 	local n = 0
 	if anyAtClassMax(pl, WEAPON_SKILLS, asSkill, asMastery) then n = n + 1 end
-	if anyAtClassMax(pl, MAGIC_SCHOOLS, asSkill, asMastery) then n = n + 1 end
+	-- the melee school sits in a magic school's slot but isn't magic
+	local melee = MawCore.MeleeSchool and MawCore.MeleeSchool.hostOf(pl)
+	for _, skill in ipairs(MAGIC_SCHOOLS) do
+		if skill ~= melee and atClassMax(pl, skill, asSkill, asMastery) then
+			n = n + 1
+			break
+		end
+	end
 	local med = masteryOf(pl, S.Meditation, asSkill, asMastery)
 	if med >= 3 then n = n + 1 end
 	if med >= 4 then n = n + 1 end
@@ -349,6 +356,7 @@ end
 
 -- before res-and-retaliation: offensive spells add the weapon's damage
 local function stage_spellWeapon(t)
+	if t.MeleeAbility then return end	-- melee school abilities use their own weapon damage
 	local data = t.Hit
 	if not (data and data.Player and hasSpellstrike(data.Player)) then return end
 	local spell = data.Spell
@@ -382,6 +390,7 @@ end
 -- after the class overrides: weapon hits cast the HEAL_SLOT spell when it is a heal
 local function stage_onHitHeal(t)
 	if t.Result <= 0 then return end
+	if t.MeleeAbilityMulti then return end	-- Whirlwind / Multishot hits don't channel a heal each
 	local data = t.Hit
 	if not (data and data.Player and hasSpellstrike(data.Player)) then return end
 
