@@ -152,19 +152,31 @@ function Formulas.mawPlayerHitChance(pl, mon, range, bonus)
 	return Formulas.mawHitChance(atk, getMonsterLevel(mon), Formulas.blessHitBonus(pl))
 end
 
--- Spell damage from Ascension (a) and the trained level of the spell's own school (s),
--- in every mode (this was Austerity's formula; focused Ascension stays Austerity only):
+-- Austerity uses its own spell damage formula (below); every other mode keeps MAW's.
+-- vars is nil before a game is loaded, which counts as not Austerity.
+function Formulas.austerity()
+	return vars ~= nil and vars.AusterityMode == true
+end
+
+-- MAW's spell damage from Ascension (a):
+--   flat part: dmgAdd  x (1 + spellAddPerSkillSq*a^2) x spellSkillBase^a
+--   dice top:  diceMax x (1 + spellDicePerSkill*a) x spellSkillBase^a
+Formulas.spellDicePerSkill  = 0.02
+Formulas.spellAddPerSkillSq = 0.01
+Formulas.spellSkillBase     = 1.02
+Formulas.spellDamageMult    = 0.7
+
+-- Austerity: spell damage from Ascension (a) and the trained level of the spell's own school (s):
 --   flat part: dmgAdd  x addNorm  x (1 + addPerSkillSq*a^2) x skillBase^a
 --   dice top:  diceMax x diceNorm x (1 + dicePerSkill*a) x (1 + dicePerSchool*s) x skillBase^a
 -- skillBase equals the 1.015^a recovery slowdown, so per second Ascension only adds
 -- the polynomial part and Ascension-heavy builds keep a steady lead instead of running away.
--- The two norms keep an even split (a = s) at the old formula's damage around Ascension 45
+-- The two norms keep an even split (a = s) at MAW's damage around Ascension 45
 -- (base +8% at 20 to -10% at 70, dice -16% at 20 to +13% at 70).
 -- Cheap-spell boost: R = (boostRefCost/cost)^boostCostExp is how far below the reference
 -- spell a cheaper spell sits on the cost curve; Ascension closes that gap, the remaining
 -- gap shrinking as 1/(1 + boostRate*a), and never quite reaches it. Costs at or above the
 -- reference get no boost.
-Formulas.spellDamageMult = 0.7
 Formulas.ascensionSpell = {
 	dicePerSkill  = 0.02,
 	dicePerSchool = 0.02,
@@ -179,28 +191,41 @@ Formulas.ascensionSpell = {
 
 -- the Ascension part alone (the Ascension tooltip shows these)
 function Formulas.spellAddAscension(a)
-	local A = Formulas.ascensionSpell
-	return (1 + A.addPerSkillSq*a*a)*A.skillBase^a
+	if Formulas.austerity() then
+		local A = Formulas.ascensionSpell
+		return (1 + A.addPerSkillSq*a*a)*A.skillBase^a
+	end
+	return (1 + Formulas.spellAddPerSkillSq*a*a)*Formulas.spellSkillBase^a
 end
 
 function Formulas.spellDiceAscension(a)
-	local A = Formulas.ascensionSpell
-	return (1 + A.dicePerSkill*a)*A.skillBase^a
+	if Formulas.austerity() then
+		local A = Formulas.ascensionSpell
+		return (1 + A.dicePerSkill*a)*A.skillBase^a
+	end
+	return (1 + Formulas.spellDicePerSkill*a)*Formulas.spellSkillBase^a
 end
 
 function Formulas.spellAddScale(a)
-	return Formulas.ascensionSpell.addNorm*Formulas.spellAddAscension(a)
+	if Formulas.austerity() then
+		return Formulas.ascensionSpell.addNorm*Formulas.spellAddAscension(a)
+	end
+	return Formulas.spellAddAscension(a)
 end
 
 -- s: trained school skill; callers without one (estimates, racial spells) get an even split
 function Formulas.spellDiceScale(a, s)
-	local A = Formulas.ascensionSpell
-	s = s or a
-	return A.diceNorm*Formulas.spellDiceAscension(a)*(1 + A.dicePerSchool*s)
+	if Formulas.austerity() then
+		local A = Formulas.ascensionSpell
+		s = s or a
+		return A.diceNorm*Formulas.spellDiceAscension(a)*(1 + A.dicePerSchool*s)
+	end
+	return Formulas.spellDiceAscension(a)
 end
 
+-- 1 outside Austerity
 function Formulas.spellCheapBoost(a, cost)
-	if not cost or cost <= 0 then
+	if not Formulas.austerity() or not cost or cost <= 0 then
 		return 1
 	end
 	local A = Formulas.ascensionSpell
