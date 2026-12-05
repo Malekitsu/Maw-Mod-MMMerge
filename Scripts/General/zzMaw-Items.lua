@@ -2933,7 +2933,12 @@ local function addWeaponRows(pl, index, it, txt, tab, floorPaid)
 		local mindBonus=s1*(m1+1)/2
 		armsDmg=armsDmg+mindBonus*mult
 	end
-	--SHAMAN: Earth is a % of melee damage now (shamanEarthMult in the melee damage stats)
+	--SHAMAN: Earth is a % of melee damage in Austerity (shamanEarthMult in the melee
+	--damage stats), a flat amount per point otherwise
+	if table.find(shamanClass, pl.Class) and not vars.AusterityMode then
+		local s,m=SplitSkill(pl.Skills[const.Skills.Earth])
+		armsDmg=armsDmg+s*m/2*mult
+	end
 	if table.find(assassinClass,pl.Class) then
 		local s,m=SplitSkill(pl.Skills[const.Skills.Earth])
 		armsDmg=armsDmg+s*(1+m)*mult
@@ -3369,8 +3374,10 @@ local function applyDamageMultipliers(pl, tab, unarmed)
 	if table.find(shamanClass, pl.Class) then
 		local s=SplitSkill(pl.Skills[const.Skills.Spirit])
 		shamanSpiritMult=s/100
-		local e=SplitSkill(pl.Skills[const.Skills.Earth])
-		shamanEarthMult=MawCore.Formulas.shamanEarthPct*MawCore.Formulas.shamanSchoolFactor(e, pl.LevelBase)
+		if vars.AusterityMode then
+			local e=SplitSkill(pl.Skills[const.Skills.Earth])
+			shamanEarthMult=MawCore.Formulas.shamanEarthPct*MawCore.Formulas.shamanSchoolFactor(e, pl.LevelBase)
+		end
 	end
 
 	tab[42]=tab[42]+(tab[42]+bonusDamage)*mightMult

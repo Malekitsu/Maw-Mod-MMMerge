@@ -743,7 +743,7 @@ local function legendaryCrowdMultiplier(pl)
 	return math.max(0.97^count, 0.5)
 end
 
---Shaman Water: at the reference rank it takes Formulas.shamanWaterPct of an average hit
+--Shaman Water in Austerity: at the reference rank it takes Formulas.shamanWaterPct of an average hit
 --at your level off every hit taken, growing with (Water/reference)^2; never below 25% of
 --the hit (applyPostMitigation)
 function shamanWaterFlat(pl)
@@ -758,11 +758,13 @@ local function flatClassReduction(pl)
 	if pl.Unconscious~=0 or pl.Dead~=0 or pl.Eradicated~=0 then
 		return 0
 	end
-	if table.find(shamanClass, pl.Class) then
-		return shamanWaterFlat(pl)
-	end
 	local skill
-	if table.find(seraphClass, pl.Class) then
+	if table.find(shamanClass, pl.Class) then
+		if vars.AusterityMode then
+			return shamanWaterFlat(pl)
+		end
+		skill=SplitSkill(pl.Skills[const.Skills.Water])
+	elseif table.find(seraphClass, pl.Class) then
 		skill=SplitSkill(pl.Skills[const.Skills.Spirit])
 	end
 	if not skill then
