@@ -895,18 +895,16 @@ function doSharedLife(amount, spellQueueData)
 		s,m = SplitSkill(pl:GetSkill(const.Skills.Spirit))
 		castedByPlayer=true
 	end
-	local totHeal=healingSpells[54].Base[m]+healingSpells[54].Scaling[m]*s/2
+	-- full base + scaling per point, as the tooltip says (the old /2 and the
+	-- 3/4-per-point subtraction were leftovers from when this added to the
+	-- engine's own Shared Life amount; this hook replaces that code entirely)
+	local totHeal=healingSpells[54].Base[m]+healingSpells[54].Scaling[m]*s
 	local gotCrit=false
 	local mult=1
 	if castedByPlayer then
 		mult, gotCrit=getHealSpellMultiPlier(pl)
 		totHeal=totHeal*mult
 	end		
-	if m==3 then
-		totHeal=totHeal-s*3
-	elseif m>=4 then
-		totHeal=totHeal-s*4
-	end
 	totHeal=math.max(totHeal, 0)
 	
 	if gotCrit then
@@ -2552,7 +2550,7 @@ function getBaseHealingSpells()
 	if vars.insanityMode then
 		return {
 			[const.Spells.RemoveCurse]=    {["Cost"]={0,15,30,60,[0]=0}, ["Base"]={0,20,40,60,[0]=0}, ["Scaling"]={0,8,12,16}},
-			[const.Spells.SharedLife]=    {["Cost"]={0,0,25,40,[0]=0}, ["Base"]={0,0,0,0,[0]=0}, ["Scaling"]={0,0,7,9}},
+			[const.Spells.SharedLife]=    {["Cost"]={0,0,25,40,[0]=0}, ["Base"]={0,0,0,0,[0]=0}, ["Scaling"]={0,0,14,18}},
 			[const.Spells.Resurrection]={["Cost"]={0,0,0,300,[0]=0}, ["Base"]={0,0,0,450,[0]=0}, ["Scaling"]={0,0,0,50}},
 			[const.Spells.Heal]=        {["Cost"]={6,15,24,40,[0]=0}, ["Base"]={12,24,36,48,[0]=0}, ["Scaling"]={6,9,12,15}},
 			[const.Spells.CureDisease]=    {["Cost"]={0,0,45,100,[0]=0}, ["Base"]={0,0,50,100,[0]=0}, ["Scaling"]={0,0,16,25}},
@@ -2561,7 +2559,7 @@ function getBaseHealingSpells()
 	end
 	return {
 		[const.Spells.RemoveCurse]=    {["Cost"]={0,5,10,20,[0]=0}, ["Base"]={0,10,20,30,[0]=0}, ["Scaling"]={0,4,6,8}},
-		[const.Spells.SharedLife]=    {["Cost"]={0,0,25,40,[0]=0}, ["Base"]={0,0,0,0,[0]=0}, ["Scaling"]={0,0,7,9}},
+		[const.Spells.SharedLife]=    {["Cost"]={0,0,25,40,[0]=0}, ["Base"]={0,0,0,0,[0]=0}, ["Scaling"]={0,0,14,18}},
 		[const.Spells.Resurrection]={["Cost"]={0,0,0,100,[0]=0}, ["Base"]={0,0,0,150,[0]=0}, ["Scaling"]={0,0,0,21}},
 		[const.Spells.Heal]=        {["Cost"]={2,4,6,8,[0]=0}, ["Base"]={4,8,12,16,[0]=0}, ["Scaling"]={2,3,4,6}},
 		[const.Spells.CureDisease]=    {["Cost"]={0,0,15,25,[0]=0}, ["Base"]={0,0,25,40,[0]=0}, ["Scaling"]={0,0,7,10}},
