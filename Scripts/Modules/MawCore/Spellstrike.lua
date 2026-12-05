@@ -1,9 +1,9 @@
 -- Spellstrike.lua -- Austerity: offensive spells add the caster's weapon damage, and
 -- weapon hits can channel a heal. Other modes: nothing here runs.
 --
--- Who: the class lines in SPELLSTRIKE_KINDS below (Archer, Cleric, Dark Elf, Minotaur,
--- Monk, Paladin, Ranger, Sorcerer, Necromancer and Seraphim). Classes with their own
--- spell rules (Death Knight, Thief, Shaman) are left out, and so are Dragon, Druid,
+-- Who: the class lines in SPELLSTRIKE_KINDS below (Archer, Cleric, Dark Elf, Druid,
+-- Minotaur, Monk, Paladin, Ranger, Sorcerer, Necromancer and Seraphim). Classes with
+-- their own spell rules (Death Knight, Thief, Shaman) are left out, and so are Dragon,
 -- Knight, Troll, Vampire, Peasant and Elementalist.
 --
 --   1. Spellstrike. Offensive spells add what the weapon would deal in the time the
@@ -56,7 +56,7 @@ local ON_HIT_HEALS = {
 -- class lines (Kind in Data/Tables/Class Extra.txt) that get spellstrike and
 -- channeled healing
 local SPELLSTRIKE_KINDS = {
-	[1] = "Archer", [2] = "Cleric", [3] = "Dark Elf", [7] = "Minotaur",
+	[1] = "Archer", [2] = "Cleric", [3] = "Dark Elf", [5] = "Druid", [7] = "Minotaur",
 	[8] = "Monk", [9] = "Paladin", [10] = "Ranger", [14] = "Sorcerer",
 	[15] = "Necromancer", [17] = "Seraphim",
 }
