@@ -175,6 +175,16 @@ function Engine.hitMonsterFromPlayer(pl, monIndex)
 	mem.call(Engine.Addr.HitMonsterResolution, 2, pl:GetIndex()*8 + 4, monIndex, hitVelocity)
 end
 
+-- CastSpellDirect writes its target into the spell queue's player-target field
+-- (slot 0, +4) even for a monster, and nothing resets it afterwards; a later
+-- spell without a target (Shared Life) would then read a monster index as a
+-- party slot. Put it back to party slot 0 if it still holds that stale value.
+function Engine.clearDirectCastTarget(staleValue)
+	if mem.u2[0x51d824] == staleValue then
+		mem.u2[0x51d824] = 0
+	end
+end
+
 -- Permanently allocated zeroed-by-us buffer (mem.StaticAlloc).
 function Engine.alloc(size)
 	local p = mem.StaticAlloc(size)
