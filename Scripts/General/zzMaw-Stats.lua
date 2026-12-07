@@ -744,14 +744,29 @@ local function legendaryCrowdMultiplier(pl)
 	return math.max(0.97^count, 0.5)
 end
 
---Shaman Water: outside Austerity it takes Formulas.shamanWaterPctNonAusterity of the hit an average
---character of the level whose expected skill is Water takes, cut by an Air of that expected skill.
---In Austerity, at the reference rank it takes Formulas.shamanWaterPct of an average hit at your
---level off every hit taken, growing with (Water/reference)^2. Never below 25% of the hit
---(applyPostMitigation)
-local waterFlatCache, waterFlatDifficulty={}, nil
+--Shaman Water outside Austerity and Seraph Spirit take a share of the hit an average character of
+--the level whose expected skill is the school rank takes; Water is also cut by an Air of that
+--expected skill. In Austerity, Shaman Water at the reference rank takes Formulas.shamanWaterPct of
+--an average hit at your level off every hit taken, growing with (Water/reference)^2. Never below
+--25% of the hit (applyPostMitigation)
+local levelHitCache, levelHitDifficulty={}, nil
 function events.LoadMap()
-	waterFlatCache={}
+	levelHitCache={}
+end
+
+local function levelHit(skill)
+	local difficulty=GetDifficulty()
+	if difficulty~=levelHitDifficulty then
+		levelHitCache, levelHitDifficulty={}, difficulty
+	end
+	local cached=levelHitCache[skill]
+	if not cached then
+		local referenceLevel=levelAtSkill(skill)
+		local _,_,_,avgTaken=getPlayerEstimatedVitality(referenceLevel+1)
+		cached={getMonsterDamage(false,referenceLevel+1)*avgTaken, estimateSkill(referenceLevel)}
+		levelHitCache[skill]=cached
+	end
+	return cached[1], cached[2]
 end
 
 function shamanWaterFlat(pl)
@@ -760,19 +775,8 @@ function shamanWaterFlat(pl)
 		if skill<=0 then
 			return 0
 		end
-		local difficulty=GetDifficulty()
-		if difficulty~=waterFlatDifficulty then
-			waterFlatCache, waterFlatDifficulty={}, difficulty
-		end
-		local flat=waterFlatCache[skill]
-		if not flat then
-			local referenceLevel=levelAtSkill(skill)
-			local _,_,_,avgTaken=getPlayerEstimatedVitality(referenceLevel+1)
-			flat=round(getMonsterDamage(false,referenceLevel+1)*avgTaken*MawCore.Formulas.shamanWaterPctNonAusterity
-				/(1+0.01*estimateSkill(referenceLevel)))
-			waterFlatCache[skill]=flat
-		end
-		return flat
+		local hit, referenceSkill=levelHit(skill)
+		return round(hit*MawCore.Formulas.shamanWaterPctNonAusterity/(1+0.01*referenceSkill))
 	end
 	local lvl=getTotalLevel()
 	local _,_,_,avgTaken=getPlayerEstimatedVitality(lvl+1)
@@ -780,23 +784,24 @@ function shamanWaterFlat(pl)
 		*MawCore.Formulas.shamanSchoolFactor(skill, pl.LevelBase))
 end
 
+function seraphSpiritFlat(pl)
+	local skill=SplitSkill(pl.Skills[const.Skills.Spirit])
+	if skill<=0 then
+		return 0
+	end
+	return round(levelHit(skill)*MawCore.Formulas.seraphSpiritPct)
+end
+
 local function flatClassReduction(pl)
 	if pl.Unconscious~=0 or pl.Dead~=0 or pl.Eradicated~=0 then
 		return 0
 	end
-	local skill
 	if table.find(shamanClass, pl.Class) then
 		return shamanWaterFlat(pl)
 	elseif table.find(seraphClass, pl.Class) then
-		skill=SplitSkill(pl.Skills[const.Skills.Spirit])
+		return seraphSpiritFlat(pl)
 	end
-	if not skill then
-		return 0
-	end
-	local lvl=getTotalLevel()
-	local _,_,_,avgTaken=getPlayerEstimatedVitality(lvl+1)
-	return round(getMonsterDamage(false,(lvl+1))*(skill/estimateSkill(lvl))
-		*avgTaken/2*0.99^estimateSkill(lvl))
+	return 0
 end
 
 local function applyPostMitigation(pl, damage, originalDamage, ratioOnly)

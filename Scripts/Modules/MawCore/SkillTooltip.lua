@@ -498,10 +498,7 @@ local function registerClassBuilders()
 	--was seraphSkills(true)
 	{match=function(pl) return table.find(seraphClass, pl.Class) end, slots={
 		[16]={[1]=function(pl)
-			local spiritS=SplitSkill(pl.Skills[const.Skills.Spirit])
-			local lvl=getTotalLevel()
-			local _,_,_,avgTaken=getPlayerEstimatedVitality(lvl+1)
-			local spiritReduction=round(getMonsterDamage(false,(lvl+1))*(spiritS/estimateSkill(lvl))*avgTaken/2*0.99^estimateSkill(lvl)) --on average 1/2 of a B monster
+			local spiritReduction=seraphSpiritFlat(pl)
 			return MawSchoolDescBase[16] .. "\n\nSeraph Spirit strengthens the Seraph's resolve, shrugging off light hits and softening heavy blows\n" .. "Damage reduction: " .. StrColor(0,255,0,spiritReduction) .. " (applied after resistances)\n"
 		end},
 		[17]={[1]=function(pl)
