@@ -392,17 +392,13 @@ end, "armsmaster supreme requirement")
 local function registerClassBuilders()
 	local ST=MawCore.SkillTooltip
 	local EV="Effects vary per spell"
-	local ASC_AUSTERITY="\n\nEvery 7 levels in your magic schools add 1 level of Ascension to your healing and control spells. Damage spells get no Ascension; their mana cost grows with your total school levels instead.\n"
+	local ASC_AUSTERITY="\n\nEvery 7 levels in your magic schools add 1 level of Ascension to your healing and control spells. Damage spells get no Ascension; their mana cost grows with your total school levels instead. Your magic schools cost full skill points (no shared discount).\n"
 	local ASC_OTHER="\n\nEvery 7 Skill level adds 1 level into ascension.\n"
 	local function shamanAsc()
 		return vars and vars.AusterityMode and ASC_AUSTERITY or ASC_OTHER
 	end
 	local function shamanRef(pl)
 		return round(Formulas.shamanSchoolReference(pl.LevelBase))
-	end
-	local function shamanPct(pl, skill, pct)
-		local s=SplitSkill(pl.Skills[skill])
-		return round(pct*Formulas.shamanSchoolFactor(s, pl.LevelBase)*1000)/10
 	end
 
 	--what the old reset branches forced, where that differs from the store:
@@ -430,12 +426,17 @@ local function registerClassBuilders()
 				local m1=SplitSkill(pl.Skills[const.Skills.Fire])
 				return MawSchoolDescBase[12] .. shamanAsc() .. "Melee attacks deal an extra " .. m1/10 .. "% of monster Hit points as fire damage."
 			end
-			return MawSchoolDescBase[12] .. shamanAsc() .. "Melee attacks deal an extra " .. shamanPct(pl, const.Skills.Fire, Formulas.shamanFirePct)
-				.. "% of the weapon hit as fire damage (" .. Formulas.shamanFirePct*100 .. "% at rank " .. shamanRef(pl) .. ", growing with the square of your rank)."
+			local A=Formulas.shamanAusterity
+			local s=SplitSkill(pl.Skills[const.Skills.Fire])
+			local coeff=s>0 and s^A.fireRankExp/A.fireDiv or 0
+			local example=round(Formulas.shamanFireDamage(s, getMonsterHealth(nil, math.max(pl.LevelBase, 1))))
+			return MawSchoolDescBase[12] .. shamanAsc() .. "Melee attacks deal extra fire damage equal to " .. string.format("%.3g", coeff)
+				.. " x the monster's current Hit Points^0.75 (Fire^1.25 x HP^0.75 / " .. A.fireDiv .. "). Against a full-health monster of your level that is about "
+				.. example .. ", before its fire resistance."
 		end},
 		[13]={[1]=function(pl)
 			local m2=SplitSkill(pl.Skills[const.Skills.Air])
-			local airReduction=Formulas.reductionPercent(m2)
+			local airReduction=Formulas.reductionPercent((Formulas.shamanAirDiv(m2)-1)*100)
 			return MawSchoolDescBase[13] .. shamanAsc() .. "Reduce all damage taken by " .. airReduction .. "%\n"
 		end},
 		[14]={[1]=function(pl)
@@ -443,18 +444,20 @@ local function registerClassBuilders()
 				return MawSchoolDescBase[14] .. shamanAsc() .. "Reduce all damage taken by " .. shamanWaterFlat(pl) .. "(calculated after resistances)\n"
 			end
 			return MawSchoolDescBase[14] .. shamanAsc() .. "Reduce all damage taken by " .. shamanWaterFlat(pl) .. " (calculated after resistances, never below " .. (1-Formulas.flatClassMaxReduction)*100 .. "% of the hit). That is "
-				.. Formulas.shamanWaterPct*100 .. "% of an average hit at your level at rank " .. shamanRef(pl) .. ", growing with the square of your rank.\n"
+				.. Formulas.shamanAusterity.waterPct*100 .. "% of an average hit at your level at rank " .. shamanRef(pl) .. ", growing with your rank^1.25.\n"
 		end},
 		[15]={[1]=function(pl)
 			if not (vars and vars.AusterityMode) then
 				return MawSchoolDescBase[15] .. shamanAsc() .. "Increases melee damage 0.5-1-1.5-2 (at N-E-M-GM) per Earth Magic Level\n"
 			end
-			return MawSchoolDescBase[15] .. shamanAsc() .. "Increases melee damage by " .. shamanPct(pl, const.Skills.Earth, Formulas.shamanEarthPct)
-				.. "% (" .. Formulas.shamanEarthPct*100 .. "% at rank " .. shamanRef(pl) .. ", growing with the square of your rank).\n"
+			local A=Formulas.shamanAusterity
+			local s=SplitSkill(pl.Skills[const.Skills.Earth])
+			return MawSchoolDescBase[15] .. shamanAsc() .. "Increases weapon damage by " .. round(Formulas.shamanEarthFlat(s))
+				.. " (Earth^" .. A.earthExp .. " / " .. A.earthDiv .. "), added like Armsmaster damage.\n"
 		end},
 		[16]={[1]=function(pl)
 			local m5=SplitSkill(pl.Skills[const.Skills.Spirit])
-			return MawSchoolDescBase[16] .. shamanAsc() .. "Increases melee damage by " .. m5 .. "%\n"
+			return MawSchoolDescBase[16] .. shamanAsc() .. "Increases melee damage by " .. round(Formulas.shamanSpiritMult(m5)*1000)/10 .. "%\n"
 		end},
 		[17]={[1]=function(pl)
 			local m6=SplitSkill(pl.Skills[const.Skills.Mind])

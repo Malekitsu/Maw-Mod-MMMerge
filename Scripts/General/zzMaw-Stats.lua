@@ -746,9 +746,10 @@ end
 
 --Shaman Water outside Austerity and Seraph Spirit take a share of the hit an average character of
 --the level whose expected skill is the school rank takes; Water is also cut by an Air of that
---expected skill. In Austerity, Shaman Water at the reference rank takes Formulas.shamanWaterPct of
---an average hit at your level off every hit taken, growing with (Water/reference)^2. Never below
---50% of the hit (applyPostMitigation)
+--expected skill. In Austerity, Shaman Water at the reference rank takes
+--Formulas.shamanAusterity.waterPct of an average hit at the Shaman's own level off every hit
+--taken, growing with (Water/reference)^1.25. Never below 1 - Formulas.flatClassMaxReduction of
+--the hit (applyPostMitigation)
 local levelHitCache, levelHitDifficulty={}, nil
 function events.LoadMap()
 	levelHitCache={}
@@ -778,10 +779,11 @@ function shamanWaterFlat(pl)
 		local hit, referenceSkill=levelHit(skill)
 		return round(hit*MawCore.Formulas.shamanWaterPctNonAusterity/(1+0.01*referenceSkill))
 	end
-	local lvl=getTotalLevel()
+	--the Shaman's own level for both the hit and the reference rank
+	local lvl=pl.LevelBase
 	local _,_,_,avgTaken=getPlayerEstimatedVitality(lvl+1)
-	return round(getMonsterDamage(false,(lvl+1))*avgTaken*MawCore.Formulas.shamanWaterPct
-		*MawCore.Formulas.shamanSchoolFactor(skill, pl.LevelBase))
+	return round(getMonsterDamage(false,(lvl+1))*avgTaken*MawCore.Formulas.shamanAusterity.waterPct
+		*MawCore.Formulas.shamanSchoolFactor(skill, lvl))
 end
 
 function seraphSpiritFlat(pl)
@@ -815,7 +817,7 @@ local function applyPostMitigation(pl, damage, originalDamage, ratioOnly)
 	local shamanFloor
 	if table.find(shamanClass, pl.Class) and not (vars and vars.AusterityMode) then
 		local air=SplitSkill(pl.Skills[const.Skills.Air])
-		shamanFloor=damage*(1+0.01*air)*(1-MawCore.Formulas.shamanMaxReduction)
+		shamanFloor=damage*MawCore.Formulas.shamanAirDiv(air)*(1-MawCore.Formulas.shamanMaxReduction)
 	end
 	if not ratioOnly then
 		local flat=flatClassReduction(pl)
@@ -832,7 +834,7 @@ end
 local function classDamageReduction(pl, damage, dkSkill)
 	if table.find(shamanClass, pl.Class) then
 		local s=SplitSkill(pl.Skills[const.Skills.Air])
-		damage=damage/(1+0.01*s)
+		damage=damage/MawCore.Formulas.shamanAirDiv(s)
 	elseif table.find(dkClass, pl.Class) then
 		local s=SplitSkill(pl.Skills[dkSkill])
 		damage=damage/(1+0.01*s)

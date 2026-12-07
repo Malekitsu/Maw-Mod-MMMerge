@@ -2745,7 +2745,7 @@ local function ascendHealingSpells(pl, s, m, personalityReduction)
 			skill=SplitSkill(pl.Skills[school])
 			s=s+skill
 		end
-		local mult=1+s/400
+		local mult=MawCore.Formulas.shamanHealBonus(s)
 		local costMult=vars.AusterityMode and MawCore.Formulas.shamanHealCostMult(s) or 1
 		for i=1,5 do
 			for v=1,4 do
