@@ -807,11 +807,19 @@ local function applyPostMitigation(pl, damage, originalDamage, ratioOnly)
 		damage=damage*0.9
 	end
 	damage=damage*legendaryCrowdMultiplier(pl)
+	local shamanFloor
+	if table.find(shamanClass, pl.Class) and not (vars and vars.AusterityMode) then
+		local air=SplitSkill(pl.Skills[const.Skills.Air])
+		shamanFloor=damage*(1+0.01*air)*(1-MawCore.Formulas.shamanMaxReduction)
+	end
 	if not ratioOnly then
 		local flat=flatClassReduction(pl)
 		if flat>0 then
 			damage=math.max(damage-flat, damage*0.25)
 		end
+	end
+	if shamanFloor then
+		damage=math.max(damage, shamanFloor)
 	end
 	return damage
 end
