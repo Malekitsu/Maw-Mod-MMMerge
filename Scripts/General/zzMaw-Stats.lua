@@ -744,11 +744,36 @@ local function legendaryCrowdMultiplier(pl)
 	return math.max(0.97^count, 0.5)
 end
 
---Shaman Water in Austerity: at the reference rank it takes Formulas.shamanWaterPct of an average hit
---at your level off every hit taken, growing with (Water/reference)^2; never below 25% of
---the hit (applyPostMitigation)
+--Shaman Water: outside Austerity it takes Formulas.shamanWaterPctNonAusterity of the hit an average
+--character of the level whose expected skill is Water takes, cut by an Air of that expected skill.
+--In Austerity, at the reference rank it takes Formulas.shamanWaterPct of an average hit at your
+--level off every hit taken, growing with (Water/reference)^2. Never below 25% of the hit
+--(applyPostMitigation)
+local waterFlatCache, waterFlatDifficulty={}, nil
+function events.LoadMap()
+	waterFlatCache={}
+end
+
 function shamanWaterFlat(pl)
 	local skill=SplitSkill(pl.Skills[const.Skills.Water])
+	if not (vars and vars.AusterityMode) then
+		if skill<=0 then
+			return 0
+		end
+		local difficulty=GetDifficulty()
+		if difficulty~=waterFlatDifficulty then
+			waterFlatCache, waterFlatDifficulty={}, difficulty
+		end
+		local flat=waterFlatCache[skill]
+		if not flat then
+			local referenceLevel=levelAtSkill(skill)
+			local _,_,_,avgTaken=getPlayerEstimatedVitality(referenceLevel+1)
+			flat=round(getMonsterDamage(false,referenceLevel+1)*avgTaken*MawCore.Formulas.shamanWaterPctNonAusterity
+				/(1+0.01*estimateSkill(referenceLevel)))
+			waterFlatCache[skill]=flat
+		end
+		return flat
+	end
 	local lvl=getTotalLevel()
 	local _,_,_,avgTaken=getPlayerEstimatedVitality(lvl+1)
 	return round(getMonsterDamage(false,(lvl+1))*avgTaken*MawCore.Formulas.shamanWaterPct
@@ -761,10 +786,7 @@ local function flatClassReduction(pl)
 	end
 	local skill
 	if table.find(shamanClass, pl.Class) then
-		if vars.AusterityMode then
-			return shamanWaterFlat(pl)
-		end
-		skill=SplitSkill(pl.Skills[const.Skills.Water])
+		return shamanWaterFlat(pl)
 	elseif table.find(seraphClass, pl.Class) then
 		skill=SplitSkill(pl.Skills[const.Skills.Spirit])
 	end

@@ -440,11 +440,7 @@ local function registerClassBuilders()
 		end},
 		[14]={[1]=function(pl)
 			if not (vars and vars.AusterityMode) then
-				local m3=SplitSkill(pl.Skills[const.Skills.Water])
-				local lvl=getPartyLevel(4)
-				local _,_,_,avgTaken=getPlayerEstimatedVitality(lvl+1)
-				local waterReduction=round(getMonsterDamage(false,(lvl+1))*(m3/estimateSkill(lvl))*avgTaken*0.99^estimateSkill(lvl)/2) --on average 1/2 of a B monster
-				return MawSchoolDescBase[14] .. shamanAsc() .. "Reduce all damage taken by " .. waterReduction .. "(calculated after resistances)\n"
+				return MawSchoolDescBase[14] .. shamanAsc() .. "Reduce all damage taken by " .. shamanWaterFlat(pl) .. "(calculated after resistances)\n"
 			end
 			return MawSchoolDescBase[14] .. shamanAsc() .. "Reduce all damage taken by " .. shamanWaterFlat(pl) .. " (calculated after resistances, never below 25% of the hit). That is "
 				.. Formulas.shamanWaterPct*100 .. "% of an average hit at your level at rank " .. shamanRef(pl) .. ", growing with the square of your rank.\n"

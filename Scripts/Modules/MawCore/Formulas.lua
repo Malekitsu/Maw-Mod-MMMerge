@@ -397,6 +397,7 @@ Formulas.shamanSchoolRef = 0.81
 Formulas.shamanFirePct   = 0.15
 Formulas.shamanEarthPct  = 0.15
 Formulas.shamanWaterPct  = 0.25
+Formulas.shamanWaterPctNonAusterity = 0.30
 
 function Formulas.shamanSchoolReference(level)
 	return Formulas.shamanSchoolRef*math.max(estimateSkill(math.max(level or 1, 1)), 1)
