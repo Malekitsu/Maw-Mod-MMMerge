@@ -1169,7 +1169,7 @@ local function stage_legendaries(t)
 		end
 	end
 	--shaman fire damage from the monster's current HP (Formulas.shamanFireDamage):
-	--Fire^1.25 x HP^0.75 / 161 in Austerity, 0.1% of the HP per Fire point otherwise
+	--Fire^1.25 x HP^0.75 / 150 in Austerity, 0.1% of the HP per Fire point otherwise
 	if table.find(shamanClass, pl.Class) and t.DamageKind==4 and data.Object==nil and t.Result>0 then	
 		local s1=SplitSkill(pl.Skills[const.Skills.Fire])
 		local fireDamage=Formulas.shamanFireDamage(s1, MawCore.MonsterHP.current(mon))

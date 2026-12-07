@@ -2935,7 +2935,7 @@ local function addWeaponRows(pl, index, it, txt, tab, floorPaid)
 		local mindBonus=s1*(m1+1)/2
 		armsDmg=armsDmg+mindBonus*mult
 	end
-	--SHAMAN: Earth adds weapon damage the Armsmaster way: Earth^1.9/5 in Austerity
+	--SHAMAN: Earth adds weapon damage the Armsmaster way: Earth^2/7 in Austerity
 	--(Formulas.shamanEarthFlat), Earth x mastery/2 otherwise
 	if table.find(shamanClass, pl.Class) then
 		local s,m=SplitSkill(pl.Skills[const.Skills.Earth])

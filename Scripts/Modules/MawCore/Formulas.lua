@@ -387,9 +387,9 @@ Formulas.legendary29CarnageMult = 0.25
 -- and Spirit each add about the same and bring his dagger to ~80% of an Archer's; Water
 -- and Air bring his toughness to where Expert Bodybuilding would have put it.
 Formulas.shamanAusterity = {
-	fireRankExp = 1.25, fireHpExp = 0.75, fireDiv = 161,	-- Fire^1.25 x (monster's current HP)^0.75 / 161
-	earthExp = 1.9, earthDiv = 5,		-- + Earth^1.9 / 5 weapon damage, Armsmaster-style
-	spiritPct = 3.5, spiritExp = 0.9,	-- + 3.5% x Spirit^0.9 melee damage
+	fireRankExp = 1.25, fireHpExp = 0.75, fireDiv = 150,	-- Fire^1.25 x (monster's current HP)^0.75 / 150
+	earthExp = 2, earthDiv = 7,		-- + Earth^2 / 7 weapon damage, Armsmaster-style
+	spiritPct = 1, spiritExp = 1.25,	-- + 1% x Spirit^1.25 melee damage
 	waterPct = 0.40, waterExp = 1.25, waterRef = 0.64,	-- 40% of an average hit at rank 0.64 x expected skill, x (rank/that)^1.25
 	airExp = 1.25, airDiv = 120,		-- damage / (1 + Air^1.25/120)
 	mindExp = 1.5, mindDiv = 0.75,		-- Mind^1.5 / 0.75 SP per melee hit
@@ -417,7 +417,7 @@ function Formulas.mindLeech(s)
 end
 
 -- Shaman melee hit: extra fire damage before the monster's fire resistance.
--- Austerity: Fire^1.25 x (current HP)^0.75 / 161; otherwise 0.1% of the current HP per point.
+-- Austerity: Fire^1.25 x (current HP)^0.75 / 150; otherwise 0.1% of the current HP per point.
 function Formulas.shamanFireDamage(s, currentHP)
 	if s <= 0 then
 		return 0
@@ -429,7 +429,7 @@ function Formulas.shamanFireDamage(s, currentHP)
 	return math.max(currentHP*s*0.001, s)
 end
 
--- Austerity: weapon damage Earth adds (Armsmaster-style, before the weapon skill multiplier).
+-- Austerity: weapon damage Earth adds, Earth^2/7 (Armsmaster-style, before the weapon skill multiplier).
 function Formulas.shamanEarthFlat(s)
 	local A = Formulas.shamanAusterity
 	return s > 0 and s^A.earthExp/A.earthDiv or 0
