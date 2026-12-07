@@ -2598,6 +2598,42 @@ local function mapClearLevel(playerControlledMonsters)
 	return sum/count
 end
 
+local MAX_MAP_MIN_KILLS=250
+local maxMapText=CustomUI.CreateText{
+	Text="",
+	Layer=1, Screen=7, AlignLeft=true, Width=160, Height=16, X=320, Y=1
+}
+
+local function showMaxCompletedMap()
+	local level=vars and vars.maxCompletedMapLevel
+	maxMapText.Text=level and ("Max Map: " .. level) or ""
+end
+
+function events.LoadMap()
+	showMaxCompletedMap()
+end
+
+local function recordCompletedMap(killed)
+	local affixes=mapvars.mapAffixes
+	if killed<MAX_MAP_MIN_KILLS or not affixes then
+		return
+	end
+	for i=1,4 do
+		if affixes[i]<=0 then
+			return
+		end
+	end
+	local level=MawMapDropLevel()
+	if not level then
+		return
+	end
+	level=round(level)
+	if level>(vars.maxCompletedMapLevel or 0) then
+		vars.maxCompletedMapLevel=level
+		showMaxCompletedMap()
+	end
+end
+
 function checkMapCompletition()
 	--retroactive fix, can remove this code after a while
 	if mapvars.completed and mapvars.monsterMap then
@@ -2692,6 +2728,7 @@ function checkMapCompletition()
 						end
 					end
 					mapvars.completed=true
+					recordCompletedMap(m)
 					shareMapCompletion()
 				end
 				if mapvars.mapAffixes and dimensionMapsUnlocked() then
@@ -2787,9 +2824,13 @@ function checkMapCompletition()
 					evt.Add("Items",rewards[nAff])
 				elseif not vars.AusterityMode then
 					evt.Add("Items", 1070)
-					local gemTier=math.min(math.ceil((clearLevel or mapLevel+bolster)/25+0.5),GEM_DROP_MAX_TIER)
-					evt.Add("Items",1040+gemTier)
-					evt.Add("Items",1040+gemTier)
+					local gemTier=GemDropTier(clearLevel or mapLevel+bolster, function(l)
+						return math.ceil(l/25+0.5)
+					end)
+					evt.Add("Items",1041)
+					SetGemTier(Mouse.Item,gemTier)
+					evt.Add("Items",1041)
+					SetGemTier(Mouse.Item,gemTier)
 				end
 				--bolster code
 				addBolsterExp(experience)
@@ -2802,6 +2843,7 @@ function checkMapCompletition()
 					Party[i].Experience=math.min(Party[i].Experience+experience, 2^32-3982296)
 				end
 				mapvars.completed=true
+				recordCompletedMap(m)
 				shareMapCompletion()
 				vars.dungeonCompletedList=vars.dungeonCompletedList or {}
 				vars.dungeonCompletedList[key]=true

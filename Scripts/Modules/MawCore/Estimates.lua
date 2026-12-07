@@ -531,6 +531,7 @@ function getMonsterDamage(mon, level, damageKind)
 	end
 
 	local damage=vitality/hits
+		*MawCore.Formulas.monsterDamageGrowthPastGear^math.max(level-MawCore.ItemLevel.LEVEL_CAP, 0)
 	
 	if not mon then
 		return damage
@@ -774,6 +775,7 @@ function getMonsterHealth(mon, level, skipResistances)
 		hits=hitToKillMonsterAusterity[difficulty]
 	end
 	health=health*hits
+		*MawCore.Formulas.monsterHealthGrowthPastGear^math.max(level-MawCore.ItemLevel.LEVEL_CAP, 0)
 		
 	if not mon then
 		return health

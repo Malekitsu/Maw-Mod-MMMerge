@@ -148,8 +148,11 @@ local function tooltipOrbsGems(t)
 			end
 		end
 		]]
+		if t.Name and GetGemTier(t.Item)>GEM_ITEM_TIERS then
+			t.Name=StrColor(120, 240, 255,"Celestial " .. t.Name)
+		end
 		if t.Description then
-			local tier=t.Item.Number-1040
+			local tier=GetGemTier(t.Item)
 			local maxPower=GetGemCap(tier, 0, false)
 
 			t.Description = "A special Gem that allows to increase an item Enchant Strength (right-click on an item with a base enchant to use)\nMax Power is the highest Enchant Strength a Primordial item can roll, scaled by the gem tier.\n\nIt is possible to upgrade 3 gems into 1 of upper tier by pressing U in the inventory page.\nGems drop only up to tier " .. GEM_DROP_MAX_TIER .. ": tiers " .. GEM_DROP_MAX_TIER+1 .. "-" .. GEM_TIERS .. " can only be made by upgrading with U.\n\nTier: " .. StrColor(255, 128, 0, tostring(tier))
@@ -297,30 +300,12 @@ local function tooltipEnchantStats(t)
 				end
 			elseif t.Item.Bonus~=0 and t.Item.BonusStrength~=0 then
 				if extraDescription then
-					math.randomseed(GetItemSeed(t.Item))
-					
-					local mult=math.max((Game.BolsterAmount-100)/1000+1,1)
-					local cap=100*mult
-					local power=t.Item.BonusStrength
-					if t.Item.Bonus==8 or t.Bonus==9 then
-						power=math.floor((-100+(100^2+power*200)^0.5)/2)
-					elseif t.Item.Bonus==10 then
-						--power=power*1.5
-					end
 					local stat=CraftBaseEnchantType(t.Item, t.Item.Bonus)
-					if stat==8 or stat==9 then
-						GetSlotMult(t.Item)
-						power=power*(1+math.min(power/50/mult,5))
-					elseif stat==10 then
-						--power=power*0.667
-					end
-					local slotMult=slotMult[GetItemEquipStat(t.Item)] or 1
-					cap=math.min(cap*slotMult,ENC2_MAX_STRENGTH)
-
-					--was packed as stat*1000+strength and unpacked again on the
-					--next line; the decimal round trip was what forced cap<=999
 					local bonus=stat
-					local strength=math.min(round(power*(1+0.25*math.random())),cap)
+					local strength=math.min(t.Item.BonusStrength,ENC2_MAX_STRENGTH)
+					if stat==8 or stat==9 then
+						strength=round(MawCore.Formulas.vitalityEnchantPower(strength, GetSlotMult(t.Item)))
+					end
 					if stat>=11 and stat<=16 then
 						--second enchants grant the raw strength, no +10 (collectEnchant)
 						strength=resistancePercent(strength, t.Item) .. "%"

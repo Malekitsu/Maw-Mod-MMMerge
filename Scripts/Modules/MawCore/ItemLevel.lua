@@ -3,7 +3,8 @@ MawCore.ItemLevel = ItemLevel
 
 -- item levels one point of bonus power (the MaxCharges field) is worth
 ItemLevel.PerPower = 5
-ItemLevel.POWER_CAP = 100
+ItemLevel.LEVEL_CAP = 1000
+ItemLevel.POWER_CAP = ItemLevel.LEVEL_CAP/ItemLevel.PerPower
 ItemLevel.POWER_HARD_CAP = 255
 
 function ItemLevel.MaxPower()

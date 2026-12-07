@@ -716,8 +716,26 @@ function events.GameInitialized2()
 	Game.SkillDesGM[const.Skills.Alchemy]="Allows to make black potions. Power when mixing will be increased to 2 and increases potion duration by 6 Minutes per skill point. Allows the Endless potion to be dropped by monsters, which power is determined by Alchemy level."
 end
 
-GEM_TIERS=20
+GEM_ITEM_TIERS=20
+GEM_TIERS=40
 GEM_DROP_MAX_TIER=16
+GEM_CYCLE_LEVEL=500
+
+function GetGemTier(it)
+	return it.Number-1040+(it.BonusStrength==GEM_ITEM_TIERS and GEM_ITEM_TIERS or 0)
+end
+
+function SetGemTier(it, tier)
+	local cycle=math.floor((tier-1)/GEM_ITEM_TIERS)
+	it.Number=1040+tier-cycle*GEM_ITEM_TIERS
+	it.BonusStrength=cycle*GEM_ITEM_TIERS
+end
+
+function GemDropTier(level, tierAt)
+	local cycle=level>=GEM_CYCLE_LEVEL and 1 or 0
+	local tier=tierAt(level-cycle*GEM_CYCLE_LEVEL)
+	return math.max(math.min(tier,GEM_DROP_MAX_TIER),1)+cycle*GEM_ITEM_TIERS
+end
 
 function GetGemCap(tier, equipStat, skill)
 	local cap=round(tier/GEM_TIERS*GetPrimordialMaxEnchantStrength())
@@ -774,7 +792,7 @@ for i=1,20 do
 				Game.ShowStatusText("Your level is too low (Level " .. levelRequired .. " required)")
 				return
 			end
-			local tier=(Mouse.Item.Number-1040)
+			local tier=GetGemTier(Mouse.Item)
 			local enchanted=upgradeGem(t, tier)
 			if enchanted=="no enchants" then
 				Game.ShowStatusText("No enchants")
@@ -817,16 +835,8 @@ end
 evt.PotionEffects[92] = function(IsDrunk, t, Power)
 	if IsBaseItemId(t.Number) then
 		if t.Bonus>0 and t.BonusStrength>0 and not HasEnc2(t) then
-			math.randomseed(GetItemSeed(t))
-			
-			local mult=math.max((Game.BolsterAmount-100)/1000+1,1)
-			local cap=100*mult
-			local power=t.BonusStrength
 			local stat=CraftBaseEnchantType(t, t.Bonus)
-			local slotMult=slotMult[GetItemEquipStat(t)] or 1
-			cap=math.min(cap*slotMult,ENC2_MAX_STRENGTH)
-			
-			SetEnc2(t,stat,math.min(round(power*(1+0.25*math.random())),cap))
+			SetEnc2(t,stat,math.min(t.BonusStrength,ENC2_MAX_STRENGTH))
 			Mouse.Item.Number=0
 			ShowCraftedItemEffect(t)
 		end
@@ -1179,6 +1189,7 @@ function events.MonsterKilled(mon)
 	end
 	--pick base craft material
 	local baseCraftDrop=false
+	local gemTier
 	local ascendedGem=false
 	local gemChance=craftDropChances.gems
 	local insanityMult=1
@@ -1195,15 +1206,19 @@ function events.MonsterKilled(mon)
 	bonusRoll=bonusRoll*extraRoll
 	if math.random()<craftDropChances.gems*bonusRoll*insanityMult then
 		baseCraftDrop=true
-		local craftStrength = math.floor(normal_random(math.max(lvl^0.6/4+1,lvl/40), 2))
-		craftStrength=math.max(math.min(craftStrength,GEM_DROP_MAX_TIER),1)
-		crafMaterialNumber=1040+craftStrength
+		gemTier=GemDropTier(lvl, function(l)
+			return math.floor(normal_random(math.max(l^0.6/4+1,l/40), 2))
+		end)
 	end	
 	if baseCraftDrop then
 		if table.find(waterMonsters, mon.Id) then
-			evt.Add("Items", crafMaterialNumber)
+			evt.Add("Items", 1041)
+			SetGemTier(Mouse.Item, gemTier)
 		else
-			obj = SummonItem(crafMaterialNumber, mon.X, mon.Y, mon.Z + 100, 100)
+			obj = SummonItem(1041, mon.X, mon.Y, mon.Z + 100, 100)
+			if obj then
+				SetGemTier(obj.Item, gemTier)
+			end
 		end
 	end
 	--pick special drop with pity protection

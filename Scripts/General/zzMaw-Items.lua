@@ -445,7 +445,7 @@ function encStrUpNormal(tier)
 	if tier<=12 then
 		return 1+tier*2
 	end
-	return 25 + math.min((tier-12)*3, 75)
+	return 25 + math.min((tier-12)*3, 175)
 end
 
 function encStrUpAusterity(tier)
@@ -1135,16 +1135,18 @@ function events.ItemGenerated(t)
 
 			-- fallback: reagent
 			local partyLevel = getPartyLevel(4)
-			local reagentLevel = math.floor(partyLevel / 25)
+			local extraTier = 0
 
 			local r = math.random()
 			if r < 0.05 then
-				reagentLevel = reagentLevel + 2
+				extraTier = 2
 			elseif r < 0.30 then
-				reagentLevel = reagentLevel + 1
+				extraTier = 1
 			end
 
-			t.Item.Number = 1041 + math.min(reagentLevel, GEM_DROP_MAX_TIER - 1)
+			SetGemTier(t.Item, GemDropTier(partyLevel, function(l)
+				return math.floor(l / 25) + extraTier + 1
+			end))
 			return
 		end
 	end
@@ -1694,7 +1696,7 @@ function updateCelestialItem(it,pl)
 		end
 		local tier=lvl/11+5
 		if vars.madnessMode then
-			tier=math.min(lvl,500)/11+5
+			tier=math.min(lvl,MawCore.ItemLevel.LEVEL_CAP)/11+5
 		end
 		local mult=1
 		if IsPrimordialItem(it) then
@@ -4248,6 +4250,18 @@ end
 --convert gems, from lower to highest
 --NAMES
 local craftingNames={"Lunar Shard", "Fire Topaz", "Amethyst Chunk", "Amber Droplet", "Royal Amethyst", "Gemcutter's Ruby", "Solarstone", "Erudite Crystal", "Erathian Sapphire", "Queen's Diamond","Ascended Lunar Shard", "Ascended Topaz", "Ascended Amethyst", "Ascended Amber", "Ascended Purple Amethyst", "Ascended Ruby", "Ascended Solarstone", "Ascended Amber Droplet", "Ascended Sapphire", "Ascended Diamond"}
+
+local function gemName(tier)
+	if tier>GEM_ITEM_TIERS then
+		return "Celestial " .. craftingNames[tier-GEM_ITEM_TIERS]
+	end
+	return craftingNames[tier]
+end
+
+local function isGemOfTier(it, tier)
+	return it.Number>=1041 and it.Number<=1060 and GetGemTier(it)==tier
+end
+
 function events.KeyDown(t)
 	if t.Key ~=85 then
 		gemUpgrading=false
@@ -4255,14 +4269,12 @@ function events.KeyDown(t)
     if Game.CurrentScreen == 7 and Game.CurrentCharScreen == 103 then
 		if t.Key ==85 and gemUpgrading then
 			gemUpgrading=false
-			for i=1,19 do
-				local id=1040+i
-				local bonusStrength=0
+			for i=1,GEM_TIERS-1 do
 				local gemsFound=0
 				for j=0,Party.High do
 					local pl=Party[j]
 					for k=1,pl.Items.High do
-						if pl.Items[k].Number==id and pl.Items[k].BonusStrength==bonusStrength then
+						if isGemOfTier(pl.Items[k], i) then
 							gemsFound=gemsFound+1
 						end
 					end
@@ -4273,14 +4285,13 @@ function events.KeyDown(t)
 					for j=0,Party.High do
 						local pl=Party[j]
 						for k=1,pl.Items.High do
-							if pl.Items[k].Number==id and pl.Items[k].BonusStrength==bonusStrength then
+							if isGemOfTier(pl.Items[k], i) then
 								pl.Items[k].Number=0
 								gemsRemoved=gemsRemoved+1
 								if gemsRemoved==3 then
-									id=id+1
-									evt.Add("Items",id)
-									Mouse.Item.BonusStrength=bonusStrength
-									Game.ShowStatusText(string.format("%s created", craftingNames[i+1]))
+									evt.Add("Items",1041)
+									SetGemTier(Mouse.Item,i+1)
+									Game.ShowStatusText(string.format("%s created", gemName(i+1)))
 									return
 								end
 							end
@@ -4295,20 +4306,18 @@ function events.KeyDown(t)
 		
         if t.Key == 85 then -- "u" key
             gemUpgrading=true
-            for i=1,19 do
-				local id=1040+i
-				local bonusStrength=0
+            for i=1,GEM_TIERS-1 do
 				local gemsFound=0
 				for j=0,Party.High do
 					local pl=Party[j]
 					for k=1,pl.Items.High do
-						if pl.Items[k].Number==id and pl.Items[k].BonusStrength==bonusStrength then
+						if isGemOfTier(pl.Items[k], i) then
 							gemsFound=gemsFound+1
 						end
 					end
 				end
 				if gemsFound>=3 then
-					Game.ShowStatusText(string.format("Convert %s into %s? (U)",craftingNames[i], craftingNames[i+1]))
+					Game.ShowStatusText(string.format("Convert %s into %s? (U)",gemName(i), gemName(i+1)))
 					return
 				end
 			end

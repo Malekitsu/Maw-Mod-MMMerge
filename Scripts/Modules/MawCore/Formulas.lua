@@ -41,6 +41,9 @@ end
 
 Formulas.damageFloor = 0.01
 
+Formulas.monsterHealthGrowthPastGear = 1.002
+Formulas.monsterDamageGrowthPastGear = 1.001
+
 Formulas.soloCoverDamageTaken = 0.5
 
 Formulas.carnageDamageMult = 0.4
