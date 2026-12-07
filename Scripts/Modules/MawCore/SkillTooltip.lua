@@ -442,7 +442,7 @@ local function registerClassBuilders()
 			if not (vars and vars.AusterityMode) then
 				return MawSchoolDescBase[14] .. shamanAsc() .. "Reduce all damage taken by " .. shamanWaterFlat(pl) .. "(calculated after resistances)\n"
 			end
-			return MawSchoolDescBase[14] .. shamanAsc() .. "Reduce all damage taken by " .. shamanWaterFlat(pl) .. " (calculated after resistances, never below 25% of the hit). That is "
+			return MawSchoolDescBase[14] .. shamanAsc() .. "Reduce all damage taken by " .. shamanWaterFlat(pl) .. " (calculated after resistances, never below " .. (1-Formulas.flatClassMaxReduction)*100 .. "% of the hit). That is "
 				.. Formulas.shamanWaterPct*100 .. "% of an average hit at your level at rank " .. shamanRef(pl) .. ", growing with the square of your rank.\n"
 		end},
 		[15]={[1]=function(pl)

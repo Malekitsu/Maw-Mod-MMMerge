@@ -403,6 +403,7 @@ Formulas.shamanWaterPct  = 0.25
 Formulas.shamanWaterPctNonAusterity = 0.25
 Formulas.shamanMaxReduction = 0.75
 Formulas.seraphSpiritPct = 0.25
+Formulas.flatClassMaxReduction = 0.5
 
 function Formulas.shamanSchoolReference(level)
 	return Formulas.shamanSchoolRef*math.max(estimateSkill(math.max(level or 1, 1)), 1)

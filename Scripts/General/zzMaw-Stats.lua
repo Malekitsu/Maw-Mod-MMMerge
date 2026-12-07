@@ -748,7 +748,7 @@ end
 --the level whose expected skill is the school rank takes; Water is also cut by an Air of that
 --expected skill. In Austerity, Shaman Water at the reference rank takes Formulas.shamanWaterPct of
 --an average hit at your level off every hit taken, growing with (Water/reference)^2. Never below
---25% of the hit (applyPostMitigation)
+--50% of the hit (applyPostMitigation)
 local levelHitCache, levelHitDifficulty={}, nil
 function events.LoadMap()
 	levelHitCache={}
@@ -820,7 +820,7 @@ local function applyPostMitigation(pl, damage, originalDamage, ratioOnly)
 	if not ratioOnly then
 		local flat=flatClassReduction(pl)
 		if flat>0 then
-			damage=math.max(damage-flat, damage*0.25)
+			damage=math.max(damage-flat, damage*(1-MawCore.Formulas.flatClassMaxReduction))
 		end
 	end
 	if shamanFloor then
