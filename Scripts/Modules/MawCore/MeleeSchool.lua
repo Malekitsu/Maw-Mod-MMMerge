@@ -202,7 +202,13 @@ local function abilityText(pl, ability)
 		local function secs(mastery)
 			return cc and round(cc.Duration*GetCCMasteryMult(cc, mastery)/const.Minute*MawCore.Formulas.gameMinuteSeconds*10)/10 or 0
 		end
-		return string.format("A melee attack on the nearest monster in reach dealing %s%% damage that slows it to half speed (a quarter with a Grandmaster weapon). With nothing in reach and a bow equipped, it fires one poisoned shot at the nearest monster instead. Takes twice the normal recovery.\n\nThe slow lasts %ss with a Novice weapon up to %ss with a Grandmaster one, x1.015 per 3 ranks of the weapon (the bow for a bow hit), the way Ascension lengthens the Slow spell. Physical resistance shortens it.", pct(m), secs(1), secs(4))
+		local host = hostOf(pl)
+		local wm = host and SplitSkill(pl.Skills[host]) or 0
+		local it = pl:GetActiveItem(1)
+		local ws = it and SplitSkill(pl:GetSkill(GetWeaponSkillFor(pl, it))) or 0
+		local res = (pl.LevelBase/4 + 30)/(1 + 0.01*(wm + ws)) - 30
+		local chance = math.max(0.15, 30/(30 + math.max(res, 0)))
+		return string.format("A melee attack on the nearest monster in reach dealing %s%% damage that may slow it to half speed (a quarter with a Grandmaster weapon). With nothing in reach and a bow equipped, it fires one poisoned shot at the nearest monster instead. Takes twice the normal recovery.\n\nThe slow lands with the old Slow chance: %s%% against a monster of your level without physical resistance. That is 30/(30 + monster level/4 + physical resistance), improved by 1%% per rank of Weapon Mastery and of the weapon, at least 15%%; bosses resist twice as well.\n\nThe slow lasts %ss with a Novice weapon up to %ss with a Grandmaster one, x1.015 per 3 ranks of the weapon (the bow for a bow hit), the way Ascension lengthens the Slow spell. Physical resistance shortens it.", pct(m), round(chance*100), secs(1), secs(4))
 	elseif ability == LUNGE then
 		return string.format("A melee attack on the nearest monster in reach dealing %s%% damage. With nothing in reach and a bow equipped, it fires one poisoned shot at the nearest monster instead. Takes twice the normal recovery, and until that recovery ends you take double damage.", pct(m))
 	elseif ability == MULTISHOT then
@@ -657,6 +663,18 @@ local function hamstring(t, pl, bow)
 		return
 	end
 	local mon = t.Monster
+	-- lands with the old (pre-February) CC chance, Austerity's CC rule: 30/(30 + level/4
+	-- + physical resistance), the gap closed 1% per rank of Weapon Mastery and of the
+	-- weapon used, at least 15%; bosses count the excess double (calcEffectChance)
+	if calcEffectChance and oldCCResistance then
+		local host = hostOf(pl)
+		local wm = host and SplitSkill(pl.Skills[host]) or 0
+		local lvl = math.min(getMonsterLevel(mon), 255)
+		local newLevel = calcEffectChance(lvl, oldCCResistance(mon, const.Damage.Phys), wm + s, 0.01, mon)
+		if math.random() >= math.max(0.15, 30/(30 + newLevel/4)) then
+			return
+		end
+	end
 	local duration = cc.Duration*GetCCMasteryMult(cc, m)*1.015^(s/3)/(1 + (mon.Resistances[4]%1000)/100)
 	duration = calcDebuffDuration(mon, cc, duration)
 	if duration > 0 then
