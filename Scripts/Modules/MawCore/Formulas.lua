@@ -459,7 +459,13 @@ end
 Formulas.shamanWaterPctNonAusterity = 0.25
 Formulas.shamanMaxReduction = 0.75
 Formulas.seraphSpiritPct = 0.25
+-- Shaman Water / Seraph Spirit flat reduction: the most of a hit it can take off
 Formulas.flatClassMaxReduction = 0.5
+Formulas.flatClassMaxReductionAusterity = 0.8
+
+function Formulas.flatClassCap()
+	return Formulas.austerity() and Formulas.flatClassMaxReductionAusterity or Formulas.flatClassMaxReduction
+end
 
 function Formulas.shamanSchoolReference(level)
 	return Formulas.shamanAusterity.waterRef*math.max(estimateSkill(math.max(level or 1, 1)), 1)
