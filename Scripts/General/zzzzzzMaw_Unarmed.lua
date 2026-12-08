@@ -1,4 +1,4 @@
--- zzzzzzMaw_Unarmed.lua -- Austerity: bare-handed melee damage x (1 + 4% per trained Unarmed rank).
+-- zzzzzzMaw_Unarmed.lua -- Austerity: bare-handed melee damage x (1 + 5% per trained Unarmed rank).
 -- Other modes unchanged. Kept out of the stock MAW files: delete this file to undo it.
 --
 -- Bare-handed = nothing in either hand (no weapon, no shield), Unarmed at Novice or better,
