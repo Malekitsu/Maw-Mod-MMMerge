@@ -70,7 +70,10 @@ local function getSpellQueueData(spellQueuePtr, targetPtr)
 			t[targetIdKey], t.Target = targetPtr:GetIndex(), targetPtr
 		end
 	else
-		local pl = Party[i2[spellQueuePtr + 4]]
+		-- the field can hold a stale value (a direct cast at a monster leaves its
+		-- index there); anything that isn't a party slot means the caster
+		local idx = i2[spellQueuePtr + 4]
+		local pl = (idx >= 0 and idx <= Party.High) and Party[idx] or t.Caster
 		t[targetIdKey], t.Target = pl:GetIndex(), pl
 	end
 	return t

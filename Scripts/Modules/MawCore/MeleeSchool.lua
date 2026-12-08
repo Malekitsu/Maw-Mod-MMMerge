@@ -466,6 +466,7 @@ local function watchdog(id, ticks)
 		if ticks <= 0 then
 			pending[id] = nil
 			restore(p.spell)
+			MawCore.Engine.clearDirectCastTarget(p.target)
 		else
 			watchdog(id, ticks - 1)
 		end
@@ -479,6 +480,7 @@ local function fire(pl, p, mastery, target)
 	local id = pl:GetIndex()
 	local s = SplitSkill(pl:GetSkill(S.Bow))
 	p.spell = SPRAY
+	p.target = target
 	RunNextTick(function()
 		pending[id] = p
 		borrow(SPRAY)
@@ -570,6 +572,7 @@ local function castSpell(t)
 				end
 			end
 			restore(p.spell)
+			MawCore.Engine.clearDirectCastTarget(p.target)
 			pl:SetRecoveryDelay(p.delay)
 			if p.ability == LUNGE then
 				exposed[id] = true
