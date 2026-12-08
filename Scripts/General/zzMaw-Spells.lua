@@ -2125,6 +2125,13 @@ end
 
 --calculate spell Damage
 function events.CalcSpellDamage(t)
+	MawSpellDamage(t, WhoHitMonster())
+end
+
+--MAW's spell damage for t (t.Spell, t.Skill, t.Mastery, t.HP; the result goes in t.Result),
+--cast by data.Player. noCritTag: don't tag the hit as a crit (Austerity friendly fire on the
+--party uses this too, Damage.lua pstage_damageRecompute)
+function MawSpellDamage(t, data, noCritTag)
 	--mass distorsion
 	if t.Spell == 44 then 
 		if vars.AusterityMode then
@@ -2144,7 +2151,6 @@ function events.CalcSpellDamage(t)
 	diceMin=spellPowers[t.Spell].diceMin
 	diceMax=spellPowers[t.Spell].diceMax
 	damageAdd=spellPowers[t.Spell].dmgAdd
-	local data=WhoHitMonster()
 	local ascensionSkill=0
 	if data and data.Player then
 		ascensionSkill,m = SplitSkill(data.Player:GetSkill(const.Skills.Learning))
@@ -2212,7 +2218,9 @@ function events.CalcSpellDamage(t)
 		if success then
 			t.Result=t.Result*critMult
 			hitCritMult=critMult
-			MawCore.DamageState.setCrit(true)
+			if not noCritTag then
+				MawCore.DamageState.setCrit(true)
+			end
 		end
 	end
 	--enchants

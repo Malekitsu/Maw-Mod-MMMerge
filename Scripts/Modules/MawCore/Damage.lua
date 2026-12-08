@@ -1797,6 +1797,28 @@ local monsterDamageDebuff = {
 }
 Damage.monsterDamageDebuff = monsterDamageDebuff	--zzMaw-Spells prints these
 
+-- Austerity friendly fire: a party arrow (Carnage explosions included) hits a character with
+-- the shooter's full ranged damage, as stage_weaponRecompute gives a monster: weapon speed,
+-- crit (not tagged), Weak, and the Carnage split by the monsters in the blast
+local function friendlyArrowDamage(data)
+	local shooter = data.Player
+	local speed = damageMultiplier and damageMultiplier[shooter:GetIndex()]
+	local damage = rollDice(shooter:GetRangedDamageMin(), shooter:GetRangedDamageMax())
+		*(speed and speed.Ranged or 1)
+	local _, critMult, success = getCritInfo(shooter, false, shooter.LevelBase)
+	if success then
+		damage = damage*critMult
+	end
+	if shooter.Weak and shooter.Weak > 0 then
+		damage = damage*0.5
+	end
+	if isCarnageHit(data) then
+		local n = math.max(carnageTargets(data.Object), 1)
+		damage = damage*math.max(MawCore.Formulas.carnageDamageMult, 1/(n*GetDensityAoeMult()))
+	end
+	return damage
+end
+
 -- from zzMaw-Stats:735 -- THE player-damage replacement (reflects, friendly
 -- fire, traps, dodge, monster attacks, disease, exploding bosses)
 local function pstage_damageRecompute(t)
@@ -1820,11 +1842,24 @@ local function pstage_damageRecompute(t)
 	if pl.SpellBuffs[10].ExpireTime>Game.Time then
 		reflecting=true
 	end
+	--Austerity: your party's arrows and Carnage explosions hit you at full damage
+	if vars.AusterityMode and data and data.Player and data.Object and (data.Spell==133 or data.Spell==134) then
+		t.Result=calcMawDamage(t.Player,t.DamageKind,friendlyArrowDamage(data),false,data.Player.LevelBase)
+		return
+	end
 	if data and data.Player and data.Spell and data.Spell==133 then
 		return
 	end
 	--properly calculate friendly fire damage
 	if data and data.Player and data.Spell and data.Spell<133 and data.Spell>0 then	
+		--Austerity: your party's spells hit you as hard as they hit a monster (the spell's
+		--full MAW damage, no distance falloff), then your own resistances and mitigation
+		if vars.AusterityMode and MawSpellDamage then
+			local st={Spell=data.Spell, Skill=data.SpellSkill or 0, Mastery=data.SpellMastery or 0, HP=pl.HP, Result=0}
+			MawSpellDamage(st, data, true)
+			t.Result=calcMawDamage(t.Player,t.DamageKind,st.Result,false,data.Player.LevelBase)
+			return
+		end
 		local s,m = SplitSkill(data.Player:GetSkill(const.Skills.Learning))
 		local diceMin, diceMax, damageAdd = ascendSpellDamage(s, m, data.Spell,data.Player:GetIndex())
 		local damage=damageAdd
