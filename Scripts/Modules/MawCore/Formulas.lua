@@ -381,41 +381,103 @@ Formulas.legendary29DamageTaken = 1
 Formulas.legendary29BowMult = 0.5
 Formulas.legendary29CarnageMult = 0.25
 
+-- Austerity Shaman. His magic schools cost full skill points (no shared discount), and
+-- each school bonus is a plain function of its rank, so specializing pays off by itself.
+-- Tuned on an even-split Shaman (all twelve of his skills at the same rank): Fire, Earth
+-- and Spirit each add about the same and bring his dagger to ~80% of an Archer's; Water
+-- and Air bring his toughness to where Expert Bodybuilding would have put it.
+Formulas.shamanAusterity = {
+	fireRankExp = 1.25, fireHpExp = 0.75, fireDiv = 150,	-- Fire^1.25 x (monster's current HP)^0.75 / 150
+	earthExp = 2, earthDiv = 7,		-- + Earth^2 / 7 weapon damage, Armsmaster-style
+	spiritPct = 1, spiritExp = 1.25,	-- + 1% x Spirit^1.25 melee damage
+	waterPct = 0.40, waterExp = 1.25, waterRef = 0.64,	-- 40% of an average hit at rank 0.64 x expected skill, x (rank/that)^1.25
+	airExp = 1.25, airDiv = 120,		-- damage / (1 + Air^1.25/120)
+	mindExp = 1.5, mindDiv = 0.75,		-- Mind^1.5 / 0.75 SP per melee hit
+	bodyExp = 1.75, bodyDiv = 100,		-- sqrt(full HP) x Body^1.75 / 100 x (0.5 + mastery/2) HP per melee hit
+	spellDiv = 130, spellCostExp = 1.75,	-- damage spells x (1 + school total/130), cost x that^1.75
+	healDiv = 260,				-- heals x (1 + school total/260), cost x the same
+}
+
 -- Shaman melee hit: HP leeched (Body magic).
 function Formulas.bodyLeech(fullHP, s, m)
+	if Formulas.austerity() then
+		local A = Formulas.shamanAusterity
+		return math.max(round(fullHP^0.5 * s^A.bodyExp/A.bodyDiv * (0.5 + m/2)), s)
+	end
 	return math.max(round(fullHP^0.5 * s^1.5/70 * (0.5 + m/2)), s)
 end
 
 -- Shaman melee hit: SP restored (Mind magic).
 function Formulas.mindLeech(s)
+	if Formulas.austerity() then
+		local A = Formulas.shamanAusterity
+		return s^A.mindExp/A.mindDiv
+	end
 	return s^1.25
 end
 
--- Shaman Fire, Earth and Water passives, steady across levels. The reference rank is
--- shamanSchoolRef x the expected skill for the character's level (about what a Shaman
--- spreading points over all seven schools has). At the reference rank Fire adds 15% of
--- the melee hit as fire damage, Earth adds 15% melee damage and Water takes 25% off an
--- average hit; each grows with (rank/reference)^2.
-Formulas.shamanSchoolRef = 0.81
-Formulas.shamanFirePct   = 0.15
-Formulas.shamanEarthPct  = 0.15
-Formulas.shamanWaterPct  = 0.25
+-- Shaman melee hit: extra fire damage before the monster's fire resistance.
+-- Austerity: Fire^1.25 x (current HP)^0.75 / 150; otherwise 0.1% of the current HP per point.
+function Formulas.shamanFireDamage(s, currentHP)
+	if s <= 0 then
+		return 0
+	end
+	if Formulas.austerity() then
+		local A = Formulas.shamanAusterity
+		return s^A.fireRankExp*math.max(currentHP, 0)^A.fireHpExp/A.fireDiv
+	end
+	return math.max(currentHP*s*0.001, s)
+end
+
+-- Austerity: weapon damage Earth adds, Earth^2/7 (Armsmaster-style, before the weapon skill multiplier).
+function Formulas.shamanEarthFlat(s)
+	local A = Formulas.shamanAusterity
+	return s > 0 and s^A.earthExp/A.earthDiv or 0
+end
+
+-- Melee damage multiplier Spirit adds (0.27 = +27%).
+function Formulas.shamanSpiritMult(s)
+	if Formulas.austerity() then
+		local A = Formulas.shamanAusterity
+		return s > 0 and A.spiritPct*s^A.spiritExp/100 or 0
+	end
+	return s/100
+end
+
+-- Air: damage taken is divided by this.
+function Formulas.shamanAirDiv(s)
+	if Formulas.austerity() then
+		local A = Formulas.shamanAusterity
+		return 1 + (s > 0 and s^A.airExp/A.airDiv or 0)
+	end
+	return 1 + 0.01*s
+end
+
+-- Austerity Water: at the reference rank (shamanAusterity.waterRef x the expected skill for the
+-- character's level, about what an even-split Shaman has) it takes waterPct of an average hit at
+-- that level off every hit taken; it grows with (rank/reference)^waterExp.
 Formulas.shamanWaterPctNonAusterity = 0.25
 Formulas.shamanMaxReduction = 0.75
 Formulas.seraphSpiritPct = 0.25
+-- Shaman Water / Seraph Spirit flat reduction: the most of a hit it can take off
 Formulas.flatClassMaxReduction = 0.5
+Formulas.flatClassMaxReductionAusterity = 0.8
+
+function Formulas.flatClassCap()
+	return Formulas.austerity() and Formulas.flatClassMaxReductionAusterity or Formulas.flatClassMaxReduction
+end
 
 function Formulas.shamanSchoolReference(level)
-	return Formulas.shamanSchoolRef*math.max(estimateSkill(math.max(level or 1, 1)), 1)
+	return Formulas.shamanAusterity.waterRef*math.max(estimateSkill(math.max(level or 1, 1)), 1)
 end
 
 function Formulas.shamanSchoolFactor(s, level)
-	return (s/Formulas.shamanSchoolReference(level))^2
+	return (s/Formulas.shamanSchoolReference(level))^Formulas.shamanAusterity.waterExp
 end
 
--- Shaman damage spells use no Ascension; their mana cost grows like their damage bonus
--- (1 + sum of trained schools/200), squared. Heals keep Ascension and cost x (1 + sum/400),
--- like their healing bonus.
+-- Shaman spells and heals grow with the total of his seven school ranks. In Austerity damage
+-- spells get no Ascension and their mana cost grows with the damage bonus to the power 1.75;
+-- heals keep Ascension and cost x their healing bonus.
 function Formulas.shamanSchoolSum(pl)
 	local sum = 0
 	for school = 12, 18 do
@@ -424,12 +486,26 @@ function Formulas.shamanSchoolSum(pl)
 	return sum
 end
 
+function Formulas.shamanSpellBonus(sum)
+	if Formulas.austerity() then
+		return 1 + sum/Formulas.shamanAusterity.spellDiv
+	end
+	return 1 + sum/200
+end
+
 function Formulas.shamanSpellCostMult(sum)
-	return (1 + sum/200)^2
+	return Formulas.shamanSpellBonus(sum)^Formulas.shamanAusterity.spellCostExp
+end
+
+function Formulas.shamanHealBonus(sum)
+	if Formulas.austerity() then
+		return 1 + sum/Formulas.shamanAusterity.healDiv
+	end
+	return 1 + sum/400
 end
 
 function Formulas.shamanHealCostMult(sum)
-	return 1 + sum/400
+	return Formulas.shamanHealBonus(sum)
 end
 
 -- Death Knight active Blood Leech per hit (spell 74 doubles it at its

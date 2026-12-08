@@ -2935,11 +2935,15 @@ local function addWeaponRows(pl, index, it, txt, tab, floorPaid)
 		local mindBonus=s1*(m1+1)/2
 		armsDmg=armsDmg+mindBonus*mult
 	end
-	--SHAMAN: Earth is a % of melee damage in Austerity (shamanEarthMult in the melee
-	--damage stats), a flat amount per point otherwise
-	if table.find(shamanClass, pl.Class) and not vars.AusterityMode then
+	--SHAMAN: Earth adds weapon damage the Armsmaster way: Earth^2/7 in Austerity
+	--(Formulas.shamanEarthFlat), Earth x mastery/2 otherwise
+	if table.find(shamanClass, pl.Class) then
 		local s,m=SplitSkill(pl.Skills[const.Skills.Earth])
-		armsDmg=armsDmg+s*m/2*mult
+		if vars.AusterityMode then
+			armsDmg=armsDmg+MawCore.Formulas.shamanEarthFlat(s)*mult
+		else
+			armsDmg=armsDmg+s*m/2*mult
+		end
 	end
 	if table.find(assassinClass,pl.Class) then
 		local s,m=SplitSkill(pl.Skills[const.Skills.Earth])
@@ -3372,27 +3376,20 @@ local function applyDamageMultipliers(pl, tab, unarmed)
 		end
 	end
 	local shamanSpiritMult=0
-	local shamanEarthMult=0
 	if table.find(shamanClass, pl.Class) then
 		local s=SplitSkill(pl.Skills[const.Skills.Spirit])
-		shamanSpiritMult=s/100
-		if vars.AusterityMode then
-			local e=SplitSkill(pl.Skills[const.Skills.Earth])
-			shamanEarthMult=MawCore.Formulas.shamanEarthPct*MawCore.Formulas.shamanSchoolFactor(e, pl.LevelBase)
-		end
+		shamanSpiritMult=MawCore.Formulas.shamanSpiritMult(s)
 	end
 
 	tab[42]=tab[42]+(tab[42]+bonusDamage)*mightMult
 	tab[42]=tab[42]+(tab[42]+bonusDamage)*heroismMult
 	tab[42]=tab[42]+(tab[42]+bonusDamage)*unarmedMult
 	tab[42]=tab[42]+(tab[42]+bonusDamage)*shamanSpiritMult
-	tab[42]=tab[42]+(tab[42]+bonusDamage)*shamanEarthMult
 
 	tab[43]=tab[43]+(tab[43]+bonusDamage)*mightMult
 	tab[43]=tab[43]+(tab[43]+bonusDamage)*heroismMult
 	tab[43]=tab[43]+(tab[43]+bonusDamage)*unarmedMult
 	tab[43]=tab[43]+(tab[43]+bonusDamage)*shamanSpiritMult
-	tab[43]=tab[43]+(tab[43]+bonusDamage)*shamanEarthMult
 
 	tab[46]=tab[46]+(tab[46]+bonusDamage)*mightMult
 	tab[47]=tab[47]+(tab[47]+bonusDamage)*mightMult
