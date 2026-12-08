@@ -2590,10 +2590,12 @@ GetAscensionLevel=ascensionLevel
 
 --Mana cost of every damage spell.
 local function ascendSpellCosts(pl, s, m, elementalist, id, personalityReduction)
-	--Austerity Shaman: no Ascension on damage spells; cost grows like their damage bonus instead
+	--Austerity Shaman: damage spells use the Ascension skill itself (Novice at most), so they pay
+	--its mana cost like any caster, and on top of it a cost that grows like their school bonus
 	local costMult=MawCore.Formulas.spellManaScale(s, m)
 	if table.find(shamanClass, pl.Class) and vars.AusterityMode then
-		costMult=MawCore.Formulas.shamanSpellCostMult(MawCore.Formulas.shamanSchoolSum(pl))
+		local a, am=SplitSkill(pl:GetSkill(const.Skills.Learning))
+		costMult=MawCore.Formulas.shamanSpellCostMult(MawCore.Formulas.shamanSchoolSum(pl))*MawCore.Formulas.spellManaScale(a, am)
 	end
 	for v=1,#spells do 
 		local num=spells[v]

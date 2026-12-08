@@ -392,7 +392,7 @@ end, "armsmaster supreme requirement")
 local function registerClassBuilders()
 	local ST=MawCore.SkillTooltip
 	local EV="Effects vary per spell"
-	local ASC_AUSTERITY="\n\nEvery 7 levels in your magic schools add 1 level of Ascension to your healing and control spells. Damage spells get no Ascension; their mana cost grows with your total school levels instead. Your magic schools cost full skill points (no shared discount).\n"
+	local ASC_AUSTERITY="\n\nEvery 7 levels in your magic schools add 1 level of Ascension to your healing and control spells. Damage spells use your Ascension skill (Novice at most) like any caster's, paying its mana cost; their mana cost also grows with your total school levels. Your magic schools cost full skill points (no shared discount).\n"
 	local ASC_OTHER="\n\nEvery 7 Skill level adds 1 level into ascension.\n"
 	local function shamanAsc()
 		return vars and vars.AusterityMode and ASC_AUSTERITY or ASC_OTHER
