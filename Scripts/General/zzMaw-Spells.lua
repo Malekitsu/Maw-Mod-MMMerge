@@ -1437,7 +1437,7 @@ end
 --level/4 + resistance) and resistance is counted the old way (the monster's own
 --plus half a point per level above its base level); bosses count the excess
 --double. A landed CC lasts a flat time (OLD_CC_MINUTES: no mastery, Ascension,
---resistance, solo bonus or diminishing returns), mana comes from the caster's
+--resistance or diminishing returns; x3 for a solo character), mana comes from the caster's
 --level instead of Ascension, and recovery is that of any other spell.
 OLD_CC_MINUTES={
 	[const.Spells.Stun]=2, [const.Spells.Slow]=6, [60]=7, [const.Spells.Charm]=12,
@@ -1451,7 +1451,11 @@ function oldCCActive()
 end
 
 function oldCCDuration(spellId)
-	return (OLD_CC_MINUTES[spellId] or 0)*const.Minute
+	local minutes=OLD_CC_MINUTES[spellId] or 0
+	if Party.High==0 then	--solo: no one else to hold the line
+		minutes=minutes*3
+	end
+	return minutes*const.Minute
 end
 
 --the resistance a monster carried under the old bolster
