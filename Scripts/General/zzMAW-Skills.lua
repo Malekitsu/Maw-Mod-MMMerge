@@ -263,6 +263,11 @@ end
 --THE SKILL "+" BUTTON (action 121)
 --------------------------------------
 local function refundSharedCost(pl, skill)
+	--Austerity Shamans pay full price for their magic schools (their school bonuses
+	--already reward specializing; Formulas.shamanAusterity)
+	if vars.AusterityMode and table.find(shamanClass, pl.Class) and skill>=12 and skill<=22 then
+		return
+	end
 	local shared=sharedSkills
 	if table.find(shamanClass, pl.Class) or table.find(seraphClass, pl.Class)
 			or table.find(dkClass, pl.Class) or table.find(assassinClass, pl.Class) then
