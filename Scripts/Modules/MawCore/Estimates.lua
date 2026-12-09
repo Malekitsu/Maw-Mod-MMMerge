@@ -404,6 +404,61 @@ function getPlayerEstimatedEffectiveMana(lvl)
 	return estimateMana(lvl)/getPersonalityManaCostMult(estimateStat(lvl, true), lvl)
 end
 
+local function levelAtEffectiveMana(mana)
+	local lo, hi = 1, 2
+	while getPlayerEstimatedEffectiveMana(hi) < mana do
+		lo, hi = hi, hi*2
+	end
+	for _ = 1, 30 do
+		local mid = (lo + hi)/2
+		if getPlayerEstimatedEffectiveMana(mid) < mana then
+			lo = mid
+		else
+			hi = mid
+		end
+	end
+	return hi
+end
+
+local ascensionCache, ascensionRefLevel = {}, nil
+local ascMadness, ascInsanity, ascAusterity, ascBolster, ascRefMana
+
+function getAscensionManaMult(a)
+	if a <= 0 then
+		return 1, 1
+	end
+	local refMana = MawCore.Formulas.ascensionRefMana
+	if vars.madnessMode ~= ascMadness or vars.insanityMode ~= ascInsanity
+			or vars.AusterityMode ~= ascAusterity
+			or Game.BolsterAmount ~= ascBolster or refMana ~= ascRefMana then
+		ascensionCache = {}
+		ascMadness, ascInsanity = vars.madnessMode, vars.insanityMode
+		ascAusterity, ascBolster, ascRefMana = vars.AusterityMode, Game.BolsterAmount, refMana
+		ascensionRefLevel = levelAtEffectiveMana(refMana)
+	end
+	local curve = ascensionCache[a]
+	if not curve then
+		local level = ascensionRefLevel + levelAtSkill(a)
+		curve = {getPlayerEstimatedEffectiveMana(level)/refMana, ascensionRefLevel/level}
+		--NaN check
+		if a == a then
+			ascensionCache[a] = curve
+		end
+	end
+	return curve[1], curve[2]
+end
+
+local Estimates = {}
+MawCore.Estimates = Estimates
+
+function Estimates.start()
+	function events.BeforeLoadMap(wasInGame)
+		if not wasInGame then
+			ascRefMana = nil
+		end
+	end
+end
+
 local EXPECTED_NEARBY_MONSTERS = 5
 local ARMOR_REFERENCE_AC = 116
 local ARMOR_TIER1_SHARE = 0.21

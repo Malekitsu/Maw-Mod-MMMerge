@@ -2063,55 +2063,59 @@ function events.GameInitialized2()
 	spells={2,6,7,8,9,10,11,15,18,20,22,24,26,29,32,37,39,41,43,44,52,59,65,70,76,78,79,84,87,90,93,97,98,99,103,111,123}
 	lastIndex=-1 --used later
 
-	--if you change diceMin or values that are 0 remember to update the tooltip manually 
+	--if you change values that are 0 remember to update the tooltip manually 
 	spellPowers =
 		{
-			[2] = {dmgAdd =8, diceMin = 1, diceMax = 2, cost = {2, 2, 2, 2}, delay = {110, 110, 100, 90}, },--fire bolt
-			[6] = {dmgAdd = 0, diceMin = 1, diceMax = 8, cost = {8, 8, 8, 8}, delay = {100, 100, 90, 80}, },--fireball
-			[7] = {dmgAdd = 0, diceMin = 1, diceMax = 10, cost = {10, 10, 10, 10}, delay = {100, 100, 100, 100}, },--fire spike, the only spell with damage depending on mastery, fix in events.calcspelldamage
-			[8] = {dmgAdd = 10, diceMin = 1, diceMax = 30, cost = {15, 15, 15, 15}, delay = {120, 120, 120, 120}, },--immolation
-			[9] = {dmgAdd = 2, diceMin = 1, diceMax = 1, cost = {40, 40, 40, 40}, delay = {200, 200, 200, 180}, },--meteor shower
-			[10] = {dmgAdd = 10, diceMin = 1, diceMax = 5, cost = {50, 50, 50, 50}, delay = {100, 100, 100, 90}, },--inferno
-			[11] = {dmgAdd = 20, diceMin = 1, diceMax = 20, cost = {30, 30, 30, 30}, delay = {90, 90, 90, 90}, },--incinerate
-			[15] = {dmgAdd = 0, diceMin = 1, diceMax = 4, cost = {4, 8, 10, 12}, delay = {110, 100, 90, 80}, },--sparks
-			[18] = {dmgAdd = 12, diceMin = 1, diceMax = 8, cost = {10, 10, 15, 20}, delay = {100, 100, 100, 100}, },--lightning bolt
-			[20] = {dmgAdd = 20, diceMin = 1, diceMax = 12, cost = {20, 20, 20, 20}, delay = {100, 100, 100, 90}, },--implosion
-			[22] = {dmgAdd = 7, diceMin = 1, diceMax = 1, cost = {60, 60, 60, 60}, delay = {140, 140, 140, 140}, },--starburst
-			[24] = {dmgAdd = 5, diceMin = 1, diceMax = 5, cost = {2, 4, 6, 8}, delay = {110, 100, 90, 70}, },--poison spray
-			[26] = {dmgAdd = 6, diceMin = 1, diceMax = 5, cost = {4, 4, 4, 4}, delay = {110, 100, 90, 80}, },--ice bolt
-			[29] = {dmgAdd = 4, diceMin = 1, diceMax = 14, cost = {10, 10, 10, 10}, delay = {100, 100, 90, 80}, },--acid burst
-			[32] = {dmgAdd = 6, diceMin = 1, diceMax = 6, cost = {25, 25, 25, 25}, delay = {80, 80, 80, 80}, },--ice blast
-			[37] = {dmgAdd = 8, diceMin = 1, diceMax = 5, cost = {4, 4, 4, 4}, delay = {110, 100, 90, 80}, },--deadly swarm
-			[39] = {dmgAdd = 7, diceMin = 1, diceMax = 7, cost = {8, 8, 8, 8}, delay = {100, 100, 90, 80}, },--blades
-			[41] = {dmgAdd = 8, diceMin = 1, diceMax = 8, cost = {15, 15, 15, 15}, delay = {90, 90, 90, 80}, },--rock blast
-			[43] = {dmgAdd = 4, diceMin = 1, diceMax = 2, cost = {50, 50, 50, 50}, delay = {180, 180, 180, 160}, },--death blossom
-			[44] = {dmgAdd = 15, diceMin = 0.5, diceMax = 0.5, cost = {30, 30, 30, 30}, delay = {90, 90, 90, 90}, },--mass distorsion, nerfed
-			[52] = {dmgAdd = 20, diceMin = 2, diceMax = 16, cost = {15, 15, 15, 15}, delay = {100, 100, 100, 100}, },--spirit lash
-			[59] = {dmgAdd = 12, diceMin = 1, diceMax = 6, cost = {4, 4, 4, 4}, delay = {120, 110, 100, 90}, },--mind blast
-			[65] = {dmgAdd = 25, diceMin = 1, diceMax = 25, cost = {25, 25, 25, 25}, delay = {110, 110, 110, 100}, },--psychic shock
-			[70] = {dmgAdd = 4, diceMin = 1, diceMax = 4, cost = {4, 4, 4, 4}, delay = {110, 100, 90, 80}, },--harm
-			[76] = {dmgAdd = 20, diceMin = 1, diceMax = 10, cost = {25, 25, 25, 25}, delay = {110, 110, 110, 100}, },--flying fist
-			[78] = {dmgAdd = 12, diceMin = 1, diceMax = 2, cost = {5, 5, 5, 5}, delay = {110, 100, 90, 80}, },--light bolt
-			[79] = {dmgAdd = 45, diceMin = 1, diceMax = 45, cost = {50, 50, 50, 50}, delay = {120, 110, 100, 90}, },--destroy undead
-			[84] = {dmgAdd = 12, diceMin = 1, diceMax = 7, cost = {70, 70, 70, 70}, delay = {135, 135, 120, 100}, },--prismatic light
-			[87] = {dmgAdd = 40, diceMin = 1, diceMax = 40, cost = {50, 50, 50, 50}, delay = {150, 150, 150, 135}, },--sunray
-			[90] = {dmgAdd = 15, diceMin = 1, diceMax = 9, cost = {15, 15, 15, 15}, delay = {120, 110, 100, 90}, },--toxic cloud
-			[93] = {dmgAdd = 0, diceMin = 1, diceMax = 7, cost = {30, 30, 30, 30}, delay = {90, 90, 80, 70}, },--shrapmetal
-			[97] = {dmgAdd = 0, diceMin = 1, diceMax = 28, cost = {50, 50, 50, 50}, delay = {120, 120, 120, 100}, },--dragon breath
-			[98] = {dmgAdd = 30, diceMin = 1, diceMax = 1, cost = {55, 55, 55, 55}, delay = {250, 250, 250, 250}, },--armageddon
-			[99] = {dmgAdd = 25, diceMin = 1, diceMax = 5, cost = {60, 60, 60, 60}, delay = {300, 300, 300, 300}, },--souldrinker
-			[201] = {dmgAdd = 25, diceMin = 1, diceMax = 5, },--souldrinker, needed for LEECH FIX
-			[103] = {dmgAdd = 46, diceMin = 1, diceMax = 28, cost = {20, 20, 20, 20}, delay = {120, 120, 120, 120}, },--darkfire bolt
-			[111] = {dmgAdd = 0, diceMin = 1, diceMax = 15, cost = {5, 5, 10, 15}, delay = {100, 100, 100, 100}, },--lifedrain scales with mastery, fixed in calcspelldamage
-			[200] = {dmgAdd = 0, diceMin = 1, diceMax = 15, },--lifedrain scales with mastery, fixed in calcspelldamage, needed for LEECH FIX
-			[123] = {dmgAdd = 0, diceMin = 1, diceMax = 25, cost = {25, 40, 50, 60}, delay = {100, 100, 90, 90}, },--special scaling, calculate in zzClasses
+			[2] = {coefBase = 2, coefScaling = 0.9, cost = {2, 2, 2, 2}, delay = {110, 110, 100, 90}, },--fire bolt
+			[6] = {coefBase = 0, coefScaling = 1.05, cost = {8, 8, 8, 8}, delay = {100, 100, 90, 80}, },--fireball
+			[7] = {coefBase = 0, coefScaling = 1.1, cost = {10, 10, 10, 10}, delay = {100, 100, 100, 100}, },--fire spike, the only spell with damage depending on mastery, fix in events.calcspelldamage
+			[8] = {coefBase = 0.35, coefScaling = 2.35, cost = {15, 15, 15, 15}, delay = {120, 120, 120, 120}, },--immolation
+			[9] = {coefBase = 0.03, coefScaling = 0.08, cost = {40, 40, 40, 40}, delay = {200, 200, 200, 180}, },--meteor shower
+			[10] = {coefBase = 0.1, coefScaling = 0.19, cost = {50, 50, 50, 50}, delay = {100, 100, 100, 90}, },--inferno
+			[11] = {coefBase = 0.35, coefScaling = 0.95, cost = {30, 30, 30, 30}, delay = {90, 90, 90, 90}, },--incinerate
+			[15] = {coefBase = 0, coefScaling = 0.45, cost = {4, 8, 10, 12}, delay = {110, 100, 90, 80}, },--sparks
+			[18] = {coefBase = 0.3, coefScaling = 0.55, cost = {10, 10, 15, 20}, delay = {100, 100, 100, 100}, },--lightning bolt
+			[20] = {coefBase = 0.5, coefScaling = 0.8, cost = {20, 20, 20, 20}, delay = {100, 100, 100, 90}, },--implosion
+			[22] = {coefBase = 0.06, coefScaling = 0.06, cost = {60, 60, 60, 60}, delay = {140, 140, 140, 140}, },--starburst
+			[24] = {coefBase = 0.3, coefScaling = 0.7, cost = {2, 4, 6, 8}, delay = {110, 100, 90, 70}, },--poison spray
+			[26] = {coefBase = 0.75, coefScaling = 1.15, cost = {4, 4, 4, 4}, delay = {110, 100, 90, 80}, },--ice bolt
+			[29] = {coefBase = 0.2, coefScaling = 1.5, cost = {10, 10, 10, 10}, delay = {100, 100, 90, 80}, },--acid burst
+			[32] = {coefBase = 0.12, coefScaling = 0.35, cost = {25, 25, 25, 25}, delay = {80, 80, 80, 80}, },--ice blast
+			[37] = {coefBase = 1, coefScaling = 1.15, cost = {4, 4, 4, 4}, delay = {110, 100, 90, 80}, },--deadly swarm
+			[39] = {coefBase = 0.45, coefScaling = 0.95, cost = {8, 8, 8, 8}, delay = {100, 100, 90, 80}, },--blades
+			[41] = {coefBase = 0.27, coefScaling = 0.7, cost = {15, 15, 15, 15}, delay = {90, 90, 90, 80}, },--rock blast
+			[43] = {coefBase = 0.04, coefScaling = 0.1, cost = {50, 50, 50, 50}, delay = {180, 180, 180, 160}, },--death blossom
+			[44] = {coefBase = 0.25, coefScaling = 0.05, cost = {30, 30, 30, 30}, delay = {90, 90, 90, 90}, },--mass distorsion, nerfed
+			[52] = {coefBase = 0.65, coefScaling = 1.35, cost = {15, 15, 15, 15}, delay = {100, 100, 100, 100}, },--spirit lash
+			[59] = {coefBase = 1.5, coefScaling = 1.35, cost = {4, 4, 4, 4}, delay = {120, 110, 100, 90}, },--mind blast
+			[65] = {coefBase = 0.5, coefScaling = 1.35, cost = {25, 25, 25, 25}, delay = {110, 110, 110, 100}, },--psychic shock
+			[70] = {coefBase = 0.5, coefScaling = 0.95, cost = {4, 4, 4, 4}, delay = {110, 100, 90, 80}, },--harm
+			[76] = {coefBase = 0.4, coefScaling = 0.6, cost = {25, 25, 25, 25}, delay = {110, 110, 110, 100}, },--flying fist
+			[78] = {coefBase = 1.2, coefScaling = 0.5, cost = {5, 5, 5, 5}, delay = {110, 100, 90, 80}, },--light bolt
+			[79] = {coefBase = 0.45, coefScaling = 1.5, cost = {50, 50, 50, 50}, delay = {120, 110, 100, 90}, },--destroy undead
+			[84] = {coefBase = 0.09, coefScaling = 0.2, cost = {70, 70, 70, 70}, delay = {135, 135, 120, 100}, },--prismatic light
+			[87] = {coefBase = 0.4, coefScaling = 1.35, cost = {50, 50, 50, 50}, delay = {150, 150, 150, 135}, },--sunray
+			[90] = {coefBase = 0.5, coefScaling = 0.75, cost = {15, 15, 15, 15}, delay = {120, 110, 100, 90}, },--toxic cloud
+			[93] = {coefBase = 0, coefScaling = 0.35, cost = {30, 30, 30, 30}, delay = {90, 90, 80, 70}, },--shrapmetal
+			[97] = {coefBase = 0, coefScaling = 0.95, cost = {50, 50, 50, 50}, delay = {120, 120, 120, 100}, },--dragon breath
+			[98] = {coefBase = 0.27, coefScaling = 0.06, cost = {55, 55, 55, 55}, delay = {250, 250, 250, 250}, },--armageddon
+			[99] = {coefBase = 0.21, coefScaling = 0.17, cost = {60, 60, 60, 60}, delay = {300, 300, 300, 300}, },--souldrinker
+			[201] = {},--souldrinker, needed for LEECH FIX
+			[103] = {coefBase = 1.15, coefScaling = 1.8, cost = {20, 20, 20, 20}, delay = {120, 120, 120, 120}, },--darkfire bolt
+			[111] = {coefBase = 0, coefScaling = 1.2, cost = {5, 5, 10, 15}, delay = {100, 100, 100, 100}, },--lifedrain scales with mastery, fixed in calcspelldamage
+			[200] = {},--lifedrain scales with mastery, fixed in calcspelldamage, needed for LEECH FIX
+			[123] = {coefBase = 0, coefScaling = 0.75, cost = {25, 40, 50, 60}, delay = {100, 100, 90, 90}, },--special scaling, calculate in zzClasses
 		}
+	local F=MawCore.Formulas
 	for id, power in pairs(spellPowers) do
 		if power.cost then
 			for v=1,4 do
 				spellCost[id][masteryName[v]]=power.cost[v]
 				Game.Spells[id]["SpellPoints" .. masteryName[v]]=power.cost[v]
 			end
+			power.diceMin=1
+			power.dmgAdd=power.cost[4]*F.spellBasePerCost*power.coefBase
+			power.diceMax=2*power.cost[4]^F.spellScalingExp*power.coefScaling-power.diceMin
 		end
 		if power.delay then
 			oldTable[id]=oldTable[id] or {}
@@ -2248,6 +2252,13 @@ end
 --spells that borrow another spell's numbers (lifedrain and souldrinker copies)
 local spellAlias={[200]=111, [201]=99}
 
+function events.GameInitialized2()
+	for copy, source in pairs(spellAlias) do
+		local to, from=spellPowers[copy], spellPowers[source]
+		to.dmgAdd, to.diceMin, to.diceMax=from.dmgAdd, from.diceMin, from.diceMax
+	end
+end
+
 --the character a spell number belongs to: the caster when known, else the character
 --the spell book is being recalculated for (ascension), else the selected one
 ascensionPlayer=nil
@@ -2344,6 +2355,15 @@ function ascendSpellDamage(skill, mastery, spell, index, school)
 		damageAdd=round(damageAdd*F.focusBaseScale(skill)*F.spellDamageMult)
 		return diceMin, diceMax, damageAdd
 	end
+	local costOf=spellPowers[spellAlias[spell] or spell]
+	if not F.austerity() then
+		local avgDie
+		damageAdd, avgDie=F.ascendSpellParts(damageAdd, (diceMin+diceMax)/2, skill, costOf.coefBase, costOf.coefScaling)
+		diceMax=(2*avgDie-diceMin)*F.spellDamageMult
+		damageAdd=damageAdd*F.spellDamageMult
+		diceMin, diceMax, damageAdd = round(diceMin), round(diceMax), round(damageAdd)
+		return diceMin, math.max(diceMax, diceMin), damageAdd
+	end
 	if school==nil then
 		school=trainedSchoolSkill(spell, index)
 	end
@@ -2353,7 +2373,6 @@ function ascendSpellDamage(skill, mastery, spell, index, school)
 	--cheap-spell boost on the flat part and the dice. Only the top of the dice range
 	--scales, so the top also gets (boost-1)*diceMin: the average roll then gets the
 	--full boost, (diceMin + diceMax*boost + (boost-1)*diceMin)/2 = boost*(diceMin+diceMax)/2
-	local costOf=spellPowers[spellAlias[spell] or spell]
 	local boost=F.spellCheapBoost(skill, costOf and costOf.cost and costOf.cost[4])
 	damageAdd=damageAdd*boost
 	diceMax=diceMax*boost+(boost-1)*diceMin
@@ -2609,11 +2628,11 @@ GetAscensionLevel=ascensionLevel
 
 function GetAscensionCostMults(pl, s, m)
 	local F=MawCore.Formulas
-	local spellMult, ccMult=F.spellManaScale(s, m), F.ccManaScale(s, m)
+	local spellMult, ccMult, healMult=F.damageManaScale(s, m), F.ccManaScale(s, m), F.spellManaScale(s, m)
 	if table.find(shamanClass, pl.Class) and not F.austerity() then
-		return F.shamanAscensionCost(spellMult), F.shamanAscensionCost(ccMult)
+		return F.shamanAscensionCost(spellMult), F.shamanAscensionCost(ccMult), F.shamanAscensionCost(healMult)
 	end
-	return spellMult, ccMult
+	return spellMult, ccMult, healMult
 end
 
 --Mana cost of every damage spell.
@@ -2631,7 +2650,7 @@ local function ascendSpellCosts(pl, s, m, elementalist, id, personalityReduction
 			local baseCost = spellCost[num][masteryName[i]]*costMult
 			Game.Spells[num]["SpellPoints" .. masteryName[i]]=math.min(math.ceil(baseCost * personalityReduction), 65000)
 			if elementalist then
-				local baseCost=round((spellCost[num][masteryName[i]]+vars.eleStacks[id])*MawCore.Formulas.spellManaScale(s, m))
+				local baseCost=round((spellCost[num][masteryName[i]]+vars.eleStacks[id])*MawCore.Formulas.damageManaScale(s, m))
 				Game.Spells[num]["SpellPoints" .. masteryName[i]]=math.min(round(math.ceil(baseCost*(1+vars.eleStacks[id]*0.075) * personalityReduction)),65000)
 			end
 		end
@@ -2680,7 +2699,7 @@ local function ascendDamageTooltips(s, m)
 	else
 		Game.SpellsTxt[44].Description="Increases the weight of a single target enormously for an instant, causing internal damage equal to 15%% of the monster's hit points plus another 0.5%% per point of skill in Earth Magic. The bigger they are, the harder they fall."
 	end
-	Game.SpellsTxt[52].Description=string.format("This spell weakens the link between a target's body and soul, causing %s + 2-%s points of damage per point of skill in Spirit Magic to all monsters near the caster.",dmgAddTooltip(s, m,52),diceMaxTooltip(s, m,52))
+	Game.SpellsTxt[52].Description=string.format("This spell weakens the link between a target's body and soul, causing %s + 1-%s points of damage per point of skill in Spirit Magic to all monsters near the caster.",dmgAddTooltip(s, m,52),diceMaxTooltip(s, m,52))
 	Game.SpellsTxt[59].Description=string.format("Fires a bolt of mental force which damages a single target's nervous system.  Mind Blast does %s points of damage plus 1-%s per point of skill in Mind Magic.",dmgAddTooltip(s, m,59),diceMaxTooltip(s, m,59))
 	Game.SpellsTxt[65].Description=string.format("Similar to Mind Blast, Psychic Shock targets a single creature with mind damaging magic--only it has a much greater effect.  Psychic Shock does %s points of damage plus 1-%s per point of skill in Mind Magic.",dmgAddTooltip(s, m,65),diceMaxTooltip(s, m,65))
 	Game.SpellsTxt[70].Description=string.format("Directly inflicts magical damage upon a single creature.  Harm does %s points of damage plus 1-%s per point of skill in Body Magic.",dmgAddTooltip(s, m,70),diceMaxTooltip(s, m,70))
@@ -2750,7 +2769,7 @@ local function ascendHealingSpells(pl, s, m, personalityReduction)
 	healingSpells=getBaseHealingSpells()
 	local focused=isAscensionFocused(pl)
 	local F=MawCore.Formulas
-	local spellCostMult=GetAscensionCostMults(pl, s, m)
+	local _, _, spellCostMult=GetAscensionCostMults(pl, s, m)
 	for i=1, 6 do
 		local spell=healingList[i]
 		for v=1,4 do

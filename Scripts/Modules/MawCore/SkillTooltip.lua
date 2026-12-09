@@ -213,7 +213,7 @@ SkillTooltip.set(const.Skills.Learning, 1, function(pl)
 		s, m = SplitSkill(pl:GetSkill(const.Skills.Learning))
 	end
 	local F = MawCore.Formulas
-	local spellCostMult, ccCostMult = F.spellManaScale(s, m), F.ccManaScale(s, m)
+	local spellCostMult, ccCostMult = F.damageManaScale(s, m), F.ccManaScale(s, m)
 	if GetAscensionCostMults then
 		spellCostMult, ccCostMult = GetAscensionCostMults(pl, s, m)
 	end

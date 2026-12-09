@@ -161,13 +161,28 @@ function Formulas.austerity()
 	return vars ~= nil and vars.AusterityMode == true
 end
 
--- MAW's spell damage from Ascension (a):
---   flat part: dmgAdd  x (1 + spellAddPerSkillSq*a^2) x spellSkillBase^a
---   dice top:  diceMax x (1 + spellDicePerSkill*a) x spellSkillBase^a
-Formulas.spellDicePerSkill  = 0.02
-Formulas.spellAddPerSkillSq = 0.01
-Formulas.spellSkillBase     = 1.02
+-- MAW's spell damage and mana from Ascension (a), getAscensionManaMult in Estimates.lua:
+--   level = level with ascensionRefMana effective mana + level with skill a
+--   mult  = estimated effective mana at that level / ascensionRefMana
+--   norm  = level with ascensionRefMana / level
+--   spell table: base = cost x spellBasePerCost x coefBase, average die = cost^spellScalingExp x coefScaling
+--   damage (ascendSpellParts), dice = SKILL_ENCHANT_MULT x a:
+--     bonus = (mult - 1) x (base + dice x norm x average die)
+--     base  = base + bonus x coefBase / (coefBase + coefScaling)
+--     die   = average die x norm + bonus x coefScaling / (coefBase + coefScaling) / dice
+--   spellAddScale / spellDiceScale: mult and mult x norm, the same total without the split
+--   mana:  cost x mult x (1 - 0.125m)
+Formulas.ascensionRefMana   = 330
+Formulas.spellBasePerCost   = 2
+Formulas.spellScalingExp    = 0.7
 Formulas.spellDamageMult    = 0.7
+
+local function ascensionCurve(a)
+	if vars == nil then
+		return 1, 1
+	end
+	return getAscensionManaMult(a)
+end
 
 -- Austerity: spell damage from Ascension (a) and the trained level of the spell's own school (s):
 --   flat part: dmgAdd  x addNorm  x (1 + addPerSkillSq*a^2) x skillBase^a
@@ -198,7 +213,7 @@ function Formulas.spellAddAscension(a)
 		local A = Formulas.ascensionSpell
 		return (1 + A.addPerSkillSq*a*a)*A.skillBase^a
 	end
-	return (1 + Formulas.spellAddPerSkillSq*a*a)*Formulas.spellSkillBase^a
+	return (ascensionCurve(a))
 end
 
 function Formulas.spellDiceAscension(a)
@@ -206,7 +221,8 @@ function Formulas.spellDiceAscension(a)
 		local A = Formulas.ascensionSpell
 		return (1 + A.dicePerSkill*a)*A.skillBase^a
 	end
-	return (1 + Formulas.spellDicePerSkill*a)*Formulas.spellSkillBase^a
+	local mult, diceNorm = ascensionCurve(a)
+	return mult*diceNorm
 end
 
 function Formulas.spellAddScale(a)
@@ -224,6 +240,17 @@ function Formulas.spellDiceScale(a, s)
 		return A.diceNorm*Formulas.spellDiceAscension(a)*(1 + A.dicePerSchool*s)
 	end
 	return Formulas.spellDiceAscension(a)
+end
+
+function Formulas.ascendSpellParts(base, avgDie, a, coefBase, coefScaling)
+	if a <= 0 then
+		return base, avgDie
+	end
+	local mult, diceNorm = ascensionCurve(a)
+	local dice = SKILL_ENCHANT_MULT*a
+	local bonus = (mult - 1)*(base + dice*diceNorm*avgDie)
+	local share = coefBase/(coefBase + coefScaling)
+	return base + bonus*share, avgDie*diceNorm + bonus*(1 - share)/dice
 end
 
 -- 1 outside Austerity
@@ -302,6 +329,13 @@ end
 
 function Formulas.spellManaScale(s, m)
 	return (1 + s*0.125)*1.04^s*(1 - 0.125*m)
+end
+
+function Formulas.damageManaScale(a, m)
+	if Formulas.austerity() then
+		return Formulas.spellManaScale(a, m)
+	end
+	return ascensionCurve(a)*(1 - 0.125*m)
 end
 
 function Formulas.ccManaScale(s, m)
