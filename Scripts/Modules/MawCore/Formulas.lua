@@ -508,7 +508,7 @@ function Formulas.shamanHealCostMult(sum)
 	return Formulas.shamanHealBonus(sum)
 end
 
-Formulas.shamanAscensionCostShare = 0.2
+Formulas.shamanAscensionCostShare = 0.25
 
 function Formulas.shamanAscensionCost(mult)
 	return 1 + (mult - 1)*Formulas.shamanAscensionCostShare
