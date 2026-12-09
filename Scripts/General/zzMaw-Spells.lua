@@ -2482,9 +2482,10 @@ local function ascendCCSpellCosts(pl, s, m, personalityReduction)
 	--Austerity (old CC): the caster's level sets the cost, x(1 + 2 x difficulty), at every mastery
 	local oldCC=oldCCActive()
 	local diff=oldCC and getCCDiffMult(Game.BolsterAmount)
+	local _, ccCostMult=GetAscensionCostMults(pl, s, m)
 	for key, value in pairs(CCMAP) do
 		for i=1,4 do
-			local baseCost = spellCost[key][masteryName[i]]*MawCore.Formulas.ccManaScale(s, m)
+			local baseCost = spellCost[key][masteryName[i]]*ccCostMult
 			if oldCC then
 				baseCost = round((value.BaseCost+pl.LevelBase/value.ScalingCost/3)*(1+diff*2))
 			end
@@ -2588,10 +2589,19 @@ local function ascensionLevel(pl)
 end
 GetAscensionLevel=ascensionLevel
 
+function GetAscensionCostMults(pl, s, m)
+	local F=MawCore.Formulas
+	local spellMult, ccMult=F.spellManaScale(s, m), F.ccManaScale(s, m)
+	if table.find(shamanClass, pl.Class) then
+		return F.shamanAscensionCost(spellMult), F.shamanAscensionCost(ccMult)
+	end
+	return spellMult, ccMult
+end
+
 --Mana cost of every damage spell.
 local function ascendSpellCosts(pl, s, m, elementalist, id, personalityReduction)
 	--Austerity Shaman: no Ascension on damage spells; cost grows like their damage bonus instead
-	local costMult=MawCore.Formulas.spellManaScale(s, m)
+	local costMult=GetAscensionCostMults(pl, s, m)
 	if table.find(shamanClass, pl.Class) and vars.AusterityMode then
 		costMult=MawCore.Formulas.shamanSpellCostMult(MawCore.Formulas.shamanSchoolSum(pl))
 	end
@@ -2720,6 +2730,7 @@ local function ascendHealingSpells(pl, s, m, personalityReduction)
 	healingSpells=getBaseHealingSpells()
 	local focused=isAscensionFocused(pl)
 	local F=MawCore.Formulas
+	local spellCostMult=GetAscensionCostMults(pl, s, m)
 	for i=1, 6 do
 		local spell=healingList[i]
 		for v=1,4 do
@@ -2729,7 +2740,7 @@ local function ascendHealingSpells(pl, s, m, personalityReduction)
 				healingSpells[spell].Base[v]=round(base)
 				healingSpells[spell].Scaling[v]=round(scaling)
 			else
-				local baseCost = healingSpells[spell].Cost[v]*MawCore.Formulas.spellManaScale(s, m)
+				local baseCost = healingSpells[spell].Cost[v]*spellCostMult
 				healingSpells[spell].Cost[v]=math.min(round(baseCost*personalityReduction), 65000)
 				healingSpells[spell].Scaling[v], healingSpells[spell].Base[v]=ascendSpellHealing(s, m, spell, v)
 			end

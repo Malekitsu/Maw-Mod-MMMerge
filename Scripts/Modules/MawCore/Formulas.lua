@@ -414,8 +414,8 @@ function Formulas.shamanSchoolFactor(s, level)
 end
 
 -- Shaman damage spells use no Ascension; their mana cost grows like their damage bonus
--- (1 + sum of trained schools/200), squared. Heals keep Ascension and cost x (1 + sum/400),
--- like their healing bonus.
+-- (1 + sum of trained schools/200), squared. Heals keep Ascension (its mana increase at
+-- shamanAscensionCostShare) and cost x (1 + sum/400), like their healing bonus.
 function Formulas.shamanSchoolSum(pl)
 	local sum = 0
 	for school = 12, 18 do
@@ -430,6 +430,12 @@ end
 
 function Formulas.shamanHealCostMult(sum)
 	return 1 + sum/400
+end
+
+Formulas.shamanAscensionCostShare = 0.2
+
+function Formulas.shamanAscensionCost(mult)
+	return 1 + (mult - 1)*Formulas.shamanAscensionCostShare
 end
 
 -- Death Knight active Blood Leech per hit (spell 74 doubles it at its

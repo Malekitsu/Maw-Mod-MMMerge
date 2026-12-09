@@ -213,6 +213,10 @@ SkillTooltip.set(const.Skills.Learning, 1, function(pl)
 		s, m = SplitSkill(pl:GetSkill(const.Skills.Learning))
 	end
 	local F = MawCore.Formulas
+	local spellCostMult, ccCostMult = F.spellManaScale(s, m), F.ccManaScale(s, m)
+	if GetAscensionCostMults then
+		spellCostMult, ccCostMult = GetAscensionCostMults(pl, s, m)
+	end
 	local function pct(mult)
 		return shortenNumber(round((mult - 1) * 100), 3)
 	end
@@ -252,8 +256,8 @@ SkillTooltip.set(const.Skills.Learning, 1, function(pl)
 		StrColor(0, 255, 0, "+" .. pct(F.spellDiceAscension(s)) .. "%"),
 		StrColor(0, 255, 0, "+" .. pct(F.healBaseScale(s)) .. "%"),
 		StrColor(0, 255, 0, "+" .. pct(F.healScalingScale(s)) .. "%"),
-		manaStr(F.spellManaScale(s, m)),
-		(vars and vars.AusterityMode) and "set by your level, not Ascension" or manaStr(F.ccManaScale(s, m)),
+		manaStr(spellCostMult),
+		(vars and vars.AusterityMode) and "set by your level, not Ascension" or manaStr(ccCostMult),
 		StrColor(255, 100, 100, "+" .. pct(1.015 ^ s) .. "%"),
 		focusLine)
 end, "ascension bonuses")
