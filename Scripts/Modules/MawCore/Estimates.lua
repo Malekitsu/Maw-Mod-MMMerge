@@ -195,6 +195,7 @@ local function estimateWeaponLevelDamage(lvl)
 end
 
 local STAT_SHARE = 1/6
+local CASTER_STAT_SHARE = 1/5
 
 --Every enchant a fully geared character wears, added up.
 --slots are: 2h weapon, cloak, helm, armor, gloves, boots, ring, amulet, bow, belt,
@@ -275,7 +276,7 @@ local function statEnchantPower(level, caster)
 	else
 		skillEnchants = skillEnchants/F.skillEnchantPower(strength*geared)
 	end
-	return (getTotalEnchantPower(level) - skillEnchants*strength)*STAT_SHARE*geared
+	return (getTotalEnchantPower(level) - skillEnchants*strength)*(caster and CASTER_STAT_SHARE or STAT_SHARE)*geared
 end
 
 function estimateStat(level, caster)
@@ -397,6 +398,10 @@ end
 
 function getPlayerEstimatedMana(lvl)
 	return estimateMana(lvl)
+end
+
+function getPlayerEstimatedEffectiveMana(lvl)
+	return estimateMana(lvl)/getPersonalityManaCostMult(estimateStat(lvl, true), lvl)
 end
 
 local EXPECTED_NEARBY_MONSTERS = 5

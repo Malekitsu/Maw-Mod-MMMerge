@@ -2483,13 +2483,16 @@ end
 healingSpellList={const.Spells.RemoveCurse,const.Spells.Resurrection,const.Spells.Heal,const.Spells.CureDisease,const.Spells.PowerCure}
 
 -- Calculate personality-based mana cost reduction
-function getPersonalityManaCostReduction(pl)
-	local personality = pl:GetPersonality()
-	local level = math.min(getTotalLevel(),1000)
-	
+function getPersonalityManaCostMult(personality, level)
+	level = math.min(level,1000)
+
 	local personalityDivisor = 10 + (level) * 60 / 1000
 	local reductionPercent = personality / personalityDivisor
 	return (0.99^reductionPercent)
+end
+
+function getPersonalityManaCostReduction(pl)
+	return getPersonalityManaCostMult(pl:GetPersonality(), getTotalLevel())
 end
 
 --Mana cost of the control spells.
