@@ -3740,7 +3740,8 @@ artifactPower[1323] = {	[const.Stats.Might] = 1.5,
 						[const.Stats.Personality] = 1.5,
 						[const.Stats.Luck] = -1.33}
 -- Scholar's Cap
-artifactPower[1324] = {	Skills = {	[const.Skills.Learning] = 3}}
+artifactPower[1324] = {	Skills = {	[const.Skills.Learning] = 1,
+									[const.Skills.Meditation] = 1}}
 -- Phynaxian Crown
 artifactPower[1325] = {	[const.Stats.Personality] = 0.69,
 						[const.Stats.WaterResistance] = 2.31,
