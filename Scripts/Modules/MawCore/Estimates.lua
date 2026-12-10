@@ -420,7 +420,7 @@ local function levelAtEffectiveMana(mana)
 	return hi
 end
 
-local ascensionCache, spellHitCache, ascensionRefLevel = {}, {}, nil
+local ascensionCache, spellHitCache, spellLevelCache, ascensionRefLevel = {}, {}, {}, nil
 local ascMadness, ascInsanity, ascAusterity, ascBolster, ascRefMana
 
 local function refreshAscensionCaches()
@@ -428,7 +428,7 @@ local function refreshAscensionCaches()
 	if vars.madnessMode ~= ascMadness or vars.insanityMode ~= ascInsanity
 			or vars.AusterityMode ~= ascAusterity
 			or Game.BolsterAmount ~= ascBolster or refMana ~= ascRefMana then
-		ascensionCache, spellHitCache = {}, {}
+		ascensionCache, spellHitCache, spellLevelCache = {}, {}, {}
 		ascMadness, ascInsanity = vars.madnessMode, vars.insanityMode
 		ascAusterity, ascBolster, ascRefMana = vars.AusterityMode, Game.BolsterAmount, refMana
 		ascensionRefLevel = levelAtEffectiveMana(refMana)
@@ -451,6 +451,20 @@ function getAscensionManaMult(a)
 		end
 	end
 	return curve[1], curve[2]
+end
+
+function getSpellLevelSkill(cost)
+	refreshAscensionCaches()
+	local key = math.floor(cost*100 + 0.5)
+	local skill = spellLevelCache[key]
+	if not skill then
+		skill = estimateSkill(levelAtEffectiveMana(key/100*MawCore.Formulas.spellLevelCasts))
+		--NaN check
+		if key == key then
+			spellLevelCache[key] = skill
+		end
+	end
+	return skill
 end
 
 local Estimates = {}
@@ -745,7 +759,7 @@ local function benchmarkCast(lvl, skill)
 	local F = MawCore.Formulas
 	local cost = getPlayerEstimatedEffectiveMana(lvl)/SPELL_REF_CASTS/F.damageManaScale(skill, masteryPerLevel(lvl))
 	local base, die = F.spellTableDamage(cost, 1, 1)
-	base, die = F.ascendSpellParts(base, die, skill, 1, 1)
+	base, die = F.ascendSpellParts(base, die, skill, 1, 1, cost)
 	return base + skill*SKILL_ENCHANT_MULT*die
 end
 

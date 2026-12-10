@@ -2074,7 +2074,7 @@ function events.GameInitialized2()
 	spellPowers =
 		{
 			[2] = {coefBase = 1.5, coefScaling = 0.5, cost = {2, 2, 2, 2}, delay = {100, 95, 90, 85}, },--fire bolt
-			[6] = {coefBase = 0, coefScaling = 0.8, cost = {8, 8, 8, 8}, delay = {100, 100, 90, 80}, },--fireball
+			[6] = {coefBase = 0, coefScaling = 0.8, cost = {8, 8, 8, 8}, delay = {120, 110, 100, 90}, },--fireball
 			[7] = {coefBase = 1, coefScaling = 1, cost = {10, 10, 10, 10}, delay = {100, 100, 100, 100}, },--fire spike, the only spell with damage depending on mastery, fix in events.calcspelldamage
 			[8] = {coefBase = 0, coefScaling = 2, cost = {15, 15, 15, 15}, delay = {120, 120, 120, 120}, },--immolation
 			[9] = {coefBase = 0.1, coefScaling = 0.05, cost = {40, 40, 40, 40}, delay = {200, 200, 200, 180}, },--meteor shower
@@ -2090,7 +2090,7 @@ function events.GameInitialized2()
 			[32] = {coefBase = 0.5, coefScaling = 0.5, cost = {25, 25, 25, 25}, delay = {80, 80, 80, 80}, },--ice blast
 			[37] = {coefBase = 1.3, coefScaling = 0.7, cost = {4, 4, 4, 4}, delay = {110, 100, 90, 80}, },--deadly swarm
 			[39] = {coefBase = 0, coefScaling = 2, cost = {8, 8, 8, 8}, delay = {100, 100, 90, 80}, },--blades
-			[41] = {coefBase = 0.4, coefScaling = 0.4, cost = {15, 15, 15, 15}, delay = {90, 90, 90, 80}, },--rock blast
+			[41] = {coefBase = 0.4, coefScaling = 0.4, cost = {15, 15, 15, 15}, delay = {110, 100, 90, 80}, },--rock blast
 			[43] = {coefBase = 0.15, coefScaling = 0.10, cost = {50, 50, 50, 50}, delay = {180, 180, 180, 160}, },--death blossom
 			[44] = {coefBase = 1, coefScaling = 1, cost = {30, 30, 30, 30}, delay = {90, 90, 90, 90}, },--mass distorsion
 			[52] = {coefBase = 0.6, coefScaling = 0.2, cost = {15, 15, 15, 15}, delay = {100, 100, 100, 100}, },--spirit lash
@@ -2383,10 +2383,11 @@ function ascendSpellDamage(skill, mastery, spell, index, school, castMastery)
 	local costOf=spellPowers[spellAlias[spell] or spell]
 	if not F.austerity() then
 		local coefBase, coefScaling, cost=GetSpellMasteryRow(spell, castMastery, index)
-		local refBase, refDie=F.spellTableDamage(F.spellBaseCost(cost, skill), 1, 1)
+		local raised=F.spellBaseCost(cost, skill)
+		local refBase, refDie=F.spellTableDamage(raised, 1, 1)
 		local scale=empowerMult*(costOf.delay and costOf.delay[1] or 100)/100
 		local avgDie
-		damageAdd, avgDie=F.ascendSpellParts(refBase*scale, refDie*scale, skill, coefBase, coefScaling)
+		damageAdd, avgDie=F.ascendSpellParts(refBase*scale, refDie*scale, skill, coefBase, coefScaling, raised)
 		diceMax=2*avgDie-diceMin
 		diceMin, diceMax, damageAdd = round(diceMin), round(diceMax), round(damageAdd)
 		return diceMin, math.max(diceMax, diceMin), damageAdd

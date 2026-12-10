@@ -168,13 +168,16 @@ end
 --   cost (spellBaseCost): cost + max(cheapSpellRefCost - cost, 0) x cheapSpellCostShare x min(a/cheapSpellFullAscension, 1)
 --   spell table (spellTableDamage), rel = cost / spellRefCost:
 --     base = spellRefBase x rel^spellTableExp x coefBase, average die = spellRefScaling x rel^spellTableExp x coefScaling
+--   spell level (getSpellLevelSkill): estimated skill at the level whose effective mana is cost x spellLevelCasts
 --   damage (ascendSpellParts), dice = SKILL_ENCHANT_MULT x a, reference = the spell table at coefficients 1 / 1:
+--     level base = max(reference base, SKILL_ENCHANT_MULT x spell level x reference average die)
 --     bonus = (mult^ascensionManaEfficiency - 1) x (reference base + dice x norm x reference average die) / 2
---     base  = (base + bonus x coefBase) x ascensionDamageBase^a (the recovery slowdown is 1.015^a)
+--     base  = (level base + bonus) x coefBase x ascensionDamageBase^a (the recovery slowdown is 1.015^a)
 --     die   = (average die + bonus x coefScaling / dice) x ascensionDamageBase^a
 --   spellAddScale / spellDiceScale: what base and die end up multiplied by, for a spell of cheapSpellRefCost mana
 --   mana:  cost x mult x (1 - 0.125m)
 Formulas.ascensionRefMana   = 330
+Formulas.spellLevelCasts    = 20
 Formulas.ascensionManaEfficiency = 0.9
 Formulas.ascensionDamageBase = 1.02
 Formulas.spellRefCost       = 2
@@ -207,11 +210,20 @@ local function ascensionCurve(a)
 	return getAscensionManaMult(a)
 end
 
+local function spellLevelDice(cost)
+	if cost == nil or vars == nil then
+		return 0
+	end
+	return SKILL_ENCHANT_MULT*getSpellLevelSkill(cost)
+end
+
 local function ascensionPartMults(a, cost)
 	cost = cost or Formulas.cheapSpellRefCost
 	local tableBase, tableDie = Formulas.spellTableDamage(cost, 1, 1)
-	local refBase, refDie = Formulas.spellTableDamage(Formulas.spellBaseCost(cost, a), 1, 1)
-	local base, die = Formulas.ascendSpellParts(refBase, refDie, a, 1, 1)
+	tableBase = Formulas.ascendSpellParts(tableBase, tableDie, 0, 1, 1, cost)
+	local raised = Formulas.spellBaseCost(cost, a)
+	local refBase, refDie = Formulas.spellTableDamage(raised, 1, 1)
+	local base, die = Formulas.ascendSpellParts(refBase, refDie, a, 1, 1, raised)
 	return base/tableBase, die/tableDie
 end
 
@@ -273,8 +285,8 @@ function Formulas.spellDiceScale(a, s)
 	return Formulas.spellDiceAscension(a)
 end
 
-function Formulas.ascendSpellParts(refBase, refDie, a, coefBase, coefScaling)
-	local base, avgDie = refBase*coefBase, refDie*coefScaling
+function Formulas.ascendSpellParts(refBase, refDie, a, coefBase, coefScaling, cost)
+	local base, avgDie = math.max(refBase, refDie*spellLevelDice(cost))*coefBase, refDie*coefScaling
 	if a <= 0 then
 		return base, avgDie
 	end
