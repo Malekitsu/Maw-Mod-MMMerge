@@ -40,7 +40,7 @@ local MercenariesQBits = {
 
 local function HireMercenary()
 
-	if Party.count == 5 then
+	if Party.count == 5 or vars.soloMode then
 		Message(Game.NPCText[1681])
 		QuestBranch("")
 		return

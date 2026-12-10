@@ -169,7 +169,7 @@ NPCTopic{
 			Message(Game.NPCText[1687])
 			return
 		end
-		if Party.count >= 5 then
+		if Party.count >= 5 or vars.soloMode then
 			Message(Game.NPCText[1688])
 			return
 		end

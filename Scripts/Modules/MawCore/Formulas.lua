@@ -9,6 +9,10 @@ MawCore.Formulas = Formulas
 -- time; tooltips show players real seconds.
 Formulas.gameMinuteSeconds = 2
 
+Formulas.soloSkillPointMult = 2
+Formulas.soloBaseVitalsMult = 2
+Formulas.soloRecoveryMult = 0.7
+
 Formulas.ringReductionDivisor = 200
 
 function Formulas.resistanceEnchantPower(roll, isRing)

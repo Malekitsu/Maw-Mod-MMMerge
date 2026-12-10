@@ -166,6 +166,7 @@ end
 function events.GameInitialized2()
 
 	Size, BasePtr = Party.PlayersArray[0]["?size"], Party.PlayersArray[0]["?ptr"]
+	Game.CharSelection.PartySize = function() return PartySize end
 
 	--free class/portrait selection is always on: continent no longer restricts
 	--the choice, race only restricts RaceClasses (Character selection.txt), and

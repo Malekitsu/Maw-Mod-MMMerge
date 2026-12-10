@@ -1,0 +1,4 @@
+Game files check
+
+Missing MAW files: 0
+Unknown scripts and LODs: 0

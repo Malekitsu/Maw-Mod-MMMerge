@@ -3197,19 +3197,21 @@ local function addHP(pl, id, tab, enduranceStatBuff)
 	local BBHP=s*m2
 	local level=pl.LevelBonus+pl.LevelBase
 	local hpScaling=Game.Classes.HPFactor[pl.Class]
-	local baseHP=Game.Classes.HPBase[pl.Class]+hpScaling*(level+endEff+BBHP)
+	local classHP=Game.Classes.HPBase[pl.Class]+hpScaling*level
+	local soloHP=vars.soloMode and Game.Classes.HPBase[pl.Class]*(MawCore.Formulas.soloBaseVitalsMult-1) or 0
+	local baseHP=classHP+soloHP+hpScaling*(endEff+BBHP)
 	local fullHP1=baseHP+tab[8]
 	local enduranceBonus=fullHP1*endurance/STAT_DAMAGE_DIVISOR
 	local fullHP2=fullHP1+enduranceBonus
 	local BBBonus=fullHP2*(bodybuildingHP[math.min(m,4)]*0.01*s)
-	local bbEndBonus=enduranceBonus+BBBonus+hpScaling*BBHP
+	local bbEndBonus=enduranceBonus+BBBonus+hpScaling*BBHP+soloHP
 	--used for stats
 	hpStatsMap=hpStatsMap or {}
 	hpStatsMap[id]={
 		["totalhpFromItems"]=round(tab[8]),
 		["totalEnduranceBonus"]=round(enduranceBonus+endEff*hpScaling),
 		["totalBBBonus"]=round(BBBonus+s*m2*hpScaling),
-		["totalBaseHP"]=round(Game.Classes.HPBase[pl.Class]+hpScaling*level),
+		["totalBaseHP"]=round(classHP+soloHP),
 	}
 	tab[8]=tab[8]+bbEndBonus
 	local fixedHP=MawArtifactFixedHP and MawArtifactFixedHP(pl)
@@ -3222,7 +3224,9 @@ end
 --phase 2: meditation/personality/enlightenment SP into tab[9]
 local function addMana(pl, tab)
 	local manaScaling=Game.Classes.SPFactor[pl.Class]
-	local totalMana=manaScaling*pl.LevelBase+Game.Classes.SPBase[pl.Class]
+	local classMana=manaScaling*pl.LevelBase+Game.Classes.SPBase[pl.Class]
+	local soloMana=vars.soloMode and manaScaling>0 and Game.Classes.SPBase[pl.Class]*(MawCore.Formulas.soloBaseVitalsMult-1) or 0
+	local totalMana=classMana+soloMana
 	local stat=pl:GetPersonality()
 	local effect=Game.GetStatisticEffect(stat)
 	local s2,m2=SplitSkill(pl:GetSkill(const.Skills.Meditation))
@@ -3234,7 +3238,7 @@ local function addMana(pl, tab)
 
 	local s,m=SplitSkill(Skillz.get(pl,52))
 	local enlightIncrease=totalMana*MawCore.Formulas.enlightenmentManaBonus(s, m)
-	tab[9]=tab[9]+enlightIncrease+manaScaling*effect
+	tab[9]=tab[9]+enlightIncrease+manaScaling*effect+soloMana
 end
 
 --phase 2: per-slot skill attack bonuses + dodging AC

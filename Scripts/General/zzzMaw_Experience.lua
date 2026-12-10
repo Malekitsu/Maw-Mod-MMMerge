@@ -123,7 +123,8 @@ function EventExperience(value, player)
 		eventBolsterQueued = true
 		RunNextTick(flushEventBolster)
 	end
-	return total*REFERENCE_PARTY_SIZE/partyCount
+	local share = vars.soloMode and REFERENCE_PARTY_SIZE or partyCount
+	return total*REFERENCE_PARTY_SIZE/share
 end
 
 mem.hookfunction(0x4485EC, 1, 2, function(d, def, playerPtr, varNum, value)
@@ -188,7 +189,8 @@ function events.MonsterKillExp(t)
 		end
 	end
 	partyCount=math.max(1,partyCount)
-	local experience=round(t.Exp/partyCount)
+	local expShare=vars.soloMode and REFERENCE_PARTY_SIZE or partyCount
+	local experience=round(t.Exp/expShare)
 	
 	local monHealth=getMonsterHealth(mon, nil, true)
 	--local monDamage=getMonsterDamage(mon)
@@ -215,7 +217,7 @@ function events.MonsterKillExp(t)
 		return
 	end
 	
-	addBolsterExp(bolsterExp/5)
+	addBolsterExp(bolsterExp*expShare/partyCount/5)
 
 	for i=0, Party.High do
 		Party[i].Exp=math.min(Party[i].Exp, 2^32-3982296)

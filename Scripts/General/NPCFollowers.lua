@@ -306,7 +306,7 @@ local function HireRecruit()
 	local npcId = GetCurrentNPC()
 	local npcInfo = mapvars.MapNPCNews[npcId]
 
-	if npcInfo and Party.count < 5 then
+	if npcInfo and Party.count < 5 and not vars.soloMode then
 		if NPCFollowers.HireState then
 			local Pl = Party.PlayersArray[npcInfo.RecruitId]
 			GenerateMercenary{RosterId = npcInfo.RecruitId, Class = const.Class.Peasant, Level = 1, Face = npcInfo.Face}

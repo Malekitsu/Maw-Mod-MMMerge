@@ -164,10 +164,11 @@ function getSpellDelay(pl,spell)
 		return GetAssassinSpellDelay(pl,spell)
 	end
 
-	if spell==122 then return 120 end
+	local soloMult=vars and vars.soloMode and MawCore.Formulas.soloRecoveryMult or 1
+	if spell==122 then return round(120*soloMult) end
 
 	local s,m=SplitSkill(pl.Skills[math.ceil(spell/11)+11])
-	if m==0 then return 150 end
+	if m==0 then return round(150*soloMult) end
 	local haste=math.floor(pl:GetSpeed()/SPELL_HASTE_DIVISOR)
 	local enchantMult=1
 	if HasSpellHasteEnchant(pl) then
@@ -218,7 +219,7 @@ function getSpellDelay(pl,spell)
 		local school=math.ceil(spell/11)+11
 		local s,m=SplitSkill(pl:GetSkill(school))
 		local speedMultiplier=1.015^(ascensionSkill-s)
-		local delay=round(oldTable[spell][m]*speedMultiplier)
+		local delay=round(oldTable[spell][m]*speedMultiplier*soloMult)
 		return delay
 	end
 	
@@ -230,7 +231,7 @@ function getSpellDelay(pl,spell)
 			hasteDiv=math.max(1+GetBuffMultiplier(const.Spells.Haste, s, m), hasteDiv)
 		end
 	end
-	local delay=round(oldTable[spell][m]/(1+haste/100)*1.015^ascensionSkill/hasteDiv/enchantMult)*armorDelay
+	local delay=round(oldTable[spell][m]/(1+haste/100)*1.015^ascensionSkill/hasteDiv/enchantMult*soloMult)*armorDelay
 	if table.find(elementalistClass, pl.Class) then
 		delay=delay*1.5
 		local id=pl:GetIndex()
