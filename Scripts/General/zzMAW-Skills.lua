@@ -174,7 +174,7 @@ twoHandedWeaponDamageBonusByMastery = {
 }
 
 armsmasterSkill={
-	["Damage"]={1,1.5,1.5,2,2.5,[0]=0},
+	["Damage"]={2,3,3,4,5,[0]=0},
 	["Speed"]={0,0,1,1,1,[0]=0},
 	["Attack"]={1,1,1,1,1,[0]=0},
 }

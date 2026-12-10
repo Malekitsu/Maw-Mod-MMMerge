@@ -175,7 +175,7 @@ end
 --   spellAddScale / spellDiceScale: what base and die end up multiplied by, for a spell of cheapSpellRefCost mana
 --   mana:  cost x mult x (1 - 0.125m)
 Formulas.ascensionRefMana   = 330
-Formulas.ascensionManaEfficiency = 0.85
+Formulas.ascensionManaEfficiency = 0.9
 Formulas.ascensionDamageBase = 1.02
 Formulas.spellRefCost       = 2
 Formulas.spellRefBase       = 2

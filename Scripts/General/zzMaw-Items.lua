@@ -1854,6 +1854,14 @@ bonusEffects = {
     [80] = { bonusType = 53, bonusRange = {1, 16}, statModifier = 5 },
 }
 
+function SpellEnchantShareText(pl)
+	local spell=pl.AttackSpell==0 and pl.QuickSpell or pl.AttackSpell
+	if MawCore.Formulas.austerity() or not (spellPowers[spell] and spellPowers[spell].coefBase) then
+		return ""
+	end
+	return string.format(" (%g%% with %s)", round(GetSpellEnchantMult(spell, 0)*100), Game.SpellsTxt[spell].Name)
+end
+
 --create dictionary with description list
 function checktext(MaxCharges,bonus2,it)
 	--[[if MaxCharges <= 20 then
@@ -1886,13 +1894,9 @@ function checktext(MaxCharges,bonus2,it)
 		return math.floor(lo) .. "-" .. math.floor(hi)
 	end
 	local function enchDmgText(id, kind)
-		return "Adds " .. enchRangeText(id) .. " points of " .. kind .. " damage."
+		return "Adds " .. enchRangeText(id) .. " points of " .. kind .. " damage to " .. weaponType .. " attacks."
 	end
-	local spellShareText=""
-	local equippedSpell=Party[plId].AttackSpell==0 and Party[plId].QuickSpell or Party[plId].AttackSpell
-	if not MawCore.Formulas.austerity() and spellPowers[equippedSpell] and spellPowers[equippedSpell].coefBase then
-		spellShareText=string.format(" (%g%% with %s)", round(GetSpellEnchantMult(equippedSpell, 0)*100), Game.SpellsTxt[equippedSpell].Name)
-	end
+	local spellShareText=SpellEnchantShareText(Party[plId])
 
 	bonus2txt={
 		[1] =  " +" .. math.floor(bonusEffects[1].statModifier * mult) .. " to all Resistances.",
@@ -2190,7 +2194,7 @@ end
 --calculate enchant damage
 function calcEnchantDamage(pl, it, resistance, rand, isSpell, calcType, hitCritMult)
 	local ench=enchantbonusdamage[it.Bonus2]
-	if not ench or (it.Bonus2==39 and not isSpell) or (it.Bonus2==46 and isSpell) then
+	if not ench or (it.Bonus2==39 and not isSpell) or (it.Bonus2~=39 and isSpell) then
 		return 0
 	end
 	local lo, hi, avg=enchantDamageRange(it, it.Bonus2)
@@ -3603,10 +3607,10 @@ artifactPower[517] = {	Skills = {	[const.Skills.DisarmTraps] = 1,
 									[const.Skills.Bow] = 1,
 									[const.Skills.Armsmaster] = 1}}
 artifactPower[518] = {	[const.Stats.Speed] = 3}
-artifactPower[519] = {	[const.Stats.FireResistance]	= 1.5,
-						[const.Stats.AirResistance]		= 1.5,
-						[const.Stats.WaterResistance]	= 1.5,
-						[const.Stats.EarthResistance]	= 1.5}
+artifactPower[519] = {	[const.Stats.FireResistance]	= 2,
+						[const.Stats.AirResistance]		= 2,
+						[const.Stats.WaterResistance]	= 2,
+						[const.Stats.EarthResistance]	= 2}
 artifactPower[520] = {	[const.Stats.Personality] = 1.5,
 						[const.Stats.Intellect] = 1.5}
 artifactPower[521] = {	[const.Stats.Intellect] = 3}

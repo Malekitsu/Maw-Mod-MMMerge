@@ -683,7 +683,8 @@ local function tooltipFireAura(t)
 						local name={"Fire","Flame","Inferno","Hell",[0]=""}
 						local damage=calcFireAuraDamage(pl, t.Item, 0, false, false, "tooltip")
 						if damage then
-							local txt=string.format(name[m] .. " Aura: adds " .. damage .. " Fire Damage to any attack\n\n")
+							local spellDamage=calcFireAuraDamage(pl, t.Item, 0, false, true, "tooltip")
+							local txt=name[m] .. " Aura: adds " .. damage .. " Fire Damage to weapon attacks and " .. spellDamage .. " to spells" .. SpellEnchantShareText(pl) .. "\n\n"
 							t.Description=StrColor(255,255,153,txt) .. t.Description
 						end
 					end

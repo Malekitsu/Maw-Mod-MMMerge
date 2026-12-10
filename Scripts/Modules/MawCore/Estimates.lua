@@ -111,7 +111,7 @@ function levelAtSkill(s)
 end
 
 
-WEAPON_BASE_DICE_DAMAGE = 4	--expected damage, spread over the dice; same on every weapon
+WEAPON_BASE_DICE_DAMAGE = 8	--expected damage, spread over the dice; same on every weapon
 WEAPON_TIER_FLAT_DAMAGE = 16	--flat damage a top-tier base type is worth; tier 1 gets none
 
 function weaponTierFlat(tier)
@@ -131,33 +131,25 @@ function estimateWeaponFlat(lvl)
 	return weaponTierFlat(estimateBaseTier(lvl))
 end
 
---Item bonus power is worth WEAPON_FLAT_PER_POWER of flat damage and attack a point.
---WEAPON_POWER_CURVE turns the same power into points worth WEAPON_DICE_PER_POWER of
---expected damage each; what the flat leaves lands on the dice, doubled into the sides
---budget below, because a roll averages half of it. All values are two-handed.
-WEAPON_FLAT_PER_POWER = 1	--flat damage and attack
-WEAPON_DICE_PER_POWER = 2	--expected damage of a curve point
-WEAPON_POWER_CURVE = {{0, 0}, {4, 6}, {9, 69}, {14, 112}, {19, 131}, {24, 134}, {58, 200}, {84, 213}, {120, 231}, {192, 269}, {240, 416}, {255, 424}}
+--A point of item bonus power pays one channel whole instead of half of each: even points
+--buy flat damage and attack, odd points buy the dice. Both values are two-handed and
+--expected damage, like WEAPON_BASE_DICE_DAMAGE -- the dice one is doubled into the sides
+--budget below, because a roll averages half of it.
+WEAPON_FLAT_PER_POWER = 2	--flat damage and attack, on even points
+WEAPON_DICE_PER_POWER = 2	--damage over the dice sides, on odd points
 
 function getWeaponDamageForLevel(itemLevel, twoHanded, flat)
 	local IL = MawCore.ItemLevel
 	--above the power cap no real item can keep scaling, so neither does the model
-	local itemPower = math.min(math.floor(math.max(itemLevel, 0)/IL.PerPower), IL.MaxPower())
-	local curve = WEAPON_POWER_CURVE
-	local power = curve[#curve][2]
-	for i = 2, #curve do
-		local from, to = curve[i-1], curve[i]
-		if itemPower <= to[1] then
-			power = from[2] + (to[2] - from[2])*(itemPower - from[1])/(to[1] - from[1])
-			break
-		end
-	end
-	--the average damage the item power added: what enchants and auras scale off
-	local levelDamage = WEAPON_DICE_PER_POWER*power
-	local powerFlat = math.min(WEAPON_FLAT_PER_POWER*itemPower, levelDamage)
-	local powerDice = 2*(levelDamage - powerFlat)
+	local power = math.min(IL.PowerFor(itemLevel), IL.MaxPower())
+	local flatPower = math.floor(power/2)
+
+	local powerFlat = WEAPON_FLAT_PER_POWER*flatPower
+	local powerDice = WEAPON_DICE_PER_POWER*2*(power - flatPower)
 	local diceOnly = WEAPON_BASE_DICE_DAMAGE*2 + powerDice
 	local flatOnly = (flat or 0) + powerFlat
+	--the average damage the item power added: what enchants and auras scale off
+	local levelDamage = powerFlat + powerDice/2
 	if not twoHanded then
 		diceOnly = diceOnly/2
 		flatOnly = flatOnly/2
