@@ -2079,7 +2079,7 @@ function events.GameInitialized2()
 			[8] = {coefBase = 0, coefScaling = 2, cost = {15, 15, 15, 15}, delay = {120, 120, 120, 120}, },--immolation
 			[9] = {coefBase = 0.1, coefScaling = 0.05, cost = {40, 40, 40, 40}, delay = {200, 200, 200, 180}, },--meteor shower
 			[10] = {coefBase = 0.4, coefScaling = 0.2, cost = {50, 50, 50, 50}, delay = {150, 150, 150, 135}, },--inferno
-			[11] = {coefBase = 1, coefScaling = 1, cost = {30, 30, 30, 30}, delay = {120, 120, 120, 120}, },--incinerate
+			[11] = {coefBase = 1, coefScaling = 1, cost = {30, 30, 30, 30}, delay = {100, 100, 100, 100}, },--incinerate
 			[15] = {coefBase = 0, coefScaling = {1, 0.8, 0.7, 0.6}, cost = {4, 4, 4, 4}, delay = {100, 100, 100, 100}, },--sparks
 			[18] = {coefBase = {0.8, 0.8, 0.7, 0.65}, coefScaling = {0.8, 0.8, 0.7, 0.65}, cost = {10, 10, 15, 20}, delay = {100, 100, 100, 100}, },--lightning bolt
 			[20] = {coefBase = 1.25, coefScaling = 0.75, cost = {20, 20, 20, 20}, delay = {100, 100, 100, 90}, },--implosion
