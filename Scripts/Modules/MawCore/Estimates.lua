@@ -727,8 +727,9 @@ function getPlayerEstimatedPower(lvl)
 	return damage*hitChance
 end
 
-local SPELL_REF_NOVICE = {add = 8, dice = 2, delay = 110, cost = 2, coefBase = 1, coefScaling = 1}	--fire bolt
-local SPELL_REF_GM = {add = 19, dice = 21, delay = 90, cost = 30, coefBase = 1, coefScaling = 1}	--incinerate
+local SPELL_REF_NOVICE = {add = 8, dice = 2, delay = 110}	--fire bolt
+local SPELL_REF_GM = {add = 19, dice = 21, delay = 90}	--incinerate
+local SPELL_REF_CASTS = 20
 local SPELL_ENCHANT_LEVEL = 200	--level by which the staff carries enchant 39 and the bow enchant 40
 
 local function estimateSpellReference(lvl)
@@ -737,14 +738,14 @@ local function estimateSpellReference(lvl)
 	local a, b = SPELL_REF_NOVICE, SPELL_REF_GM
 	return a.add + (b.add - a.add)*t,
 		a.dice + (b.dice - a.dice)*t,
-		a.delay + (b.delay - a.delay)*t,
-		t
+		a.delay + (b.delay - a.delay)*t
 end
 
-local function benchmarkCast(ref, skill)
+local function benchmarkCast(lvl, skill)
 	local F = MawCore.Formulas
-	local base, die = F.spellTableDamage(F.spellBaseCost(ref.cost, skill), 1, 1)
-	base, die = F.ascendSpellParts(base, die, skill, ref.coefBase, ref.coefScaling)
+	local cost = getPlayerEstimatedEffectiveMana(lvl)/SPELL_REF_CASTS/F.damageManaScale(skill, masteryPerLevel(lvl))
+	local base, die = F.spellTableDamage(cost, 1, 1)
+	base, die = F.ascendSpellParts(base, die, skill, 1, 1)
 	return base + skill*SKILL_ENCHANT_MULT*die
 end
 
@@ -753,9 +754,8 @@ function getPlayerEstimatedSpellHit(lvl)
 	local hit = spellHitCache[lvl]
 	if not hit then
 		local skill = estimateSkill(lvl)
-		local _, _, _, t = estimateSpellReference(lvl)
 		local empower = 1 + buffMult(const.Spells.Haste, skill, masteryPerLevel(lvl))
-		hit = (benchmarkCast(SPELL_REF_NOVICE, skill)*(1 - t) + benchmarkCast(SPELL_REF_GM, skill)*t)
+		hit = benchmarkCast(lvl, skill)
 			*empower*(1 + getIntellectDamageMultiplier(estimateStat(lvl, true), lvl))
 		--NaN check
 		if lvl == lvl then

@@ -445,7 +445,7 @@ function encStrUpNormal(tier)
 	if tier<=12 then
 		return 1+tier*2
 	end
-	return 25 + math.min((tier-12)*3, 175)
+	return 25 + 175*math.min((tier-12)/(GetLootTier(MawCore.ItemLevel.LEVEL_CAP)-12), 1)
 end
 
 function encStrUpAusterity(tier)
