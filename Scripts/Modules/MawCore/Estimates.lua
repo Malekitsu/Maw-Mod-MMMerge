@@ -743,7 +743,7 @@ end
 
 local function benchmarkCast(ref, skill)
 	local F = MawCore.Formulas
-	local base, die = F.spellTableDamage(F.spellBaseCost(ref.cost, skill), ref.coefBase, ref.coefScaling)
+	local base, die = F.spellTableDamage(F.spellBaseCost(ref.cost, skill), 1, 1)
 	base, die = F.ascendSpellParts(base, die, skill, ref.coefBase, ref.coefScaling)
 	return base + skill*SKILL_ENCHANT_MULT*die
 end

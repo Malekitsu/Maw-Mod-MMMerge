@@ -168,17 +168,17 @@ end
 --   cost (spellBaseCost): cost + max(cheapSpellRefCost - cost, 0) x cheapSpellCostShare x min(a/cheapSpellFullAscension, 1)
 --   spell table (spellTableDamage), rel = cost / spellRefCost:
 --     base = spellRefBase x rel^spellBaseExp x coefBase, average die = spellRefScaling x rel^spellScalingExp x coefScaling
---   damage (ascendSpellParts), dice = SKILL_ENCHANT_MULT x a:
---     bonus = (mult - 1) x (base + dice x norm x average die)
---     base  = base + bonus x coefBase / (coefBase + coefScaling)
---     die   = average die x norm + bonus x coefScaling / (coefBase + coefScaling) / dice
---   spellAddScale / spellDiceScale: mult and mult x norm, the same total without the split
+--   damage (ascendSpellParts), dice = SKILL_ENCHANT_MULT x a, reference = the spell table at coefficients 1 / 1:
+--     bonus = (mult - 1) x (reference base + dice x norm x reference average die) / 2
+--     base  = base + bonus x coefBase
+--     die   = average die x norm + bonus x coefScaling / dice
+--   spellAddScale / spellDiceScale: mult and mult x norm, the total of a 1 / 1 spell without the split
 --   mana:  cost x mult x (1 - 0.125m)
 Formulas.ascensionRefMana   = 330
 Formulas.spellRefCost       = 2
 Formulas.spellRefBase       = 4
 Formulas.spellRefScaling    = 2
-Formulas.spellBaseExp       = 0.85
+Formulas.spellBaseExp       = 0.6
 Formulas.spellScalingExp    = 0.6
 Formulas.spellDamageMult    = 0.7
 Formulas.cheapSpellRefCost  = 30
@@ -265,15 +265,15 @@ function Formulas.spellDiceScale(a, s)
 	return Formulas.spellDiceAscension(a)
 end
 
-function Formulas.ascendSpellParts(base, avgDie, a, coefBase, coefScaling)
+function Formulas.ascendSpellParts(refBase, refDie, a, coefBase, coefScaling)
+	local base, avgDie = refBase*coefBase, refDie*coefScaling
 	if a <= 0 then
 		return base, avgDie
 	end
 	local mult, diceNorm = ascensionCurve(a)
 	local dice = SKILL_ENCHANT_MULT*a
-	local bonus = (mult - 1)*(base + dice*diceNorm*avgDie)
-	local share = coefBase/(coefBase + coefScaling)
-	return base + bonus*share, avgDie*diceNorm + bonus*(1 - share)/dice
+	local bonus = (mult - 1)*(refBase + dice*diceNorm*refDie)/2
+	return base + bonus*coefBase, avgDie*diceNorm + bonus*coefScaling/dice
 end
 
 -- 1 outside Austerity
