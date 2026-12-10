@@ -637,7 +637,7 @@ mulhook(0x4375ec, 5, 2, function(d)
 end)
 
 mulhook(0x42e240, 5, 1, function(d)
-	if d.eax < Map.Objects.count then
+	if d.eax >= 0 and d.eax < Map.Objects.count then
 		events.Call("ObjectCreated", d.eax)
 	end
 end)
