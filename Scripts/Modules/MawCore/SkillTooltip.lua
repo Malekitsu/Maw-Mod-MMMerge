@@ -228,6 +228,13 @@ SkillTooltip.set(const.Skills.Learning, 1, function(pl)
 		end
 		return StrColor(255, 100, 100, "+" .. v .. "%")
 	end
+	local function damageStr(mult)
+		local v = pct(mult)
+		if mult < 1 then
+			return StrColor(255, 100, 100, v .. "%")
+		end
+		return StrColor(0, 255, 0, "+" .. v .. "%")
+	end
 	-- focused Ascension (trained Ascension above trained Meditation, zzMaw-Spells.lua)
 	local focusLine = ""
 	if ascensionFocusAllowed and ascensionFocusAllowed(pl) then
@@ -248,6 +255,40 @@ SkillTooltip.set(const.Skills.Learning, 1, function(pl)
 				StrColor(255, 100, 100, "+" .. pct(1.015 ^ s) .. "%"))
 		end
 		focusLine = string.format("\nFocused casting: OFF. Train Ascension above Meditation (now %s vs %s) for much stronger, much costlier spells.\n", a, med)
+	end
+	if not F.austerity() then
+		local spell = pl.AttackSpell == 0 and pl.QuickSpell or pl.AttackSpell
+		local power = spellPowers[spell]
+		local castTime = 1.015 ^ s
+		local lines = {}
+		if power and power.coefBase then
+			if power.coefBase > 0 then
+				lines[#lines + 1] = "- Damage base: " .. damageStr(F.spellAddAscension(s, power.cost[4]))
+			end
+			if power.coefScaling > 0 then
+				lines[#lines + 1] = "- Damage scaling: " .. damageStr(F.spellDiceAscension(s, power.cost[4]))
+			end
+			local _, schoolMastery = SplitSkill(pl.Skills[math.ceil(spell / 11) + 11])
+			local cost = spellCost[spell][masteryName[math.max(schoolMastery, 1)]]
+			lines[#lines + 1] = "- Mana cost: " .. manaStr(GetAscensionBaseCost(pl, cost, s) / cost * spellCostMult)
+		elseif healingSpells and healingSpells[spell] then
+			local _, _, healCostMult = GetAscensionCostMults(pl, s, m)
+			lines[#lines + 1] = "- Healing base: " .. damageStr(F.healBaseScale(s))
+			lines[#lines + 1] = "- Healing scaling: " .. damageStr(F.healScalingScale(s))
+			lines[#lines + 1] = "- Mana cost: " .. manaStr(healCostMult)
+		elseif CCMAP[spell] then
+			lines[#lines + 1] = "- Mana cost: " .. manaStr(ccCostMult)
+			castTime = 1.015 ^ (s - SplitSkill(pl:GetSkill(math.ceil(spell / 11) + 11)))
+		end
+		if #lines == 0 then
+			return string.format("%s\n\nAssign a spell to show ascension effect\n", baseAscStr)
+		end
+		lines[#lines + 1] = "- Cast time: " .. manaStr(castTime)
+		return string.format("%s\n\nCurrent bonuses at skill %s on %s:\n%s\n",
+			baseAscStr,
+			StrColor(255, 255, 100, round(s * 10) / 10),
+			Game.SpellsTxt[spell].Name,
+			table.concat(lines, "\n"))
 	end
 	return string.format("%s\n\nCurrent bonuses at skill %s:\n- Damage base: %s\n- Damage scaling: %s\n\n- Healing base: %s\n- Healing scaling: %s\n\n- Mana cost: %s\n- Control spells mana cost: %s\n- Cast time: %s\n%s",
 		baseAscStr,

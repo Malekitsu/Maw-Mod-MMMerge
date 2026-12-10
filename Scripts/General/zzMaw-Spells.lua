@@ -2642,6 +2642,15 @@ function GetAscensionCostMults(pl, s, m)
 	return spellMult, ccMult, healMult
 end
 
+function GetAscensionBaseCost(pl, cost, s)
+	local F=MawCore.Formulas
+	local raised=F.spellBaseCost(cost, s)
+	if table.find(shamanClass, pl.Class) and not F.austerity() then
+		raised=cost*F.shamanAscensionCost(raised/cost)
+	end
+	return raised
+end
+
 --Mana cost of every damage spell.
 local function ascendSpellCosts(pl, s, m, elementalist, id, personalityReduction)
 	--Austerity Shaman: damage spells use the Ascension skill itself (Novice at most), so they pay
@@ -2651,16 +2660,11 @@ local function ascendSpellCosts(pl, s, m, elementalist, id, personalityReduction
 		local a, am=SplitSkill(pl:GetSkill(const.Skills.Learning))
 		costMult=MawCore.Formulas.shamanSpellCostMult(MawCore.Formulas.shamanSchoolSum(pl))*MawCore.Formulas.spellManaScale(a, am)
 	end
-	local F=MawCore.Formulas
-	local shamanShare=table.find(shamanClass, pl.Class) and not F.austerity()
 	for v=1,#spells do
 		local num=spells[v]
 		for i=1,4 do
 			local cost=spellCost[num][masteryName[i]]
-			local raised=F.spellBaseCost(cost, s)
-			if shamanShare then
-				raised=cost*F.shamanAscensionCost(raised/cost)
-			end
+			local raised=GetAscensionBaseCost(pl, cost, s)
 			local baseCost = raised*costMult
 			Game.Spells[num]["SpellPoints" .. masteryName[i]]=math.min(math.ceil(baseCost * personalityReduction), 65000)
 			if elementalist then
