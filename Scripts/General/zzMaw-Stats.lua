@@ -1290,7 +1290,7 @@ function calcPowerVitality(pl, statsMenu)
 		--SPELLS
 		local ascensionSkill, m = SplitSkill(pl:GetSkill(const.Skills.Learning))
 		if spellPowers[spellIndex] then
-			diceMin, diceMax, damageAdd = ascendSpellDamage(ascensionSkill, m, spellIndex)
+			diceMin, diceMax, damageAdd = ascendSpellDamage(ascensionSkill, m, spellIndex, nil, nil, mastery)
 		else
 			diceMin, diceMax, damageAdd = healingSpells[spellIndex].Scaling[mastery], healingSpells[spellIndex].Scaling[mastery], healingSpells[spellIndex].Base[mastery]
 		end
@@ -1322,7 +1322,7 @@ function calcPowerVitality(pl, statsMenu)
 				enchantDamage=enchantDamage+dmg+dmg2
 			end
 		end
-		enchantDamage=enchantDamage*GetSpellEnchantMult(spellIndex, ascensionSkill)
+		enchantDamage=enchantDamage*GetSpellEnchantMult(spellIndex, ascensionSkill, mastery)
 		haste=math.floor(pl:GetSpeed()/10)/100+1
 		delay=getSpellDelay(pl,spellIndex) or 100
 		DPS3=round((power*(1+math.min(critChance,1)*(critDamage-1))+enchantDamage)/(delay/100)*math.max(critChance,1))			

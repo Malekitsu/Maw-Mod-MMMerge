@@ -2050,6 +2050,13 @@ end
 ------MANA COST CHANGE--------
 ------------------------------
 
+local function byMastery(value, mastery)
+	if type(value)=="table" then
+		return value[mastery]
+	end
+	return value
+end
+
 --spell cost increase dictionary
 function events.GameInitialized2()
 	spellCost={}
@@ -2062,49 +2069,49 @@ function events.GameInitialized2()
 	
 	spells={2,6,7,8,9,10,11,15,18,20,22,24,26,29,32,37,39,41,43,44,52,59,65,70,76,78,79,84,87,90,93,97,98,99,103,111,123}
 	lastIndex=-1 --used later
-
+	--goal: tot 2 for single, 5 for shotgun, 0.8 for aoe
 	--if you change values that are 0 remember to update the tooltip manually 
 	spellPowers =
 		{
-			[2] = {coefBase = 1.5, coefScaling = 0.5, cost = {2, 2, 2, 2}, delay = {110, 110, 100, 90}, },--fire bolt
+			[2] = {coefBase = 1.5, coefScaling = 0.5, cost = {2, 2, 2, 2}, delay = {100, 95, 90, 85}, },--fire bolt
 			[6] = {coefBase = 0, coefScaling = 0.8, cost = {8, 8, 8, 8}, delay = {100, 100, 90, 80}, },--fireball
 			[7] = {coefBase = 1, coefScaling = 1, cost = {10, 10, 10, 10}, delay = {100, 100, 100, 100}, },--fire spike, the only spell with damage depending on mastery, fix in events.calcspelldamage
 			[8] = {coefBase = 0, coefScaling = 2, cost = {15, 15, 15, 15}, delay = {120, 120, 120, 120}, },--immolation
 			[9] = {coefBase = 0.1, coefScaling = 0.05, cost = {40, 40, 40, 40}, delay = {200, 200, 200, 180}, },--meteor shower
-			[10] = {coefBase = 0.4, coefScaling = 0.2, cost = {50, 50, 50, 50}, delay = {100, 100, 100, 90}, },--inferno
-			[11] = {coefBase = 1, coefScaling = 1, cost = {30, 30, 30, 30}, delay = {90, 90, 90, 90}, },--incinerate
-			[15] = {coefBase = 0, coefScaling = 0.5, cost = {4, 4, 4, 4}, delay = {110, 100, 90, 80}, },--sparks
-			[18] = {coefBase = 0.75, coefScaling = 0.55, cost = {10, 10, 15, 20}, delay = {100, 100, 100, 100}, },--lightning bolt
-			[20] = {coefBase = 1.25, coefScaling = 0.8, cost = {20, 20, 20, 20}, delay = {100, 100, 100, 90}, },--implosion
-			[22] = {coefBase = 0.23, coefScaling = 0.06, cost = {60, 60, 60, 60}, delay = {140, 140, 140, 140}, },--starburst
-			[24] = {coefBase = 0.55, coefScaling = 0.65, cost = {2, 4, 6, 8}, delay = {110, 100, 90, 70}, },--poison spray
+			[10] = {coefBase = 0.4, coefScaling = 0.2, cost = {50, 50, 50, 50}, delay = {150, 150, 150, 135}, },--inferno
+			[11] = {coefBase = 1, coefScaling = 1, cost = {30, 30, 30, 30}, delay = {120, 120, 120, 120}, },--incinerate
+			[15] = {coefBase = 0, coefScaling = {1, 0.8, 0.7, 0.6}, cost = {4, 4, 4, 4}, delay = {100, 100, 100, 100}, },--sparks
+			[18] = {coefBase = {0.8, 0.8, 0.7, 0.65}, coefScaling = {0.8, 0.8, 0.7, 0.65}, cost = {10, 10, 15, 20}, delay = {100, 100, 100, 100}, },--lightning bolt
+			[20] = {coefBase = 1.25, coefScaling = 0.75, cost = {20, 20, 20, 20}, delay = {100, 100, 100, 90}, },--implosion
+			[22] = {coefBase = 0.20, coefScaling = 0.1, cost = {60, 60, 60, 60}, delay = {140, 140, 140, 140}, },--starburst
+			[24] = {coefBase = {1, 0.5, 0.4, 0.35}, coefScaling = {1, 0.5, 0.4, 0.35}, cost = {2, 2, 2, 2}, delay = {80, 80, 80, 80}, },--poison spray
 			[26] = {coefBase = 1, coefScaling = 1, cost = {4, 4, 4, 4}, delay = {110, 100, 90, 80}, },--ice bolt
-			[29] = {coefBase = 0.4, coefScaling = 1.45, cost = {10, 10, 10, 10}, delay = {100, 100, 90, 80}, },--acid burst
-			[32] = {coefBase = 0.35, coefScaling = 0.4, cost = {25, 25, 25, 25}, delay = {80, 80, 80, 80}, },--ice blast
-			[37] = {coefBase = 1.3, coefScaling = 1, cost = {4, 4, 4, 4}, delay = {110, 100, 90, 80}, },--deadly swarm
-			[39] = {coefBase = 0.75, coefScaling = 0.85, cost = {8, 8, 8, 8}, delay = {100, 100, 90, 80}, },--blades
-			[41] = {coefBase = 0.6, coefScaling = 0.65, cost = {15, 15, 15, 15}, delay = {90, 90, 90, 80}, },--rock blast
-			[43] = {coefBase = 0.14, coefScaling = 0.11, cost = {50, 50, 50, 50}, delay = {180, 180, 180, 160}, },--death blossom
-			[44] = {coefBase = 0.75, coefScaling = 0.05, cost = {30, 30, 30, 30}, delay = {90, 90, 90, 90}, },--mass distorsion, nerfed
-			[52] = {coefBase = 1.5, coefScaling = 1.35, cost = {15, 15, 15, 15}, delay = {100, 100, 100, 100}, },--spirit lash
-			[59] = {coefBase = 2, coefScaling = 1.15, cost = {4, 4, 4, 4}, delay = {120, 110, 100, 90}, },--mind blast
-			[65] = {coefBase = 1.35, coefScaling = 1.45, cost = {25, 25, 25, 25}, delay = {110, 110, 110, 100}, },--psychic shock
-			[70] = {coefBase = 0.65, coefScaling = 0.8, cost = {4, 4, 4, 4}, delay = {110, 100, 90, 80}, },--harm
-			[76] = {coefBase = 1.1, coefScaling = 0.6, cost = {25, 25, 25, 25}, delay = {110, 110, 110, 100}, },--flying fist
-			[78] = {coefBase = 1.75, coefScaling = 0.45, cost = {5, 5, 5, 5}, delay = {110, 100, 90, 80}, },--light bolt
-			[79] = {coefBase = 1.65, coefScaling = 1.65, cost = {50, 50, 50, 50}, delay = {120, 110, 100, 90}, },--destroy undead
-			[84] = {coefBase = 0.35, coefScaling = 0.24, cost = {70, 70, 70, 70}, delay = {135, 135, 120, 100}, },--prismatic light
-			[87] = {coefBase = 1.45, coefScaling = 1.5, cost = {50, 50, 50, 50}, delay = {150, 150, 150, 135}, },--sunray
-			[90] = {coefBase = 1.1, coefScaling = 0.75, cost = {15, 15, 15, 15}, delay = {120, 110, 100, 90}, },--toxic cloud
-			[93] = {coefBase = 0, coefScaling = 0.4, cost = {30, 30, 30, 30}, delay = {90, 90, 80, 70}, },--shrapmetal
-			[97] = {coefBase = 0, coefScaling = 1.05, cost = {50, 50, 50, 50}, delay = {120, 120, 120, 100}, },--dragon breath
-			[98] = {coefBase = 1.05, coefScaling = 0.07, cost = {55, 55, 55, 55}, delay = {250, 250, 250, 250}, },--armageddon
-			[99] = {coefBase = 0.8, coefScaling = 0.19, cost = {60, 60, 60, 60}, delay = {300, 300, 300, 300}, },--souldrinker
+			[29] = {coefBase = 0.5, coefScaling = 1.5, cost = {10, 10, 10, 10}, delay = {100, 100, 90, 80}, },--acid burst
+			[32] = {coefBase = 0.5, coefScaling = 0.5, cost = {25, 25, 25, 25}, delay = {80, 80, 80, 80}, },--ice blast
+			[37] = {coefBase = 1.3, coefScaling = 0.7, cost = {4, 4, 4, 4}, delay = {110, 100, 90, 80}, },--deadly swarm
+			[39] = {coefBase = 0, coefScaling = 2, cost = {8, 8, 8, 8}, delay = {100, 100, 90, 80}, },--blades
+			[41] = {coefBase = 0.4, coefScaling = 0.4, cost = {15, 15, 15, 15}, delay = {90, 90, 90, 80}, },--rock blast
+			[43] = {coefBase = 0.15, coefScaling = 0.10, cost = {50, 50, 50, 50}, delay = {180, 180, 180, 160}, },--death blossom
+			[44] = {coefBase = 1, coefScaling = 1, cost = {30, 30, 30, 30}, delay = {90, 90, 90, 90}, },--mass distorsion
+			[52] = {coefBase = 0.6, coefScaling = 0.2, cost = {15, 15, 15, 15}, delay = {100, 100, 100, 100}, },--spirit lash
+			[59] = {coefBase = 1, coefScaling = 1, cost = {4, 4, 4, 4}, delay = {120, 110, 100, 90}, },--mind blast
+			[65] = {coefBase = 0.5, coefScaling = 1.5, cost = {25, 25, 25, 25}, delay = {110, 110, 110, 100}, },--psychic shock
+			[70] = {coefBase = 1.75, coefScaling = 0.25, cost = {4, 4, 4, 4}, delay = {110, 100, 90, 80}, },--harm
+			[76] = {coefBase = 1.5, coefScaling = 0.5, cost = {25, 25, 25, 25}, delay = {110, 110, 110, 100}, },--flying fist
+			[78] = {coefBase = 1.4, coefScaling = 0.6, cost = {5, 5, 5, 5}, delay = {110, 100, 90, 80}, },--light bolt
+			[79] = {coefBase = 2.5, coefScaling = 2.5, cost = {10, 10, 10, 10}, delay = {120, 110, 100, 90}, },--destroy undead
+			[84] = {coefBase = 0.35, coefScaling = 0.25, cost = {70, 70, 70, 70}, delay = {135, 135, 125, 110}, },--prismatic light
+			[87] = {coefBase = 1, coefScaling = 1, cost = {50, 50, 50, 50}, delay = {150, 150, 150, 135}, },--sunray
+			[90] = {coefBase = 1.25, coefScaling = 0.75, cost = {15, 15, 15, 15}, delay = {120, 110, 100, 90}, },--toxic cloud
+			[93] = {coefBase = 0, coefScaling = {1, 0.7, 0.6, 0.55}, cost = {30, 30, 30, 30}, delay = {90, 90, 90, 90}, },--shrapmetal
+			[97] = {coefBase = 0, coefScaling = 0.8, cost = {50, 50, 50, 50}, delay = {120, 120, 120, 120}, },--dragon breath
+			[98] = {coefBase = 0.5, coefScaling = 0.01, cost = {55, 55, 55, 55}, delay = {250, 250, 250, 250}, },--armageddon
+			[99] = {coefBase = 0.4, coefScaling = 0.2, cost = {60, 60, 60, 60}, delay = {300, 300, 300, 300}, },--souldrinker
 			[201] = {},--souldrinker, needed for LEECH FIX
-			[103] = {coefBase = 2.9, coefScaling = 1.8, cost = {20, 20, 20, 20}, delay = {120, 120, 120, 120}, },--darkfire bolt
-			[111] = {coefBase = 0, coefScaling = 1.2, cost = {5, 5, 10, 15}, delay = {100, 100, 100, 100}, },--lifedrain scales with mastery, fixed in calcspelldamage
+			[103] = {coefBase = 3, coefScaling = 1, cost = {20, 20, 20, 20}, delay = {120, 120, 120, 120}, },--darkfire bolt
+			[111] = {coefBase = 0, coefScaling = 1, cost = {5, 5, 5, 5}, delay = {100, 100, 100, 100}, },--lifedrain scales with mastery, fixed in calcspelldamage
 			[200] = {},--lifedrain scales with mastery, fixed in calcspelldamage, needed for LEECH FIX
-			[123] = {coefBase = 0, coefScaling = 0.85, cost = {25, 40, 50, 60}, delay = {100, 100, 90, 90}, },--special scaling, calculate in zzClasses
+			[123] = {coefBase = 0.8, coefScaling = 0.8, cost = {25, 40, 50, 60}, delay = {100, 100, 90, 90}, },--special scaling, calculate in zzClasses
 		}
 	local F=MawCore.Formulas
 	for id, power in pairs(spellPowers) do
@@ -2115,7 +2122,7 @@ function events.GameInitialized2()
 			end
 			power.diceMin=1
 			local avgDie
-			power.dmgAdd, avgDie=F.spellTableDamage(power.cost[4], power.coefBase, power.coefScaling)
+			power.dmgAdd, avgDie=F.spellTableDamage(power.cost[4], byMastery(power.coefBase, 4), byMastery(power.coefScaling, 4))
 			power.diceMax=2*avgDie-power.diceMin
 		end
 		if power.delay then
@@ -2171,7 +2178,7 @@ function MawSpellDamage(t, data, noCritTag)
 			vars.eleStacks=vars.eleStacks or {}
 			vars.eleStacks[id]=vars.eleStacks[id] or 0
 		end
-		diceMin, diceMax, damageAdd = ascendSpellDamage(ascensionSkill, m, t.Spell, data.Player:GetIndex())
+		diceMin, diceMax, damageAdd = ascendSpellDamage(ascensionSkill, m, t.Spell, data.Player:GetIndex(), nil, t.Mastery)
 		if table.find(elementalistClass, data.Player.Class) then
 			diceMax=round(diceMax*(1+vars.eleStacks[id]*0.1))
 			damageAdd=round(damageAdd*(1+vars.eleStacks[id]*0.1))
@@ -2235,7 +2242,7 @@ function MawSpellDamage(t, data, noCritTag)
 			if it then
 				local dmg1=calcEnchantDamage(data.Player, it, 0, true, true, "damage", hitCritMult)
 				local dmg2=calcFireAuraDamage(data.Player, it, 0, false, true, "damage", hitCritMult)
-				damage=(dmg1+dmg2)*GetSpellEnchantMult(t.Spell, ascensionSkill)
+				damage=(dmg1+dmg2)*GetSpellEnchantMult(t.Spell, ascensionSkill, t.Mastery)
 				t.Result = t.Result+damage
 			end
 		end
@@ -2283,6 +2290,28 @@ local function trainedSchoolSkill(spell, index)
 	return (SplitSkill(pl.Skills[12+math.floor((id-1)/11)]))
 end
 
+local function spellMastery(spell, index, castMastery)
+	local mastery=castMastery
+	if not mastery or mastery<1 then
+		local pl=spellOwner(index)
+		local id=spellAlias[spell] or spell
+		if pl and id>=1 and id<=132 then
+			local _
+			_, mastery=SplitSkill(pl.Skills[12+math.floor((id-1)/11)])
+		end
+	end
+	if not mastery or mastery<1 then
+		return 4
+	end
+	return math.min(mastery, 4)
+end
+
+function GetSpellMasteryRow(spell, castMastery, index)
+	local power=spellPowers[spellAlias[spell] or spell]
+	local mastery=spellMastery(spell, index, castMastery)
+	return byMastery(power.coefBase, mastery), byMastery(power.coefScaling, mastery), power.cost[mastery]
+end
+
 -----------------------
 --Focused Ascension
 -----------------------
@@ -2328,7 +2357,7 @@ function isFocusSpell(spell)
 	return id>=1 and id<=99 and not focusExcludedSpells[id]
 end
 
-function ascendSpellDamage(skill, mastery, spell, index, school)
+function ascendSpellDamage(skill, mastery, spell, index, school, castMastery)
 	--empower spell buff
 	local empowerMult=1
 	if vars.MAWSETTINGS.buffRework=="ON" and vars.mawbuff[28] then
@@ -2353,9 +2382,11 @@ function ascendSpellDamage(skill, mastery, spell, index, school)
 	end
 	local costOf=spellPowers[spellAlias[spell] or spell]
 	if not F.austerity() then
-		local refBase, refDie=F.spellTableDamage(F.spellBaseCost(costOf.cost[4], skill), 1, 1)
+		local coefBase, coefScaling, cost=GetSpellMasteryRow(spell, castMastery, index)
+		local refBase, refDie=F.spellTableDamage(F.spellBaseCost(cost, skill), 1, 1)
+		local scale=empowerMult*(costOf.delay and costOf.delay[1] or 100)/100
 		local avgDie
-		damageAdd, avgDie=F.ascendSpellParts(refBase*empowerMult, refDie*empowerMult, skill, costOf.coefBase, costOf.coefScaling)
+		damageAdd, avgDie=F.ascendSpellParts(refBase*scale, refDie*scale, skill, coefBase, coefScaling)
 		diceMax=2*avgDie-diceMin
 		diceMin, diceMax, damageAdd = round(diceMin), round(diceMax), round(damageAdd)
 		return diceMin, math.max(diceMax, diceMin), damageAdd
@@ -2411,7 +2442,7 @@ spellbonusdamage[39] = {["low"]=40, ["high"]=80}
 
 aoespells = {6, 8, 9, 10, 15, 22, 24, 32, 41, 43, 84, 93, 97, 98, 99, 123, 201}
 
-function GetSpellEnchantMult(spell, ascensionSkill)
+function GetSpellEnchantMult(spell, ascensionSkill, castMastery)
 	local power=spellPowers[spell]
 	if not power then
 		return 0
@@ -2419,7 +2450,8 @@ function GetSpellEnchantMult(spell, ascensionSkill)
 	if vars.AusterityMode then
 		return 1.015^ascensionSkill/(table.find(aoespells, spell) and 2.5 or 1)
 	end
-	return (power.coefBase+power.coefScaling)/2
+	local coefBase, coefScaling=GetSpellMasteryRow(spell, castMastery)
+	return (coefBase+coefScaling)/2
 end
 
 --function for tooltips

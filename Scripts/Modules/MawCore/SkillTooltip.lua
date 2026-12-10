@@ -262,14 +262,14 @@ SkillTooltip.set(const.Skills.Learning, 1, function(pl)
 		local castTime = 1.015 ^ s
 		local lines = {}
 		if power and power.coefBase then
-			if power.coefBase > 0 then
-				lines[#lines + 1] = "- Damage base: " .. damageStr(F.spellAddAscension(s, power.cost[4]))
-			end
-			if power.coefScaling > 0 then
-				lines[#lines + 1] = "- Damage scaling: " .. damageStr(F.spellDiceAscension(s, power.cost[4]))
-			end
 			local _, schoolMastery = SplitSkill(pl.Skills[math.ceil(spell / 11) + 11])
-			local cost = spellCost[spell][masteryName[math.max(schoolMastery, 1)]]
+			local coefBase, coefScaling, cost = GetSpellMasteryRow(spell, math.max(schoolMastery, 1))
+			if coefBase > 0 then
+				lines[#lines + 1] = "- Damage base: " .. damageStr(F.spellAddAscension(s, cost))
+			end
+			if coefScaling > 0 then
+				lines[#lines + 1] = "- Damage scaling: " .. damageStr(F.spellDiceAscension(s, cost))
+			end
 			lines[#lines + 1] = "- Mana cost: " .. manaStr(GetAscensionBaseCost(pl, cost, s) / cost * spellCostMult)
 		elseif healingSpells and healingSpells[spell] then
 			local _, _, healCostMult = GetAscensionCostMults(pl, s, m)
