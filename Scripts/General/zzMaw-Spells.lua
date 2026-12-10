@@ -2075,7 +2075,7 @@ function events.GameInitialized2()
 		{
 			[2] = {coefBase = 1.5, coefScaling = 0.5, cost = {2, 2, 2, 2}, delay = {100, 95, 90, 85}, },--fire bolt
 			[6] = {coefBase = 0, coefScaling = 0.8, cost = {8, 8, 8, 8}, delay = {120, 110, 100, 90}, },--fireball
-			[7] = {coefBase = 1, coefScaling = 1, cost = {10, 10, 10, 10}, delay = {100, 100, 100, 100}, },--fire spike, the only spell with damage depending on mastery, fix in events.calcspelldamage
+			[7] = {coefBase = 1, coefScaling = 1, cost = {10, 10, 10, 10}, delay = {100, 100, 100, 100}, },--fire spike
 			[8] = {coefBase = 0, coefScaling = 2, cost = {15, 15, 15, 15}, delay = {120, 120, 120, 120}, },--immolation
 			[9] = {coefBase = 0.1, coefScaling = 0.05, cost = {40, 40, 40, 40}, delay = {200, 200, 200, 180}, },--meteor shower
 			[10] = {coefBase = 0.4, coefScaling = 0.2, cost = {50, 50, 50, 50}, delay = {150, 150, 150, 135}, },--inferno
@@ -2109,8 +2109,8 @@ function events.GameInitialized2()
 			[99] = {coefBase = 0.4, coefScaling = 0.2, cost = {60, 60, 60, 60}, delay = {300, 300, 300, 300}, },--souldrinker
 			[201] = {},--souldrinker, needed for LEECH FIX
 			[103] = {coefBase = 3, coefScaling = 1, cost = {20, 20, 20, 20}, delay = {120, 120, 120, 120}, },--darkfire bolt
-			[111] = {coefBase = 0, coefScaling = 1, cost = {5, 5, 5, 5}, delay = {100, 100, 100, 100}, },--lifedrain scales with mastery, fixed in calcspelldamage
-			[200] = {},--lifedrain scales with mastery, fixed in calcspelldamage, needed for LEECH FIX
+			[111] = {coefBase = 0, coefScaling = 4, cost = {5, 5, 5, 5}, delay = {110, 100, 90, 80}, },--lifedrain
+			[200] = {},--lifedrain, needed for LEECH FIX
 			[123] = {coefBase = 0.8, coefScaling = 0.8, cost = {25, 40, 50, 60}, delay = {100, 100, 90, 90}, },--special scaling, calculate in zzClasses
 		}
 	local F=MawCore.Formulas
@@ -2195,22 +2195,6 @@ function MawSpellDamage(t, data, noCritTag)
 		else
 			--equal dice (Meteor Shower, Starburst, Armageddon...): use the ascended value
 			t.Result=damageAdd+diceMax*t.Skill
-		end
-	end
-	
-	--fix for mastery scaling spells
-	if t.Spell == 7 then  -- fire spike
-		if t.Mastery==3 then
-			t.Result=t.Result/6*8
-		elseif t.Mastery==4 then
-			t.Result=t.Result/6*10
-		end
-	end
-	if t.Spell == 200 then  -- lifedrain
-		if t.Mastery==3 then
-			t.Result=t.Result/3*5
-		elseif t.Mastery==4 then
-			t.Result=t.Result/3*7
 		end
 	end
 	
@@ -2723,8 +2707,8 @@ local function ascendDamageTooltips(s, m)
 	--fire spikes fix
 	Game.SpellsTxt[7].Description="Drops a Fire Spike on the ground that waits for a creature to get near it before exploding.  Fire Spikes last until you leave the map or they are triggered."
 	Game.SpellsTxt[7].Expert=string.format("Causes 1-%s points of damage per point of skill, 5 spikes maximum",diceMaxTooltip(s, m,7))
-	Game.SpellsTxt[7].Master=string.format("Causes 1-%s points of damage per point of skill, 5 spikes maximum",round(diceMaxTooltip(s, m,7)/6*8))
-	Game.SpellsTxt[7].GM=string.format("Causes 1-%s points of damage per point of skill, 5 spikes maximum",round(diceMaxTooltip(s, m,7)/6*10))
+	Game.SpellsTxt[7].Master=string.format("Causes 1-%s points of damage per point of skill, 7 spikes maximum",diceMaxTooltip(s, m,7))
+	Game.SpellsTxt[7].GM=string.format("Causes 1-%s points of damage per point of skill, 9 spikes maximum",diceMaxTooltip(s, m,7))
 	----------------------------------------
 	
 	Game.SpellsTxt[8].Description=string.format("Reserve a mana percentage to surround your characters with a very hot fire that is only harmful to others.  The spell will deliver %s points of damage plus 1-%s per point of skill to all nearby monsters for as long as they remain in the area of effect.",dmgAddTooltip(s, m,8),diceMaxTooltip(s, m,8))
@@ -2768,8 +2752,8 @@ local function ascendDamageTooltips(s, m)
 	
 	Game.SpellsTxt[103].Description=string.format("This frightening ability grants the Dark Elf the power to wield Darkfire, a dangerous combination of the powers of Dark and Fire. Any target stricken by the Darkfire bolt resists with either its Fire or Dark resistance--whichever is lower. Damage is %s points of damage plus 1-%s per point of skill.",dmgAddTooltip(s, m,103),diceMaxTooltip(s, m,103))
 	Game.SpellsTxt[111].Description=string.format("Lifedrain allows the vampire to damage his or her target and simultaneously heal based on the damage done in the Lifedrain.  This ability does 1-%s points of damage per skill.",diceMaxTooltip(s, m,111))
-	Game.SpellsTxt[111].Master=string.format("Damage 1-%s per point of skill",round(diceMaxTooltip(s, m,111)/3*5))
-	Game.SpellsTxt[111].GM=string.format("Damage 1-%s per point of skill",round(diceMaxTooltip(s, m,111)/3*7))
+	Game.SpellsTxt[111].Master="Faster recovery rate"
+	Game.SpellsTxt[111].GM="Fastest recovery rate"
 	Game.SpellsTxt[123].Description="This ability is an upgraded version of the normal Dragon breath weapon attack.  It acts much like a fireball, striking its target and exploding out to hit everything near it, except the explosion does much more damage than most fireballs."
 end
 
