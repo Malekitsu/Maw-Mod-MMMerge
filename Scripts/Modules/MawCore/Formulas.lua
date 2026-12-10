@@ -162,23 +162,19 @@ function Formulas.austerity()
 end
 
 -- MAW's spell damage and mana from Ascension (a), getAscensionManaMult in Estimates.lua:
---   start = level with ascensionRefMana effective mana, skill at start = the estimated skill there
---   level = level with skill a (never below start) + lead, lead = min(start, (that level - start) x ascensionLeadPerLevel)
+--   level = level with ascensionRefMana effective mana + level with skill a
 --   mult  = estimated effective mana at that level / ascensionRefMana
---   norm  = start / level
---   cost (spellBaseCost): cost + max(cheapSpellRefCost - cost, 0) x cheapSpellCostShare x min(a/skill at start, 1)
+--   norm  = level with ascensionRefMana / level
+--   cost (spellBaseCost): cost + max(cheapSpellRefCost - cost, 0) x cheapSpellCostShare x min(a/cheapSpellFullAscension, 1)
 --   spell table (spellTableDamage), rel = cost / spellRefCost:
 --     base = spellRefBase x rel^spellTableExp x coefBase, average die = spellRefScaling x rel^spellTableExp x coefScaling
---   spell level (getSpellLevelSkill): estimated skill at the level whose effective mana is cost x ascensionRefMana / cheapSpellRefCost
 --   damage (ascendSpellParts), dice = SKILL_ENCHANT_MULT x a, reference = the spell table at coefficients 1 / 1:
---     level base = max(reference base, SKILL_ENCHANT_MULT x spell level x reference average die)
 --     bonus = (mult^ascensionManaEfficiency - 1) x (reference base + dice x norm x reference average die) / 2
---     base  = (level base + bonus) x coefBase x ascensionDamageBase^a (the recovery slowdown is 1.015^a)
+--     base  = (base + bonus x coefBase) x ascensionDamageBase^a (the recovery slowdown is 1.015^a)
 --     die   = (average die + bonus x coefScaling / dice) x ascensionDamageBase^a
 --   spellAddScale / spellDiceScale: what base and die end up multiplied by, for a spell of cheapSpellRefCost mana
 --   mana:  cost x mult x (1 - 0.125m)
 Formulas.ascensionRefMana   = 330
-Formulas.ascensionLeadPerLevel = 0.5
 Formulas.ascensionManaEfficiency = 0.9
 Formulas.ascensionDamageBase = 1.02
 Formulas.spellRefCost       = 2
@@ -188,14 +184,15 @@ Formulas.spellTableExp      = 0.6
 Formulas.spellDamageMult    = 0.7
 Formulas.cheapSpellRefCost  = 30
 Formulas.cheapSpellCostShare = 1/5
+Formulas.cheapSpellFullAscension = 50
 Formulas.spellEnchantTotal  = 0.3
 
 function Formulas.spellBaseCost(cost, a)
-	if Formulas.austerity() or vars == nil or cost >= Formulas.cheapSpellRefCost then
+	if Formulas.austerity() or cost >= Formulas.cheapSpellRefCost then
 		return cost
 	end
 	return cost + (Formulas.cheapSpellRefCost - cost)*Formulas.cheapSpellCostShare
-		*math.min(a/getAscensionStartSkill(), 1)
+		*math.min(a/Formulas.cheapSpellFullAscension, 1)
 end
 
 function Formulas.spellTableDamage(cost, coefBase, coefScaling)
@@ -210,20 +207,11 @@ local function ascensionCurve(a)
 	return getAscensionManaMult(a)
 end
 
-local function spellLevelDice(cost)
-	if cost == nil or vars == nil then
-		return 0
-	end
-	return SKILL_ENCHANT_MULT*getSpellLevelSkill(cost)
-end
-
 local function ascensionPartMults(a, cost)
 	cost = cost or Formulas.cheapSpellRefCost
 	local tableBase, tableDie = Formulas.spellTableDamage(cost, 1, 1)
-	tableBase = Formulas.ascendSpellParts(tableBase, tableDie, 0, 1, 1, cost)
-	local raised = Formulas.spellBaseCost(cost, a)
-	local refBase, refDie = Formulas.spellTableDamage(raised, 1, 1)
-	local base, die = Formulas.ascendSpellParts(refBase, refDie, a, 1, 1, raised)
+	local refBase, refDie = Formulas.spellTableDamage(Formulas.spellBaseCost(cost, a), 1, 1)
+	local base, die = Formulas.ascendSpellParts(refBase, refDie, a, 1, 1)
 	return base/tableBase, die/tableDie
 end
 
@@ -285,8 +273,8 @@ function Formulas.spellDiceScale(a, s)
 	return Formulas.spellDiceAscension(a)
 end
 
-function Formulas.ascendSpellParts(refBase, refDie, a, coefBase, coefScaling, cost)
-	local base, avgDie = math.max(refBase, refDie*spellLevelDice(cost))*coefBase, refDie*coefScaling
+function Formulas.ascendSpellParts(refBase, refDie, a, coefBase, coefScaling)
+	local base, avgDie = refBase*coefBase, refDie*coefScaling
 	if a <= 0 then
 		return base, avgDie
 	end
