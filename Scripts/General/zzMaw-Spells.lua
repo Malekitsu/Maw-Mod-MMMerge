@@ -2066,13 +2066,13 @@ function events.GameInitialized2()
 	--if you change values that are 0 remember to update the tooltip manually 
 	spellPowers =
 		{
-			[2] = {coefBase = 2, coefScaling = 0.9, cost = {2, 2, 2, 2}, delay = {110, 110, 100, 90}, },--fire bolt
+			[2] = {coefBase = 1, coefScaling = 1, cost = {2, 2, 2, 2}, delay = {110, 110, 100, 90}, },--fire bolt
 			[6] = {coefBase = 0, coefScaling = 1.05, cost = {8, 8, 8, 8}, delay = {100, 100, 90, 80}, },--fireball
 			[7] = {coefBase = 0, coefScaling = 1.1, cost = {10, 10, 10, 10}, delay = {100, 100, 100, 100}, },--fire spike, the only spell with damage depending on mastery, fix in events.calcspelldamage
 			[8] = {coefBase = 0.35, coefScaling = 2.35, cost = {15, 15, 15, 15}, delay = {120, 120, 120, 120}, },--immolation
 			[9] = {coefBase = 0.03, coefScaling = 0.08, cost = {40, 40, 40, 40}, delay = {200, 200, 200, 180}, },--meteor shower
 			[10] = {coefBase = 0.1, coefScaling = 0.19, cost = {50, 50, 50, 50}, delay = {100, 100, 100, 90}, },--inferno
-			[11] = {coefBase = 0.35, coefScaling = 0.95, cost = {30, 30, 30, 30}, delay = {90, 90, 90, 90}, },--incinerate
+			[11] = {coefBase = 1, coefScaling = 1, cost = {30, 30, 30, 30}, delay = {90, 90, 90, 90}, },--incinerate
 			[15] = {coefBase = 0, coefScaling = 0.45, cost = {4, 8, 10, 12}, delay = {110, 100, 90, 80}, },--sparks
 			[18] = {coefBase = 0.3, coefScaling = 0.55, cost = {10, 10, 15, 20}, delay = {100, 100, 100, 100}, },--lightning bolt
 			[20] = {coefBase = 0.5, coefScaling = 0.8, cost = {20, 20, 20, 20}, delay = {100, 100, 100, 90}, },--implosion
@@ -2114,8 +2114,9 @@ function events.GameInitialized2()
 				Game.Spells[id]["SpellPoints" .. masteryName[v]]=power.cost[v]
 			end
 			power.diceMin=1
-			power.dmgAdd=power.cost[4]*F.spellBasePerCost*power.coefBase
-			power.diceMax=2*power.cost[4]^F.spellScalingExp*power.coefScaling-power.diceMin
+			local avgDie
+			power.dmgAdd, avgDie=F.spellTableDamage(power.cost[4], power.coefBase, power.coefScaling)
+			power.diceMax=2*avgDie-power.diceMin
 		end
 		if power.delay then
 			oldTable[id]=oldTable[id] or {}
@@ -2357,10 +2358,9 @@ function ascendSpellDamage(skill, mastery, spell, index, school)
 	end
 	local costOf=spellPowers[spellAlias[spell] or spell]
 	if not F.austerity() then
-		local avgDie
-		damageAdd, avgDie=F.ascendSpellParts(damageAdd, (diceMin+diceMax)/2, skill, costOf.coefBase, costOf.coefScaling)
-		diceMax=(2*avgDie-diceMin)*F.spellDamageMult
-		damageAdd=damageAdd*F.spellDamageMult
+		local base, avgDie=F.spellTableDamage(F.spellBaseCost(costOf.cost[4], skill), costOf.coefBase, costOf.coefScaling)
+		damageAdd, avgDie=F.ascendSpellParts(base*empowerMult, avgDie*empowerMult, skill, costOf.coefBase, costOf.coefScaling)
+		diceMax=2*avgDie-diceMin
 		diceMin, diceMax, damageAdd = round(diceMin), round(diceMax), round(damageAdd)
 		return diceMin, math.max(diceMax, diceMin), damageAdd
 	end
@@ -2644,13 +2644,20 @@ local function ascendSpellCosts(pl, s, m, elementalist, id, personalityReduction
 		local a, am=SplitSkill(pl:GetSkill(const.Skills.Learning))
 		costMult=MawCore.Formulas.shamanSpellCostMult(MawCore.Formulas.shamanSchoolSum(pl))*MawCore.Formulas.spellManaScale(a, am)
 	end
-	for v=1,#spells do 
+	local F=MawCore.Formulas
+	local shamanShare=table.find(shamanClass, pl.Class) and not F.austerity()
+	for v=1,#spells do
 		local num=spells[v]
 		for i=1,4 do
-			local baseCost = spellCost[num][masteryName[i]]*costMult
+			local cost=spellCost[num][masteryName[i]]
+			local raised=F.spellBaseCost(cost, s)
+			if shamanShare then
+				raised=cost*F.shamanAscensionCost(raised/cost)
+			end
+			local baseCost = raised*costMult
 			Game.Spells[num]["SpellPoints" .. masteryName[i]]=math.min(math.ceil(baseCost * personalityReduction), 65000)
 			if elementalist then
-				local baseCost=round((spellCost[num][masteryName[i]]+vars.eleStacks[id])*MawCore.Formulas.damageManaScale(s, m))
+				local baseCost=round((raised+vars.eleStacks[id])*MawCore.Formulas.damageManaScale(s, m))
 				Game.Spells[num]["SpellPoints" .. masteryName[i]]=math.min(round(math.ceil(baseCost*(1+vars.eleStacks[id]*0.075) * personalityReduction)),65000)
 			end
 		end
