@@ -348,8 +348,8 @@ function events.BuildStatInformationBox(t)
 		dodging=0
 		Skill, Mas = SplitSkill(Party[i]:GetSkill(const.Skills.Dodging))
 		if Mas == 4 and Game.CharacterPortraits[Party[i].Face].Race~=const.Race.Dragon then
-			dodging=Skill+10
-			dodgeChance=1-1/(1+dodging/200)
+			dodging=Skill
+			dodgeChance=1-1/(1+dodging/128)
 			t.Text=string.format("%s\n\nDodge chance: %s%%",Game.StatsDescriptions[5],math.floor(dodgeChance*1000)/10)
 		end
 		--spell haste
@@ -1356,11 +1356,11 @@ function calcPowerVitality(pl, statsMenu)
 	local dodging=0
 	local Skill, Mas = SplitSkill(pl:GetSkill(const.Skills.Dodging))
 	if Mas == 4 then
-		dodging=Skill+10
+		dodging=Skill
 	end
 	--local speed=pl:GetSpeed()
 	--local speedEffect=speed/10
-	local dodgeChance=1/(1+dodging/200)
+	local dodgeChance=1/(1+dodging/128)
 	if Game.CharacterPortraits[pl.Face].Race==const.Race.Dragon then
 		dodgeChance = 1
 	end

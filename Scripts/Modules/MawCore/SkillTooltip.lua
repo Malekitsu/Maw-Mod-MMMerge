@@ -693,9 +693,15 @@ local function registerClassBuilders()
 		end,
 			[2]=scalesNormal,[3]=scalesExpert,[4]=scalesMaster,[5]=scalesGM},
 	}
+	local dodgeSlots={
+		[32]={[5]=function(pl)
+			local s=SplitSkill(pl:GetSkill(const.Skills.Dodging))
+			return Skillz.getDesc(32, 5) .. ": " .. math.floor((1-1/(1+s/128))*1000)/10 .. "%"
+		end},
+	}
 	local function dragonText(pl, id, part)
 		if Game.CharacterPortraits[pl.Face].Race~=const.Race.Dragon then
-			return nil
+			return slotText(dodgeSlots, pl, id, part)
 		end
 		return slotText(dragonSlots, pl, id, part)
 	end

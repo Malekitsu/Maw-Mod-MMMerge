@@ -302,7 +302,7 @@ local function tooltipEnchantStats(t)
 				if extraDescription then
 					local stat=CraftBaseEnchantType(t.Item, t.Item.Bonus)
 					local bonus=stat
-					local strength=math.min(t.Item.BonusStrength,ENC2_MAX_STRENGTH)
+					local strength=CraftBaseEnchantStrength(t.Item, stat)
 					if stat==8 or stat==9 then
 						strength=round(MawCore.Formulas.vitalityEnchantPower(strength, GetSlotMult(t.Item)))
 					end

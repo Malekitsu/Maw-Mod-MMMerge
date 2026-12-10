@@ -755,9 +755,10 @@ local function upgradeGem(it, tier)
 	local equipStat=GetItemEquipStat(it)
 	local skill=it.Bonus>=17
 	local maxValue1=GetGemCap(tier, equipStat, skill)
-	local maxValue2=GetGemCap(tier, equipStat, false)
+	local skill2=bonus2>=17
+	local maxValue2=GetGemCap(tier, equipStat, skill2)
 	local upgradeAmount1=skill and GEM_STEP_SKILL or GEM_STEP
-	local upgradeAmount2=GEM_STEP
+	local upgradeAmount2=skill2 and GEM_STEP_SKILL or GEM_STEP
 	--pick the lowest one
 	local bonus1percent=it.BonusStrength/maxValue1
 	local bonus2percent=bonus2Strength/maxValue2
@@ -836,7 +837,7 @@ evt.PotionEffects[92] = function(IsDrunk, t, Power)
 	if IsBaseItemId(t.Number) then
 		if t.Bonus>0 and t.BonusStrength>0 and not HasEnc2(t) then
 			local stat=CraftBaseEnchantType(t, t.Bonus)
-			SetEnc2(t,stat,math.min(t.BonusStrength,ENC2_MAX_STRENGTH))
+			SetEnc2(t,stat,CraftBaseEnchantStrength(t, stat))
 			Mouse.Item.Number=0
 			ShowCraftedItemEffect(t)
 		end
@@ -1030,7 +1031,7 @@ local function craftingCubeOnItem(it)
 	if it:T().EquipStat<=3 then
 		increase=CRAFTING_CUBE_POWER_WEAPON_ARMOR
 	end
-	it.MaxCharges=math.min(it.MaxCharges+increase,maxChargesCap)
+	it.MaxCharges=math.min(it.MaxCharges+increase,GetCraftingCubeCap(math.huge))
 	Mouse.Item.Number=0
 	ShowCraftedItemEffect(it)
 end

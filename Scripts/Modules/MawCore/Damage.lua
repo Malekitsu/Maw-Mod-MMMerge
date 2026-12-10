@@ -1924,9 +1924,9 @@ local function pstage_damageRecompute(t)
 	local dodging=0
 	local Skill, Mas = SplitSkill(pl:GetSkill(const.Skills.Dodging))
 	if Mas == 4 then
-		dodging=Skill+10
+		dodging=Skill
 	end
-	local dodgeChance=1-1/(1+dodging/200)
+	local dodgeChance=1-1/(1+dodging/128)
 	if Game.CharacterPortraits[pl.Face].Race==const.Race.Dragon or getBossSkill(mon)=="Skilled" then
 		dodgeChance=0
 	end

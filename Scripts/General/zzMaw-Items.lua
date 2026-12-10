@@ -911,7 +911,21 @@ function CraftBaseEnchantType(it, exclude)
 			list[#list+1]=id
 		end
 	end
+	for id=17,24 do
+		if id~=exclude then
+			list[#list+1]=id
+		end
+	end
 	return todaysPick(list)
+end
+
+function CraftBaseEnchantStrength(it, stat)
+	local strength=math.min(it.BonusStrength,ENC2_MAX_STRENGTH)
+	if stat>=17 and it.Bonus<17 then
+		local mult=slotMult[GetItemEquipStat(it)] or 1
+		strength=math.ceil(MawCore.Formulas.skillEnchantPower(strength/mult)*mult)
+	end
+	return strength
 end
 
 function CraftPotionEnchantType(it)
@@ -1715,7 +1729,11 @@ function updateCelestialItem(it,pl)
 			end
 		end
 		if HasEnc2(it) then
-			SetEnc2Strength(it,math.min(strength,ENC2_MAX_STRENGTH))
+			local enc2Strength=math.min(strength,ENC2_MAX_STRENGTH)
+			if GetEnc2Type(it)>=17 then
+				enc2Strength=math.round(enc2Strength/10)
+			end
+			SetEnc2Strength(it,enc2Strength)
 		end
 		it.MaxCharges=GetPrimordialCharges(lvl)
 	end
@@ -1764,7 +1782,7 @@ function events.GameInitialized2()
 	itemStatName[20] = StrColor(255,255,153, "ID Item skill")
 	itemStatName[21] = StrColor(255,255,153, "ID Monster skill")
 	itemStatName[22] = StrColor(255,255,153, "Armsmaster skill")
-	itemStatName[23] = StrColor(255,255,153, "Dodge skill")
+	itemStatName[23] = StrColor(255,255,153, "Armsmaster skill")
 	itemStatName[24] = StrColor(255,255,153, "Unarmed skill")
 	itemStatName[25] = StrColor(255,255,153, "Great might")
 	
@@ -1791,10 +1809,11 @@ function events.GameInitialized2()
 		[20]="ID Item skill",
 		[21]="ID Monster skill",
 		[22]="Armsmaster skill",
-		[23]="Dodge skill",
+		[23]="Armsmaster skill",
 		[24]="Unarmed skill",
 	}
-		
+	Game.StdItemsTxt[22].NameAdd=Game.StdItemsTxt[21].NameAdd
+
 end
 
 --fix to enchant2 not applying correctly if same bonus is on the item
@@ -2712,7 +2731,7 @@ local bonusBaseEnchantSkill={
 	[20]=const.Skills.IdentifyItem,
 	[21]=const.Skills.IdentifyMonster,
 	[22]=const.Skills.Armsmaster,
-	[23]=const.Skills.Dodging,
+	[23]=const.Skills.Armsmaster,
 	[24]=const.Skills.Unarmed,
 }
 
@@ -2784,7 +2803,7 @@ end
 
 --phase 1: one base enchant (it.Bonus, or the second one from GetEnc2):
 --stats 1-10 into tab, resistances 11-16 into vars.normalEnchantResistance,
---skill enchants into the +50 slots (first enchant only, as before)
+--skill enchants into the +50 slots
 local function collectEnchant(index, it, bonus, power, tab, isSecond)
 	--HP/SP enchants scale on read, not baked into BonusStrength at generation
 	if bonus==8 or bonus==9 then
@@ -2814,7 +2833,7 @@ local function collectEnchant(index, it, bonus, power, tab, isSecond)
 		end
 		value=MawCore.Formulas.resistanceEnchantPower(value, GetItemEquipStat(it)==10)
 		res[bonus]=math.max(res[bonus] or 0, value)
-	elseif not isSecond then
+	elseif bonusBaseEnchantSkill[bonus] then
 		local slot=bonusBaseEnchantSkill[bonus]+50
 		tab[slot]=(tab[slot] or 0)+power
 	end
@@ -3582,9 +3601,11 @@ artifactPower[502] = {	[const.Stats.AirResistance] = 1.76,
 						Skills = {	[const.Skills.Armsmaster] = 1.24}}
 artifactPower[503] = {	[const.Stats.Endurance] = 1.5,
 						[const.Stats.Luck] = 1.5}
-artifactPower[504] = {	[const.Stats.Might] = 3}
+artifactPower[504] = {	[const.Stats.Might] = 1.5,
+						Skills = {	[const.Skills.Axe] = 1.5}}
 artifactPower[505] = {	[const.Stats.FireResistance] = 3}
-artifactPower[506] = {	[const.Stats.Endurance] = 3}
+artifactPower[506] = {	[const.Stats.Endurance] = 1.5,
+						[const.Stats.FireResistance] = 1.5}
 artifactPower[507] = {	[const.Stats.Might] 		= 0.43,
 						[const.Stats.Intellect] 	= 0.43,
 						[const.Stats.Personality] 	= 0.43,
@@ -3611,18 +3632,21 @@ artifactPower[514] = {	[const.Stats.Might] 		= 0.5,
 						[const.Stats.EarthResistance]	= 0.75,
 						[const.Stats.MindResistance]	= 0.75,
 						[const.Stats.BodyResistance]	= 0.75}
-artifactPower[515] = {	[const.Stats.Speed] = 1.5,
-						[const.Stats.Accuracy] = 1.5}
-artifactPower[517] = {	Skills = {	[const.Skills.DisarmTraps] = 1,
-									[const.Skills.Bow] = 1,
+artifactPower[515] = {	[const.Stats.Speed] = 1,
+						[const.Stats.Accuracy] = 1,
+						[const.Stats.ArmorClass] = 1}
+artifactPower[517] = {	[const.Stats.Speed] = 1,
+						Skills = {	[const.Skills.Bow] = 1,
 									[const.Skills.Armsmaster] = 1}}
-artifactPower[518] = {	[const.Stats.Speed] = 3}
+artifactPower[518] = {	[const.Stats.Speed] = 2,
+						[const.Stats.Endurance] = 1}
 artifactPower[519] = {	[const.Stats.FireResistance]	= 2,
 						[const.Stats.AirResistance]		= 2,
 						[const.Stats.WaterResistance]	= 2,
 						[const.Stats.EarthResistance]	= 2}
-artifactPower[520] = {	[const.Stats.Personality] = 1.5,
-						[const.Stats.Intellect] = 1.5}
+artifactPower[520] = {	[const.Stats.Personality] = 1,
+						[const.Stats.Intellect] = 1,
+						[const.Stats.Endurance] = 1}
 artifactPower[521] = {	[const.Stats.Intellect] = 3}
 artifactPower[522] = {	[const.Stats.Intellect] = 1.2,
 						[const.Stats.FireResistance]	= 0.6,
@@ -3676,14 +3700,15 @@ artifactPower[543] = {	[const.Stats.Endurance] = 3}
 -- Puck
 artifactPower[1302] = {	[const.Stats.Speed] = 3}
 -- Iron Feather
-artifactPower[1303] = {	[const.Stats.Might] = 3}
+artifactPower[1303] = {	[const.Stats.Might] = 2,
+						[const.Stats.Speed] = 1}
 -- Wallace
 artifactPower[1304] = {	[const.Stats.Personality] = 0.86,
 						Skills = {	[const.Skills.Armsmaster] = 2.14,
 									[const.Skills.Sword] = 1}}
 -- Corsair
 artifactPower[1305] = {	[const.Stats.Luck] = 1.33,
-						Skills = {	[const.Skills.DisarmTraps] = 1.67}}
+						Skills = {	[const.Skills.Sword] = 1.67}}
 -- Governor's Armor
 artifactPower[1306] = {	[const.Stats.Might] 		= 0.43,
 						[const.Stats.Intellect] 	= 0.43,
@@ -3693,18 +3718,21 @@ artifactPower[1306] = {	[const.Stats.Might] 		= 0.43,
 						[const.Stats.Endurance] 	= 0.43,
 						[const.Stats.Luck]			= 0.43}
 -- Yoruba
-artifactPower[1307] = {	[const.Stats.Endurance] = 3}
+artifactPower[1307] = {	[const.Stats.Endurance] = 1.5,
+						[const.Stats.ArmorClass] = 1.5}
 -- Splitter: fire immunity is a threshold, not a budget -- see Flat
 artifactPower[1308] = {	Flat = {	[const.Stats.FireResistance] = 65000}}
 -- Charele
 artifactPower[1311] = {	Skills = {	[const.Skills.Spear] = 3}}
 -- Ullyses
-artifactPower[1312] = {	[const.Stats.Accuracy] = 3}
+artifactPower[1312] = {	[const.Stats.Accuracy] = 2,
+						[const.Stats.WaterResistance] = 1}
 -- Hands of the Master
 artifactPower[1313] = {	Skills = {	[const.Skills.Unarmed] = 1.5,
 									[const.Skills.Dodging] = 1.5}}
 -- Seven League Boots
-artifactPower[1314] = {	[const.Stats.Speed] = 3}
+artifactPower[1314] = {	[const.Stats.Speed] = 1.5,
+						[const.Stats.Personality] = 1.5}
 -- Mash
 artifactPower[1316] = {	[const.Stats.Might] = 3,
 						[const.Stats.Intellect] = -0.8,
@@ -3723,7 +3751,8 @@ artifactPower[1318] = {	[const.Stats.Luck] = 1.5,
 						Skills = {	[const.Skills.Dagger] = 0.75,
 									[const.Skills.Unarmed] = 0.75}}
 -- Old Nick
-artifactPower[1319] = {	Skills = {	[const.Skills.DisarmTraps] = 3}}
+artifactPower[1319] = {	[const.Stats.Luck] = 1.5,
+						Skills = {	[const.Skills.Dagger] = 1.5}}
 -- Amuck
 artifactPower[1320] = {	[const.Stats.Might] = 1.5,
 						[const.Stats.Endurance] = 1.5,
@@ -3733,7 +3762,8 @@ artifactPower[1321] = {	[const.Stats.BodyResistance] = -1.2,
 						[const.Stats.MindResistance] = -1.2,
 						Skills = {	[const.Skills.Shield] = 3}}
 -- Kelebrim
-artifactPower[1322] = {	[const.Stats.Endurance] = 3,
+artifactPower[1322] = {	[const.Stats.Endurance] = 2,
+						[const.Stats.ArmorClass] = 2,
 						[const.Stats.EarthResistance] = -1.8}
 -- Taledon's Helm
 artifactPower[1323] = {	[const.Stats.Might] = 1.5,
@@ -3797,9 +3827,11 @@ artifactPower[1338] = {	[const.Stats.FireResistance]	= 1,
 						[const.Stats.MindResistance]	= 1,
 						[const.Stats.BodyResistance]	= 1}
 -- Thor
-artifactPower[2021] = {	[const.Stats.Might] = 3}
+artifactPower[2021] = {	[const.Stats.Might] = 2,
+						[const.Stats.AirResistance] = 1}
 -- Conan
-artifactPower[2022] = {	[const.Stats.Accuracy] = 3}
+artifactPower[2022] = {	[const.Stats.Accuracy] = 1.5,
+						[const.Stats.Endurance] = 1.5}
 -- Excalibur
 artifactPower[2023] = {	[const.Stats.Might] = 3}
 -- Merlin
@@ -3809,11 +3841,14 @@ artifactPower[2024] = {	[const.Stats.Intellect] = 0.82,
 -- Percival
 artifactPower[2025] = {	[const.Stats.Speed] = 3}
 -- Galahad
-artifactPower[2026] = {	[const.Stats.Endurance] = 3}
+artifactPower[2026] = {	[const.Stats.Might] = 1.5,
+						[const.Stats.Endurance] = 1.5}
 -- Pellinore
-artifactPower[2027] = {	[const.Stats.Endurance] = 3}
+artifactPower[2027] = {	[const.Stats.HP] = 1.5,
+						[const.Stats.Endurance] = 1.5}
 -- Valeria
-artifactPower[2028] = {	[const.Stats.Accuracy] = 3}
+artifactPower[2028] = {	[const.Stats.Accuracy] = 1.5,
+						[const.Stats.Speed] = 1.5}
 -- Arthur
 artifactPower[2029] = {	[const.Stats.Might] = 0.25,
 						[const.Stats.Intellect] = 0.25,
@@ -3826,20 +3861,24 @@ artifactPower[2029] = {	[const.Stats.Might] = 0.25,
 -- Pendragon
 artifactPower[2030] = {	[const.Stats.Luck] = 0.86,
 						Skills = {	[const.Skills.Dagger] = 0.71,
-									[const.Skills.DisarmTraps] = 1.43}}
+									[const.Skills.Dodging] = 1.43}}
 -- Lucius
-artifactPower[2031] = {	[const.Stats.Speed] = 3}
+artifactPower[2031] = {	[const.Stats.Speed] = 1.5,
+						[const.Stats.Luck] = 1.5}
 -- Guinevere
 artifactPower[2032] = {	[const.Stats.SP] = 3}
 -- Igraine
-artifactPower[2033] = {	[const.Stats.SP] = 3}
+artifactPower[2033] = {	[const.Stats.SP] = 1.5,
+						[const.Stats.Personality] = 1.5}
 -- Morgan
-artifactPower[2034] = {	[const.Stats.SP] = 3}
+artifactPower[2034] = {	[const.Stats.SP] = 1.5,
+						[const.Stats.Intellect] = 1.5}
 -- Hades
 artifactPower[2035] = {	[const.Stats.Luck] = 1.13,
-						Skills = {	[const.Skills.DisarmTraps] = 1.88}}
+						[const.Stats.Accuracy] = 1.88}
 -- Ares
-artifactPower[2036] = {	[const.Stats.FireResistance] = 3}
+artifactPower[2036] = {	[const.Stats.Might] = 1.5,
+						[const.Stats.FireResistance] = 1.5}
 -- Poseidon
 artifactPower[2037] = {	[const.Stats.Might] = 1,
 						[const.Stats.Endurance] = 1,
@@ -3882,7 +3921,8 @@ artifactPower[2044] = {	[const.Stats.FireResistance] = 1.5,
 						[const.Stats.EarthResistance] = 1.5,
 						[const.Stats.Speed] = -0.5}
 -- Atlas
-artifactPower[2045] = {	[const.Stats.Might] = 3,
+artifactPower[2045] = {	[const.Stats.Might] = 2,
+						[const.Stats.Endurance] = 1,
 						[const.Stats.Speed] = -1}
 -- Hermes
 artifactPower[2046] = {	[const.Stats.Speed] = 3,

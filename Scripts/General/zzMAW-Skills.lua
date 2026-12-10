@@ -126,7 +126,7 @@ skillAC =
 	--[const.Skills.Leather]	= {[0]=0, 1, 1, 2, 2,},
 	--[const.Skills.Chain]	= {[0]=0, 1, 2, 3, 3,},
 	--[const.Skills.Plate]	= {[0]=0, 2, 2, 3, 4,},
-	[const.Skills.Dodging]	= {[0]=0, 4, 5, 6, 6,},
+	[const.Skills.Dodging]	= {[0]=0, 6, 8, 10, 10,},
 }
 -- bodybuilding % bonus HP per skill point (by rank)
 bodybuildingHP = {[0]=0, 0.5, 1, 1.5, 2,}
@@ -971,8 +971,7 @@ function events.GameInitialized2()
 	Game.SkillDesMaster[const.Skills.Armsmaster]=armsmasterDesc(3)
 	Game.SkillDesGM[const.Skills.Armsmaster]=armsmasterDesc(4)
 	Game.SkillDesMaster[const.Skills.Dodging]=string.format("%s usable with Leather Armor",Game.SkillDesGM[const.Skills.Dodging])
-	--matches Damage.lua: 1-1/(1+(skill+10)/200) = (skill+10)/(skill+210)
-	Game.SkillDesGM[const.Skills.Dodging]=string.format("%s dodge chance (skill+10)/(skill+210): 9%% at 10, 33%% at 90, 50%% at 190",Game.SkillDesGM[const.Skills.Dodging])
+	Game.SkillDesGM[const.Skills.Dodging]=string.format("%s dodge chance",Game.SkillDesGM[const.Skills.Dodging])
 	Skillz.setDesc(35,1,"Armsmaster skill represents the warrior's tricks of the trade, enhancing your proficiency with all weapons-except staves.\nThis skill allows you to strike faster, execute smoother attacks, and deal more powerful blows.\n\nDamage added by armsmaster skill scales with your weapon skill, amplifying its impact as you grow more adept.\n")
 	Skillz.setDesc(35,6,armsmasterDesc(5)
 		.. "\nKnights only. Each 10 points of armsmaster raise every melee weapon"
