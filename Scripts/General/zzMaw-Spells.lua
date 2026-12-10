@@ -2073,38 +2073,38 @@ function events.GameInitialized2()
 			[9] = {coefBase = 0.1, coefScaling = 0.05, cost = {40, 40, 40, 40}, delay = {200, 200, 200, 180}, },--meteor shower
 			[10] = {coefBase = 0.4, coefScaling = 0.2, cost = {50, 50, 50, 50}, delay = {100, 100, 100, 90}, },--inferno
 			[11] = {coefBase = 1, coefScaling = 1, cost = {30, 30, 30, 30}, delay = {90, 90, 90, 90}, },--incinerate
-			[15] = {coefBase = 0, coefScaling = 0.5, cost = {4, 4, 4, 4}, delay = {110, 100, 90, 80}, },--sparks
-			[18] = {coefBase = 0.4, coefScaling = 0.55, cost = {10, 10, 15, 20}, delay = {100, 100, 100, 100}, },--lightning bolt
-			[20] = {coefBase = 0.7, coefScaling = 0.8, cost = {20, 20, 20, 20}, delay = {100, 100, 100, 90}, },--implosion
-			[22] = {coefBase = 0.1, coefScaling = 0.06, cost = {60, 60, 60, 60}, delay = {140, 140, 140, 140}, },--starburst
-			[24] = {coefBase = 0.4, coefScaling = 0.65, cost = {2, 4, 6, 8}, delay = {110, 100, 90, 70}, },--poison spray
-			[26] = {coefBase = 0.85, coefScaling = 1, cost = {4, 4, 4, 4}, delay = {110, 100, 90, 80}, },--ice bolt
-			[29] = {coefBase = 0.25, coefScaling = 1.45, cost = {10, 10, 10, 10}, delay = {100, 100, 90, 80}, },--acid burst
-			[32] = {coefBase = 0.18, coefScaling = 0.4, cost = {25, 25, 25, 25}, delay = {80, 80, 80, 80}, },--ice blast
-			[37] = {coefBase = 1.1, coefScaling = 1, cost = {4, 4, 4, 4}, delay = {110, 100, 90, 80}, },--deadly swarm
-			[39] = {coefBase = 0.55, coefScaling = 0.85, cost = {8, 8, 8, 8}, delay = {100, 100, 90, 80}, },--blades
-			[41] = {coefBase = 0.35, coefScaling = 0.65, cost = {15, 15, 15, 15}, delay = {90, 90, 90, 80}, },--rock blast
-			[43] = {coefBase = 0.06, coefScaling = 0.11, cost = {50, 50, 50, 50}, delay = {180, 180, 180, 160}, },--death blossom
-			[44] = {coefBase = 0.4, coefScaling = 0.05, cost = {30, 30, 30, 30}, delay = {90, 90, 90, 90}, },--mass distorsion, nerfed
-			[52] = {coefBase = 0.9, coefScaling = 1.35, cost = {15, 15, 15, 15}, delay = {100, 100, 100, 100}, },--spirit lash
-			[59] = {coefBase = 1.65, coefScaling = 1.15, cost = {4, 4, 4, 4}, delay = {120, 110, 100, 90}, },--mind blast
-			[65] = {coefBase = 0.75, coefScaling = 1.45, cost = {25, 25, 25, 25}, delay = {110, 110, 110, 100}, },--psychic shock
-			[70] = {coefBase = 0.55, coefScaling = 0.8, cost = {4, 4, 4, 4}, delay = {110, 100, 90, 80}, },--harm
-			[76] = {coefBase = 0.6, coefScaling = 0.6, cost = {25, 25, 25, 25}, delay = {110, 110, 110, 100}, },--flying fist
-			[78] = {coefBase = 1.4, coefScaling = 0.45, cost = {5, 5, 5, 5}, delay = {110, 100, 90, 80}, },--light bolt
-			[79] = {coefBase = 0.75, coefScaling = 1.65, cost = {50, 50, 50, 50}, delay = {120, 110, 100, 90}, },--destroy undead
-			[84] = {coefBase = 0.15, coefScaling = 0.24, cost = {70, 70, 70, 70}, delay = {135, 135, 120, 100}, },--prismatic light
-			[87] = {coefBase = 0.65, coefScaling = 1.5, cost = {50, 50, 50, 50}, delay = {150, 150, 150, 135}, },--sunray
-			[90] = {coefBase = 0.7, coefScaling = 0.75, cost = {15, 15, 15, 15}, delay = {120, 110, 100, 90}, },--toxic cloud
-			[93] = {coefBase = 0, coefScaling = 0.4, cost = {30, 30, 30, 30}, delay = {90, 90, 80, 70}, },--shrapmetal
-			[97] = {coefBase = 0, coefScaling = 1.05, cost = {50, 50, 50, 50}, delay = {120, 120, 120, 100}, },--dragon breath
-			[98] = {coefBase = 0.45, coefScaling = 0.07, cost = {55, 55, 55, 55}, delay = {250, 250, 250, 250}, },--armageddon
-			[99] = {coefBase = 0.35, coefScaling = 0.19, cost = {60, 60, 60, 60}, delay = {300, 300, 300, 300}, },--souldrinker
+			[15] = {coefBase = 0, coefScaling = {0.5, cost = {4, 4, 4, 4}, delay = {110, 100, 90, 80}, },--sparks
+			[18] = {coefBase = 0.6, coefScaling = 0.7, cost = {10, 10, 15, 20}, delay = {100, 100, 100, 100}, },--lightning bolt
+			[20] = {coefBase = 1, coefScaling = 1.05, cost = {20, 20, 20, 20}, delay = {100, 100, 100, 90}, },--implosion
+			[22] = {coefBase = 0.16, coefScaling = 0.09, cost = {60, 60, 60, 60}, delay = {140, 140, 140, 140}, },--starburst
+			[24] = {coefBase = 0.45, coefScaling = 0.75, cost = {2, 4, 6, 8}, delay = {110, 100, 90, 70}, },--poison spray
+			[26] = {coefBase = 0.9, coefScaling = 1.05, cost = {4, 4, 4, 4}, delay = {110, 100, 90, 80}, },--ice bolt
+			[29] = {coefBase = 0.3, coefScaling = 1.7, cost = {10, 10, 10, 10}, delay = {100, 100, 90, 80}, },--acid burst
+			[32] = {coefBase = 0.26, coefScaling = 0.5, cost = {25, 25, 25, 25}, delay = {80, 80, 80, 80}, },--ice blast
+			[37] = {coefBase = 1.25, coefScaling = 1.05, cost = {4, 4, 4, 4}, delay = {110, 100, 90, 80}, },--deadly swarm
+			[39] = {coefBase = 0.65, coefScaling = 1, cost = {8, 8, 8, 8}, delay = {100, 100, 90, 80}, },--blades
+			[41] = {coefBase = 0.5, coefScaling = 0.8, cost = {15, 15, 15, 15}, delay = {90, 90, 90, 80}, },--rock blast
+			[43] = {coefBase = 0.11, coefScaling = 0.15, cost = {50, 50, 50, 50}, delay = {180, 180, 180, 160}, },--death blossom
+			[44] = {coefBase = 0.55, coefScaling = 0.06, cost = {30, 30, 30, 30}, delay = {90, 90, 90, 90}, },--mass distorsion, nerfed
+			[52] = {coefBase = 1.2, coefScaling = 1.65, cost = {15, 15, 15, 15}, delay = {100, 100, 100, 100}, },--spirit lash
+			[59] = {coefBase = 1.85, coefScaling = 1.25, cost = {4, 4, 4, 4}, delay = {120, 110, 100, 90}, },--mind blast
+			[65] = {coefBase = 1.05, coefScaling = 1.85, cost = {25, 25, 25, 25}, delay = {110, 110, 110, 100}, },--psychic shock
+			[70] = {coefBase = 0.6, coefScaling = 0.9, cost = {4, 4, 4, 4}, delay = {110, 100, 90, 80}, },--harm
+			[76] = {coefBase = 0.85, coefScaling = 0.8, cost = {25, 25, 25, 25}, delay = {110, 110, 110, 100}, },--flying fist
+			[78] = {coefBase = 1.6, coefScaling = 0.45, cost = {5, 5, 5, 5}, delay = {110, 100, 90, 80}, },--light bolt
+			[79] = {coefBase = 1.2, coefScaling = 2.3, cost = {50, 50, 50, 50}, delay = {120, 110, 100, 90}, },--destroy undead
+			[84] = {coefBase = 0.25, coefScaling = 0.35, cost = {70, 70, 70, 70}, delay = {135, 135, 120, 100}, },--prismatic light
+			[87] = {coefBase = 1.05, coefScaling = 2.05, cost = {50, 50, 50, 50}, delay = {150, 150, 150, 135}, },--sunray
+			[90] = {coefBase = 0.9, coefScaling = 0.9, cost = {15, 15, 15, 15}, delay = {120, 110, 100, 90}, },--toxic cloud
+			[93] = {coefBase = 0, coefScaling = 0.5, cost = {30, 30, 30, 30}, delay = {90, 90, 80, 70}, },--shrapmetal
+			[97] = {coefBase = 0, coefScaling = 1.45, cost = {50, 50, 50, 50}, delay = {120, 120, 120, 100}, },--dragon breath
+			[98] = {coefBase = 0.75, coefScaling = 0.1, cost = {55, 55, 55, 55}, delay = {250, 250, 250, 250}, },--armageddon
+			[99] = {coefBase = 0.6, coefScaling = 0.27, cost = {60, 60, 60, 60}, delay = {300, 300, 300, 300}, },--souldrinker
 			[201] = {},--souldrinker, needed for LEECH FIX
-			[103] = {coefBase = 1.6, coefScaling = 1.8, cost = {20, 20, 20, 20}, delay = {120, 120, 120, 120}, },--darkfire bolt
-			[111] = {coefBase = 0, coefScaling = 1.2, cost = {5, 5, 10, 15}, delay = {100, 100, 100, 100}, },--lifedrain scales with mastery, fixed in calcspelldamage
+			[103] = {coefBase = 2.3, coefScaling = 2.3, cost = {20, 20, 20, 20}, delay = {120, 120, 120, 120}, },--darkfire bolt
+			[111] = {coefBase = 0, coefScaling = 1.45, cost = {5, 5, 10, 15}, delay = {100, 100, 100, 100}, },--lifedrain scales with mastery, fixed in calcspelldamage
 			[200] = {},--lifedrain scales with mastery, fixed in calcspelldamage, needed for LEECH FIX
-			[123] = {coefBase = 0, coefScaling = 0.85, cost = {25, 40, 50, 60}, delay = {100, 100, 90, 90}, },--special scaling, calculate in zzClasses
+			[123] = {coefBase = 0, coefScaling = 1.2, cost = {25, 40, 50, 60}, delay = {100, 100, 90, 90}, },--special scaling, calculate in zzClasses
 		}
 	local F=MawCore.Formulas
 	for id, power in pairs(spellPowers) do
