@@ -66,7 +66,7 @@ local function masterLearned()
 end
 
 function estimateWeaponDamageMultiplier(level)
-	return 1 + 0.02 * estimateSkill(level)
+	return 1 + skillDamage[const.Skills.Sword]/100 * estimateSkill(level)
 end
 
 local LEGENDARY_START_LEVEL = 100

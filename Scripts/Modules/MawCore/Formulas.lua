@@ -177,8 +177,8 @@ end
 Formulas.ascensionRefMana   = 330
 Formulas.ascensionManaEfficiency = 0.85
 Formulas.spellRefCost       = 2
-Formulas.spellRefBase       = 4
-Formulas.spellRefScaling    = 2
+Formulas.spellRefBase       = 2
+Formulas.spellRefScaling    = 1
 Formulas.spellTableExp      = 0.6
 Formulas.spellDamageMult    = 0.7
 Formulas.cheapSpellRefCost  = 30
