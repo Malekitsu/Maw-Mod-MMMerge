@@ -1893,10 +1893,10 @@ function checktext(MaxCharges,bonus2,it)
 		end
 		return math.floor(lo) .. "-" .. math.floor(hi)
 	end
-	local function enchDmgText(id, kind)
-		return "Adds " .. enchRangeText(id) .. " points of " .. kind .. " damage to " .. weaponType .. " attacks."
-	end
 	local spellShareText=SpellEnchantShareText(Party[plId])
+	local function enchDmgText(id, kind)
+		return "Adds " .. enchRangeText(id) .. " points of " .. kind .. " damage" .. spellShareText .. "."
+	end
 
 	bonus2txt={
 		[1] =  " +" .. math.floor(bonusEffects[1].statModifier * mult) .. " to all Resistances.",
@@ -2194,7 +2194,7 @@ end
 --calculate enchant damage
 function calcEnchantDamage(pl, it, resistance, rand, isSpell, calcType, hitCritMult)
 	local ench=enchantbonusdamage[it.Bonus2]
-	if not ench or (it.Bonus2==39 and not isSpell) or (it.Bonus2~=39 and isSpell) then
+	if not ench or (it.Bonus2==39 and not isSpell) or (it.Bonus2==46 and isSpell) then
 		return 0
 	end
 	local lo, hi, avg=enchantDamageRange(it, it.Bonus2)
@@ -3188,6 +3188,11 @@ local function addHP(pl, id, tab, enduranceStatBuff)
 		["totalBaseHP"]=round(Game.Classes.HPBase[pl.Class]+hpScaling*level),
 	}
 	tab[8]=tab[8]+bbEndBonus
+	local fixedHP=MawArtifactFixedHP and MawArtifactFixedHP(pl)
+	if fixedHP then
+		tab[8]=round(tab[8])
+		tab[8]=tab[8]+fixedHP-pl:GetFullHP()
+	end
 end
 
 --phase 2: meditation/personality/enlightenment SP into tab[9]
@@ -3669,7 +3674,8 @@ artifactPower[1302] = {	[const.Stats.Speed] = 3}
 artifactPower[1303] = {	[const.Stats.Might] = 3}
 -- Wallace
 artifactPower[1304] = {	[const.Stats.Personality] = 0.86,
-						Skills = {	[const.Skills.Armsmaster] = 2.14}}
+						Skills = {	[const.Skills.Armsmaster] = 2.14,
+									[const.Skills.Sword] = 1}}
 -- Corsair
 artifactPower[1305] = {	[const.Stats.Luck] = 1.33,
 						Skills = {	[const.Skills.DisarmTraps] = 1.67}}
@@ -3685,6 +3691,8 @@ artifactPower[1306] = {	[const.Stats.Might] 		= 0.43,
 artifactPower[1307] = {	[const.Stats.Endurance] = 3}
 -- Splitter: fire immunity is a threshold, not a budget -- see Flat
 artifactPower[1308] = {	Flat = {	[const.Stats.FireResistance] = 65000}}
+-- Charele
+artifactPower[1311] = {	Skills = {	[const.Skills.Spear] = 3}}
 -- Ullyses
 artifactPower[1312] = {	[const.Stats.Accuracy] = 3}
 -- Hands of the Master
@@ -3727,8 +3735,7 @@ artifactPower[1323] = {	[const.Stats.Might] = 1.5,
 						[const.Stats.Personality] = 1.5,
 						[const.Stats.Luck] = -1.33}
 -- Scholar's Cap
-artifactPower[1324] = {	[const.Stats.Endurance] = -1,
-						Skills = {	[const.Skills.Learning] = 3}}
+artifactPower[1324] = {	Skills = {	[const.Skills.Learning] = 3}}
 -- Phynaxian Crown
 artifactPower[1325] = {	[const.Stats.Personality] = 0.69,
 						[const.Stats.WaterResistance] = 2.31,

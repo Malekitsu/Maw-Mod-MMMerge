@@ -111,8 +111,9 @@ function getCritInfo(pl, dmgType, monLvl)
 
 	-- Fate / HoP (buff rework)
 	if vars.MAWSETTINGS == nil or vars.MAWSETTINGS.buffRework == "ON" then
-		if pl.SpellBuffs and pl.SpellBuffs[4] and pl.SpellBuffs[4].ExpireTime >= Game.Time then
-			local s, m	= getBuffSkill(47)
+		local potion = pl.GetIndex and potionBuffActive(pl, const.Spells.Fate)
+		if potion or (pl.SpellBuffs and pl.SpellBuffs[4] and pl.SpellBuffs[4].ExpireTime >= Game.Time) then
+			local s, m	= getBuffSkill(47, potion and pl)
 			local s2, m2 = getBuffSkill(86)
 			s = math.max(s, s2/1.5)
 			m = math.max(m, m2)

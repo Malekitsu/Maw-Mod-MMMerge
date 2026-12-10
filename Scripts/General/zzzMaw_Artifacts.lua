@@ -28,8 +28,10 @@ and outside the one place the damage order is readable.
 --   artifactOnHit[2023] = {
 --       DamageKind = const.Damage.Fire,   -- what the on-hit damage counts as
 --       Damage     = 1,                   -- x the "of Carnage" enchant, see below
+--       Damages    = {{const.Damage.Fire, 1}, {POISON, 1}},  -- several at once, instead of the two fields above
 --       MultVs     = {[const.MonsterKind.Dragon] = 2},
 --       Vampiric   = true,                -- hits leech, like enchants 16/41
+--       IgnorePhysRes = true,             -- melee hits skip physical resistance
 --       OnHit      = function(t, pl, it) ... end,   -- spells and other side effects
 --   }
 --
@@ -46,6 +48,8 @@ and outside the one place the damage order is readable.
 ----------------------------------------------------------------------
 
 artifactOnHit = {}
+
+local POISON = "Poison"
 
 --the caster power an artifact's spell goes off at: the wielder's own skill in
 --that weapon, or master 7 for weapons with no skill
@@ -157,14 +161,32 @@ artifactOnHit[525] = {
 		castAt(const.Spells.Slow, pl, it, t.Monster)
 	end,
 }
+-- Hell's Cleaver: Fire damage
+artifactOnHit[526] = {
+	DamageKind = const.Damage.Fire,
+	Damage = 1,
+}
 -- Spiritslayer: Vampiric
 artifactOnHit[527] = {
 	Vampiric = true,
+}
+-- Trident of Rulership: ignores physical resistance
+artifactOnHit[528] = {
+	IgnorePhysRes = true,
 }
 -- Blade of Mercy: 8-20 Electrical damage
 artifactOnHit[529] = {
 	DamageKind = const.Damage.Air,
 	Damage = 0.5,
+}
+-- Staff of Elements: one damage per element
+artifactOnHit[530] = {
+	Damages = {
+		{const.Damage.Fire, 0.25},
+		{const.Damage.Air, 0.25},
+		{const.Damage.Water, 0.25},
+		{const.Damage.Earth, 0.25},
+	},
 }
 -- Mace of the Sun: Elemental Slaying (its VarA special, stripped at roll time)
 artifactOnHit[538] = {
@@ -192,6 +214,11 @@ artifactOnHit[542] = {
 	Damage = 1,
 }
 
+-- Corsair
+artifactOnHit[1305] = {
+	DamageKind = POISON,
+	Damage = 1,
+}
 -- Splitter
 artifactOnHit[1308] = {
 	DamageKind = const.Damage.Fire,
@@ -249,6 +276,8 @@ artifactOnHit[1333] = {
 }
 -- Mordred
 artifactOnHit[2020] = {
+	DamageKind = POISON,
+	Damage = 1,
 	Vampiric = true,
 }
 -- Thor
@@ -312,6 +341,27 @@ function MawArtifactVampiric(itemNumber)
 	return effect ~= nil and effect.Vampiric == true
 end
 
+function MawArtifactIgnoresPhysRes(pl)
+	for i = 0, 1 do
+		local it = pl:GetActiveItem(i)
+		local effect = it and not it.Broken and artifactOnHit[it.Number]
+		if effect and effect.IgnorePhysRes then
+			return true
+		end
+	end
+	return false
+end
+
+local function onHitDamages(effect)
+	if effect.Damages then
+		return effect.Damages
+	end
+	if effect.Damage then
+		return {{effect.DamageKind or const.Damage.Phys, effect.Damage}}
+	end
+	return {}
+end
+
 ----------------------------------------------------------------------
 -- Tooltip lines. Items.txt descriptions will stop mentioning these effects:
 -- this table is becoming the single source, so the tooltip regenerates the
@@ -329,6 +379,7 @@ local damageKindName = {
 	[const.Damage.Body]  = "Body",
 	[const.Damage.Light] = "Light",
 	[const.Damage.Dark]  = "Dark",
+	[POISON] = "Poison",
 }
 
 local monsterKindName
@@ -352,6 +403,7 @@ local playerBuffName = {
 
 local partyBuffName = {
 	[const.PartyBuff.FeatherFall] = "Feather Fall",
+	[const.PartyBuff.ProtectionFromMagic] = "Protection from Magic",
 }
 
 --Poison1..3 and Disease1..3 are one word to the player
@@ -377,11 +429,11 @@ function MawArtifactOnHitText(it)
 	local lines = {}
 	local effect = artifactOnHit[it.Number]
 	if effect then
-		if effect.Damage then
+		for _, entry in ipairs(onHitDamages(effect)) do
 			local lo, hi = enchantDamageRange(it, ARTIFACT_ONHIT_ENCHANT, MawArtifactLevel())
-			lines[#lines + 1] = "+" .. round(lo*effect.Damage) .. "-"
-				.. round(hi*effect.Damage) .. " "
-				.. damageKindName[effect.DamageKind or const.Damage.Phys]
+			lines[#lines + 1] = "+" .. round(lo*entry[2]) .. "-"
+				.. round(hi*entry[2]) .. " "
+				.. damageKindName[entry[1]]
 				.. " damage on hit"
 		end
 		if effect.MultVs then
@@ -397,6 +449,9 @@ function MawArtifactOnHitText(it)
 		end
 		if effect.Vampiric then
 			lines[#lines + 1] = "Vampiric"
+		end
+		if effect.IgnorePhysRes then
+			lines[#lines + 1] = "Ignores physical resistance"
 		end
 		if effect.Text then
 			lines[#lines + 1] = effect.Text
@@ -431,8 +486,18 @@ function MawArtifactOnHitText(it)
 		table.sort(names)
 		lines[#lines + 1] = "Permanent " .. table.concat(names, ", ") .. " for the party"
 	end
+	local partySpells = artifactPartySpellBuffs[it.Number]
+	if partySpells then
+		for _, spell in ipairs(partySpells) do
+			local value = GetBuffMultiplier(spell, GetPotionBuffSkill(POTION_BUFF_FULL_POWER, spell), POTION_BUFF_MASTERY)
+			lines[#lines + 1] = "Permanent " .. Game.SpellsTxt[spell].Name .. " for the party (+"
+				.. string.format("%g", round(value*1000)/10) .. "%)"
+		end
+	end
 	local immune = artifactImmunities[it.Number]
-	if immune then
+	if immune == true then
+		lines[#lines + 1] = "Immune to all status effects"
+	elseif immune then
 		local seen, names = {}, {}
 		for thing in pairs(immune) do
 			local name = immunityName[thing]
@@ -460,6 +525,10 @@ function MawArtifactOnHitText(it)
 	local drain = artifactDrain[it.Number]
 	if drain then
 		lines[#lines + 1] = "Drains " .. -drain.HP .. " HP over time"
+	end
+	local fixedHP = artifactFixedHP[it.Number]
+	if fixedHP then
+		lines[#lines + 1] = StrColor(255, 64, 64, "Hit Points are set to " .. fixedHP)
 	end
 	--pre-colored red: the caller wraps lines in orange, and the inner color
 	--code wins, so the malus stands out from the bonuses around it
@@ -499,17 +568,14 @@ function MawArtifactLevel()
 	return 0
 end
 
-function MawArtifactOnHitDamage(it, effect, rand, pl)
-	if not effect.Damage then
-		return 0
-	end
+function MawArtifactOnHitDamage(it, coeff, rand, pl)
 	local lo, hi, avg = enchantDamageRange(it, ARTIFACT_ONHIT_ENCHANT, MawArtifactLevel())
 	local damage = avg
 	if rand then
 		damage = math.random(round(lo), round(hi))
 	end
 	local pace=pl and GetPlayerBaseRecovery(pl, it)/100 or 1
-	return damage*effect.Damage*pace
+	return damage*coeff*pace
 end
 
 function MawArtifactOnHitPower(it, pl)
@@ -517,7 +583,11 @@ function MawArtifactOnHitPower(it, pl)
 	if not effect or it.Broken then
 		return 0
 	end
-	return MawArtifactOnHitDamage(it, effect, false, pl)
+	local total = 0
+	for _, entry in ipairs(onHitDamages(effect)) do
+		total = total + MawArtifactOnHitDamage(it, entry[2], false, pl)
+	end
+	return total
 end
 
 --damageKindMap is index -> const.Damage; resistances are read by index, so the
@@ -547,21 +617,28 @@ end
 local function onHitForItem(t, pl, it)
 	local effect = it and artifactOnHit[it.Number]
 	if not effect or it.Broken then
-		return 0
+		return 0, 0
 	end
-	local damage = MawArtifactOnHitDamage(it, effect, true, pl)
+	local mult = 1
 	if effect.MultVs then
-		local kind = Game.Bolster.Monsters[t.Monster.Id].Type
-		damage = damage*(effect.MultVs[kind] or 1)
+		mult = effect.MultVs[Game.Bolster.Monsters[t.Monster.Id].Type] or 1
 	end
-	--no DamageKind means physical, and physical is still resisted as such --
-	--leaving it unresisted would make the "plain" artifacts quietly the best
-	local kind = effect.DamageKind or const.Damage.Phys
-	damage = damage/2^(resistanceFor(t.Monster, kind)/100)
+	local total, elemental = 0, 0
+	for _, entry in ipairs(onHitDamages(effect)) do
+		local kind = entry[1]
+		local damage = MawArtifactOnHitDamage(it, entry[2], true, pl)*mult
+		--no DamageKind means physical, and physical is still resisted as such --
+		--leaving it unresisted would make the "plain" artifacts quietly the best
+		damage = damage/2^(resistanceFor(t.Monster, kind)/100)
+		total = total + damage
+		if kind ~= const.Damage.Phys then
+			elemental = elemental + damage
+		end
+	end
 	if effect.OnHit then
 		effect.OnHit(t, pl, it)
 	end
-	return damage, kind
+	return total, elemental
 end
 
 --The "artifact-on-hit" stage of the DamageToMonster pipeline. Same slots and
@@ -578,11 +655,9 @@ function MawArtifactOnHit(t)
 	local pl = data.Player
 	local damage = 0
 	local elemental = 0
-	local function add(d, kind)
+	local function add(d, e)
 		damage = damage + d
-		if d > 0 and kind ~= const.Damage.Phys then
-			elemental = elemental + d
-		end
+		elemental = elemental + e
 	end
 	if not data.Object and t.DamageKind == 4 then
 		for i = 0, 1 do
@@ -801,6 +876,11 @@ artifactPartyBuffs = {
 	[522]  = {[const.PartyBuff.FeatherFall] = 3},		-- Archangel Wings
 	[1331] = {[const.PartyBuff.FeatherFall] = 3},		-- Hermes' Sandals
 	[1338] = {[const.PartyBuff.FeatherFall] = 3},		-- Lady's Escort ring
+	[534]  = {[const.PartyBuff.ProtectionFromMagic] = {Power = 50, Skill = 4}},	-- Herondale's Lost Shield
+}
+
+artifactPartySpellBuffs = {
+	[536] = {const.Spells.Fate},		-- Lucky Hat
 }
 
 HORN_OF_ROS = 2055
@@ -808,9 +888,13 @@ HORN_OF_ROS = 2055
 local ARTIFACT_BUFF_DURATION = const.Minute*3
 
 local function refreshBuff(buff, skill)
+	local power = skill
+	if type(skill) == "table" then
+		power, skill = skill.Power, skill.Skill
+	end
 	buff.ExpireTime = math.max(buff.ExpireTime, Game.Time + ARTIFACT_BUFF_DURATION)
-	if buff.Power < skill then
-		buff.Power = skill
+	if buff.Power < power then
+		buff.Power = power
 		buff.Skill = skill
 	end
 	buff.OverlayId = 0
@@ -827,6 +911,15 @@ local function partyHasItem(number)
 	return false
 end
 
+local function grantPartySpellBuff(spell)
+	local expire = Game.Time + ARTIFACT_BUFF_DURATION
+	for i = 0, Party.High do
+		local pl = Party[i]
+		local list = vars.mawPotionBuff and vars.mawPotionBuff[pl:GetIndex()]
+		setPotionBuff(pl, spell, math.max(list and list[spell] or 0, expire), POTION_BUFF_FULL_POWER)
+	end
+end
+
 function mawTick_ArtifactBuffs()
 	for i = 0, Party.High do
 		local pl = Party[i]
@@ -841,6 +934,12 @@ function mawTick_ArtifactBuffs()
 			if partyBuffs then
 				for buff, skill in pairs(partyBuffs) do
 					refreshBuff(Party.SpellBuffs[buff], skill)
+				end
+			end
+			local partySpells = artifactPartySpellBuffs[it.Number]
+			if partySpells then
+				for _, spell in ipairs(partySpells) do
+					grantPartySpellBuff(spell)
 				end
 			end
 		end
@@ -891,17 +990,8 @@ artifactImmunities = {
 	[1309] = {[const.MonsterBonus.Paralyze] = true},
 	-- Kelebrim
 	[1322] = {[const.MonsterBonus.Stone] = true},
-	-- Cloak of the Sheep
-	[1332] = {[const.MonsterBonus.Insane] = true,
-			[const.MonsterBonus.Disease1] = true,
-			[const.MonsterBonus.Disease2] = true,
-			[const.MonsterBonus.Disease3] = true,
-			[const.MonsterBonus.Paralyze] = true,
-			[const.MonsterBonus.Stone] = true,
-			[const.MonsterBonus.Poison1] = true,
-			[const.MonsterBonus.Poison2] = true,
-			[const.MonsterBonus.Poison3] = true,
-			[const.MonsterBonus.Asleep] = true},
+	-- Cloak of the Sheep: every status effect
+	[1332] = true,
 	-- Medusa's Mirror
 	[1341] = {[const.MonsterBonus.Stone] = true},
 	-- Pendragon
@@ -918,9 +1008,22 @@ function events.DoBadThingToPlayer(t)
 	end
 	for it in t.Player:EnumActiveItems() do
 		local immune = artifactImmunities[it.Number]
-		if immune and immune[t.Thing] then
+		if immune and (immune == true or immune[t.Thing]) then
 			t.Allow = false
 			return
+		end
+	end
+end
+
+artifactFixedHP = {
+	[1324] = 1,	-- Scholar's Cap
+}
+
+function MawArtifactFixedHP(pl)
+	for it in pl:EnumActiveItems() do
+		local hp = artifactFixedHP[it.Number]
+		if hp then
+			return hp
 		end
 	end
 end
@@ -937,8 +1040,10 @@ artifactAttackSpeed = {
 	[512]  = -20,	-- Longseeker
 	[515]  = -20,	-- Supreme Plate
 	[518]  = -20,	-- Herald's Boots
+	[524]  = -20,	-- Havoc
 	[532]  = -20,	-- Lightning Crossbow
 	[1302] = -20,	-- Puck
+	[1305] = -20,	-- Corsair
 	[2024] = -20,	-- Merlin
 	[2025] = -20,	-- Percival
 }

@@ -694,6 +694,9 @@ local function stage_resAndRetaliation(t)
 		t.Result=t.Result*(1+taken/100)
 	end
 
+	if t.Player and data and data.Object==nil and t.DamageKind==4 and MawArtifactIgnoresPhysRes(t.Player) then
+		res=0
+	end
 	t.RetaliationRes = res
 	t.Result = resDivide(t.Result, res)
 end
