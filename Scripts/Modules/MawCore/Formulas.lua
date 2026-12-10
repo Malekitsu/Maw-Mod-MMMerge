@@ -166,7 +166,8 @@ end
 --   mult  = estimated effective mana at that level / ascensionRefMana
 --   norm  = level with ascensionRefMana / level
 --   cost (spellBaseCost): cost + max(cheapSpellRefCost - cost, 0) x cheapSpellCostShare x min(a/cheapSpellFullAscension, 1)
---   spell table (spellTableDamage): base = cost x spellBasePerCost x coefBase, average die = cost^spellScalingExp x coefScaling
+--   spell table (spellTableDamage), rel = cost / spellRefCost:
+--     base = spellRefBase x rel^spellBaseExp x coefBase, average die = spellRefScaling x rel^spellScalingExp x coefScaling
 --   damage (ascendSpellParts), dice = SKILL_ENCHANT_MULT x a:
 --     bonus = (mult - 1) x (base + dice x norm x average die)
 --     base  = base + bonus x coefBase / (coefBase + coefScaling)
@@ -174,8 +175,11 @@ end
 --   spellAddScale / spellDiceScale: mult and mult x norm, the same total without the split
 --   mana:  cost x mult x (1 - 0.125m)
 Formulas.ascensionRefMana   = 330
-Formulas.spellBasePerCost   = 2
-Formulas.spellScalingExp    = 0.7
+Formulas.spellRefCost       = 2
+Formulas.spellRefBase       = 4
+Formulas.spellRefScaling    = 2
+Formulas.spellBaseExp       = 0.85
+Formulas.spellScalingExp    = 0.6
 Formulas.spellDamageMult    = 0.7
 Formulas.cheapSpellRefCost  = 30
 Formulas.cheapSpellCostShare = 1/5
@@ -190,7 +194,9 @@ function Formulas.spellBaseCost(cost, a)
 end
 
 function Formulas.spellTableDamage(cost, coefBase, coefScaling)
-	return cost*Formulas.spellBasePerCost*coefBase, cost^Formulas.spellScalingExp*coefScaling
+	local rel = cost/Formulas.spellRefCost
+	return Formulas.spellRefBase*rel^Formulas.spellBaseExp*coefBase,
+		Formulas.spellRefScaling*rel^Formulas.spellScalingExp*coefScaling
 end
 
 local function ascensionCurve(a)
