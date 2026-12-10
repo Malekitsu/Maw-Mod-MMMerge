@@ -98,15 +98,15 @@ skillRecovery =
 
 skillDamage =
 {
-	[const.Skills.Staff]	= 2,
-	[const.Skills.Sword]	= 2,
-	[const.Skills.Dagger]	= 2,
-	[const.Skills.Axe]		= 2,
-	[const.Skills.Spear]	= 2,
-	[const.Skills.Bow]		= 2,
-	[const.Skills.Mace]		= 2,
+	[const.Skills.Staff]	= 4,
+	[const.Skills.Sword]	= 4,
+	[const.Skills.Dagger]	= 4,
+	[const.Skills.Axe]		= 4,
+	[const.Skills.Spear]	= 4,
+	[const.Skills.Bow]		= 4,
+	[const.Skills.Mace]		= 4,
 	[const.Skills.Blaster]	= 4,
-	[const.Skills.Unarmed]	= 2,
+	[const.Skills.Unarmed]	= 4,
 }
 -- weapon skill AC bonuses (by rank)
 
@@ -174,7 +174,7 @@ twoHandedWeaponDamageBonusByMastery = {
 }
 
 armsmasterSkill={
-	["Damage"]={0,1,1,1.5,2,[0]=0},
+	["Damage"]={1,1.5,1.5,2,2.5,[0]=0},
 	["Speed"]={0,0,1,1,1,[0]=0},
 	["Attack"]={1,1,1,1,1,[0]=0},
 }

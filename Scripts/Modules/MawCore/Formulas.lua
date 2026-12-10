@@ -170,12 +170,13 @@ end
 --     base = spellRefBase x rel^spellTableExp x coefBase, average die = spellRefScaling x rel^spellTableExp x coefScaling
 --   damage (ascendSpellParts), dice = SKILL_ENCHANT_MULT x a, reference = the spell table at coefficients 1 / 1:
 --     bonus = (mult^ascensionManaEfficiency - 1) x (reference base + dice x norm x reference average die) / 2
---     base  = (base + bonus x coefBase) x skillBase^a (the recovery slowdown)
---     die   = (average die + bonus x coefScaling / dice) x skillBase^a
+--     base  = (base + bonus x coefBase) x ascensionDamageBase^a (the recovery slowdown is 1.015^a)
+--     die   = (average die + bonus x coefScaling / dice) x ascensionDamageBase^a
 --   spellAddScale / spellDiceScale: what base and die end up multiplied by, for a spell of cheapSpellRefCost mana
 --   mana:  cost x mult x (1 - 0.125m)
 Formulas.ascensionRefMana   = 330
 Formulas.ascensionManaEfficiency = 0.85
+Formulas.ascensionDamageBase = 1.02
 Formulas.spellRefCost       = 2
 Formulas.spellRefBase       = 2
 Formulas.spellRefScaling    = 1
@@ -281,8 +282,8 @@ function Formulas.ascendSpellParts(refBase, refDie, a, coefBase, coefScaling)
 	mult = mult^Formulas.ascensionManaEfficiency
 	local dice = SKILL_ENCHANT_MULT*a
 	local bonus = (mult - 1)*(refBase + dice*diceNorm*refDie)/2
-	local castTime = Formulas.ascensionSpell.skillBase^a
-	return (base + bonus*coefBase)*castTime, (avgDie + bonus*coefScaling/dice)*castTime
+	local growth = Formulas.ascensionDamageBase^a
+	return (base + bonus*coefBase)*growth, (avgDie + bonus*coefScaling/dice)*growth
 end
 
 -- 1 outside Austerity
