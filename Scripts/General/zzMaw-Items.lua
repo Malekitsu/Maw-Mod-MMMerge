@@ -1888,6 +1888,11 @@ function checktext(MaxCharges,bonus2,it)
 	local function enchDmgText(id, kind)
 		return "Adds " .. enchRangeText(id) .. " points of " .. kind .. " damage."
 	end
+	local spellShareText=""
+	local equippedSpell=Party[plId].AttackSpell==0 and Party[plId].QuickSpell or Party[plId].AttackSpell
+	if not MawCore.Formulas.austerity() and spellPowers[equippedSpell] and spellPowers[equippedSpell].coefBase then
+		spellShareText=string.format(" (%g%% with %s)", round(GetSpellEnchantMult(equippedSpell, 0)*100), Game.SpellsTxt[equippedSpell].Name)
+	end
 
 	bonus2txt={
 		[1] =  " +" .. math.floor(bonusEffects[1].statModifier * mult) .. " to all Resistances.",
@@ -1917,7 +1922,7 @@ function checktext(MaxCharges,bonus2,it)
 		[34] = "Water Magic Skill +" .. MawCore.Formulas.chargesSchoolSkill(MaxCharges),
 		--stats enchants
 		[38] = "Meditation Skill +" .. MawCore.Formulas.chargesMeditationSkill(MaxCharges),
-		[39] = "Adds " .. enchRangeText(39) .. " to spell damage and +" .. math.floor(bonusEffects[46].statModifier * mult).. " Intellect and personality.",
+		[39] = "Adds " .. enchRangeText(39) .. " to spell damage" .. spellShareText .. " and +" .. math.floor(bonusEffects[46].statModifier * mult).. " Intellect and personality.",
 		[40] = "Leech 10% of magical damage, increases cast speed (does not stack).",
 		[42] = " +" .. math.floor(bonusEffects[42].statModifier * mult) .. " to Seven Stats, HP, SP, Armor, Resistances.",
 		[43] = " +" .. math.floor(bonusEffects[43].statModifier * mult) .. " to Endurance, Armor, Hit points.",
@@ -2100,7 +2105,8 @@ reagentPrices={
 --ENCHANTS HERE
 --MELEE bonuses
 --{min,max} set only the roll's shape; Coeff = share of the undamped
---item-level weapon damage dealt on average (see enchantDamageRange)
+--item-level weapon damage dealt on average (see enchantDamageRange);
+--39 (spells) takes that share of GetSpellLevelDamage outside Austerity
 enchantbonusdamage = {}
 enchantbonusdamage[4] = {3,4,["Type"]=2,["Coeff"]=0.2}
 enchantbonusdamage[5] = {9,12,["Type"]=2,["Coeff"]=0.3}
@@ -2124,7 +2130,9 @@ ENCHANT_FLOOR_SHARE = 0.5
 function enchantDamageRange(it, id, itemLevel)
 	local ench=enchantbonusdamage[id]
 	local levelDamage
-	if itemLevel then
+	if id==39 and not MawCore.Formulas.austerity() then
+		levelDamage=GetSpellLevelDamage(it, itemLevel)
+	elseif itemLevel then
 		levelDamage=getWeaponLevelDamage(itemLevel, IsTwoHandedWeapon(it), GetWeaponFlatDamage(it))
 	else
 		levelDamage=GetWeaponLevelDamage(it)
@@ -2141,6 +2149,7 @@ end
 --enchant 40: faster spell casting from any weapon slot (main, offhand or
 --bow), ONE instance only -- it does not stack across items. getSpellDelay
 --applies it and the haste displays print it, so both must read this.
+SPELL_HASTE_ENCHANT_MULT = 1.1
 function HasSpellHasteEnchant(pl)
 	for i=0,2 do
 		local it=pl:GetActiveItem(i)
@@ -4341,7 +4350,11 @@ function calcFireAuraDamage(pl, it, res, speedMult, isSpell, calcType, hitCritMu
 		local id=pl:GetIndex()
 		--aura scales with the undamped item-level weapon damage; the flat base
 		--every weapon shares is not part of that scale
-		local damage=GetWeaponLevelDamage(it)*fireAuraDamage[m]
+		local levelDamage=GetWeaponLevelDamage(it)
+		if isSpell and not MawCore.Formulas.austerity() then
+			levelDamage=GetSpellLevelDamage(it)
+		end
+		local damage=levelDamage*fireAuraDamage[m]
 		damage=math.max(damage, fireAuraMinDamage[m]*(IsTwoHandedWeapon(it) and 2 or 1))
 		damage=damage*GetLegendary19Mult(pl)
 		if calcType~="tooltip" and vars.legendaries and vars.legendaries[id] and table.find(vars.legendaries[id], 26) then
@@ -4663,4 +4676,19 @@ end
 
 function GetWeaponLevelDamage(it)
 	return getWeaponLevelDamage(MawCore.ItemLevel.OfItem(it), IsTwoHandedWeapon(it), GetWeaponFlatDamage(it))
+end
+
+function SpellLoadoutEnchantUnits(enchantRamp, aura)
+	local staff=2*(enchantbonusdamage[39].Coeff*ENCHANT_DAMAGE_MULT*enchantRamp+aura)
+	local bow=aura
+	return staff+bow
+end
+
+function GetSpellEnchantShare()
+	return MawCore.Formulas.spellEnchantTotal/SpellLoadoutEnchantUnits(1, fireAuraDamage[#fireAuraDamage])
+end
+
+function GetSpellLevelDamage(it, itemLevel)
+	return getPlayerEstimatedSpellHit(itemLevel or MawCore.ItemLevel.OfItem(it))*GetSpellEnchantShare()
+		*(IsTwoHandedWeapon(it) and 2 or 1)
 end

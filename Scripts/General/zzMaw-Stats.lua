@@ -170,7 +170,7 @@ function getSpellDelay(pl,spell)
 	local haste=math.floor(pl:GetSpeed()/SPELL_HASTE_DIVISOR)
 	local enchantMult=1
 	if HasSpellHasteEnchant(pl) then
-		enchantMult=1.1
+		enchantMult=SPELL_HASTE_ENCHANT_MULT
 	end
 	local ascensionSkill=0
 	local skill=SplitSkill(pl:GetSkill(const.Skills.Learning))
@@ -1322,13 +1322,7 @@ function calcPowerVitality(pl, statsMenu)
 				enchantDamage=enchantDamage+dmg+dmg2
 			end
 		end
-		enchantDamage=enchantDamage*1.015^ascensionSkill
-		if table.find(aoespells, spellIndex) then
-			enchantDamage=enchantDamage/2.5
-			if vars.madnessMode then
-				--enchantDamage=enchantDamage*0.7
-			end
-		end
+		enchantDamage=enchantDamage*GetSpellEnchantMult(spellIndex, ascensionSkill)
 		haste=math.floor(pl:GetSpeed()/10)/100+1
 		delay=getSpellDelay(pl,spellIndex) or 100
 		DPS3=round((power*(1+math.min(critChance,1)*(critDamage-1))+enchantDamage)/(delay/100)*math.max(critChance,1))			

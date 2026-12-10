@@ -184,6 +184,7 @@ Formulas.spellDamageMult    = 0.7
 Formulas.cheapSpellRefCost  = 30
 Formulas.cheapSpellCostShare = 1/5
 Formulas.cheapSpellFullAscension = 50
+Formulas.spellEnchantTotal  = 0.3
 
 function Formulas.spellBaseCost(cost, a)
 	if Formulas.austerity() or cost >= Formulas.cheapSpellRefCost then

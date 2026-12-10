@@ -420,22 +420,27 @@ local function levelAtEffectiveMana(mana)
 	return hi
 end
 
-local ascensionCache, ascensionRefLevel = {}, nil
+local ascensionCache, spellHitCache, ascensionRefLevel = {}, {}, nil
 local ascMadness, ascInsanity, ascAusterity, ascBolster, ascRefMana
+
+local function refreshAscensionCaches()
+	local refMana = MawCore.Formulas.ascensionRefMana
+	if vars.madnessMode ~= ascMadness or vars.insanityMode ~= ascInsanity
+			or vars.AusterityMode ~= ascAusterity
+			or Game.BolsterAmount ~= ascBolster or refMana ~= ascRefMana then
+		ascensionCache, spellHitCache = {}, {}
+		ascMadness, ascInsanity = vars.madnessMode, vars.insanityMode
+		ascAusterity, ascBolster, ascRefMana = vars.AusterityMode, Game.BolsterAmount, refMana
+		ascensionRefLevel = levelAtEffectiveMana(refMana)
+	end
+	return refMana
+end
 
 function getAscensionManaMult(a)
 	if a <= 0 then
 		return 1, 1
 	end
-	local refMana = MawCore.Formulas.ascensionRefMana
-	if vars.madnessMode ~= ascMadness or vars.insanityMode ~= ascInsanity
-			or vars.AusterityMode ~= ascAusterity
-			or Game.BolsterAmount ~= ascBolster or refMana ~= ascRefMana then
-		ascensionCache = {}
-		ascMadness, ascInsanity = vars.madnessMode, vars.insanityMode
-		ascAusterity, ascBolster, ascRefMana = vars.AusterityMode, Game.BolsterAmount, refMana
-		ascensionRefLevel = levelAtEffectiveMana(refMana)
-	end
+	local refMana = refreshAscensionCaches()
 	local curve = ascensionCache[a]
 	if not curve then
 		local level = ascensionRefLevel + levelAtSkill(a)
@@ -722,8 +727,9 @@ function getPlayerEstimatedPower(lvl)
 	return damage*hitChance
 end
 
-local SPELL_REF_NOVICE = {add = 8, dice = 2, delay = 110}	--fire bolt
-local SPELL_REF_GM = {add = 19, dice = 21, delay = 90}	--incinerate
+local SPELL_REF_NOVICE = {add = 8, dice = 2, delay = 110, cost = 2, coefBase = 1, coefScaling = 1}	--fire bolt
+local SPELL_REF_GM = {add = 19, dice = 21, delay = 90, cost = 30, coefBase = 1, coefScaling = 1}	--incinerate
+local SPELL_ENCHANT_LEVEL = 200	--level by which the staff carries enchant 39 and the bow enchant 40
 
 local function estimateSpellReference(lvl)
 	local th = masteryThresholds()
@@ -731,7 +737,32 @@ local function estimateSpellReference(lvl)
 	local a, b = SPELL_REF_NOVICE, SPELL_REF_GM
 	return a.add + (b.add - a.add)*t,
 		a.dice + (b.dice - a.dice)*t,
-		a.delay + (b.delay - a.delay)*t
+		a.delay + (b.delay - a.delay)*t,
+		t
+end
+
+local function benchmarkCast(ref, skill)
+	local F = MawCore.Formulas
+	local base, die = F.spellTableDamage(F.spellBaseCost(ref.cost, skill), ref.coefBase, ref.coefScaling)
+	base, die = F.ascendSpellParts(base, die, skill, ref.coefBase, ref.coefScaling)
+	return base + skill*SKILL_ENCHANT_MULT*die
+end
+
+function getPlayerEstimatedSpellHit(lvl)
+	refreshAscensionCaches()
+	local hit = spellHitCache[lvl]
+	if not hit then
+		local skill = estimateSkill(lvl)
+		local _, _, _, t = estimateSpellReference(lvl)
+		local empower = 1 + buffMult(const.Spells.Haste, skill, masteryPerLevel(lvl))
+		hit = (benchmarkCast(SPELL_REF_NOVICE, skill)*(1 - t) + benchmarkCast(SPELL_REF_GM, skill)*t)
+			*empower*(1 + getIntellectDamageMultiplier(estimateStat(lvl, true), lvl))
+		--NaN check
+		if lvl == lvl then
+			spellHitCache[lvl] = hit
+		end
+	end
+	return hit
 end
 
 function estimateSpellDelay(lvl, baseDelay)
@@ -749,29 +780,38 @@ function getPlayerEstimatedSpellPower(lvl)
 	local stat = estimateStat(lvl, true)
 
 	local add, dice, baseDelay = estimateSpellReference(lvl)
-	local empower = 1 + buffMult(const.Spells.Haste, skill, m)
-	dice = dice*empower*F.spellDiceScale(skill)*F.spellDamageMult
-	add = add*empower*F.spellAddScale(skill)*F.spellDamageMult
-
-	local power = add + skill*SKILL_ENCHANT_MULT*(1 + dice)/2
-
-	power = power*(1 + getIntellectDamageMultiplier(stat, lvl))
+	local power
+	if F.austerity() then
+		local empower = 1 + buffMult(const.Spells.Haste, skill, m)
+		dice = dice*empower*F.spellDiceScale(skill)*F.spellDamageMult
+		add = add*empower*F.spellAddScale(skill)*F.spellDamageMult
+		power = (add + skill*SKILL_ENCHANT_MULT*(1 + dice)/2)*(1 + getIntellectDamageMultiplier(stat, lvl))
+	else
+		power = getPlayerEstimatedSpellHit(lvl)
+	end
 
 	local legendary = legendaryRamp(lvl)
 	local critChance = F.critChance(stat, lvl) + 0.1*legendary
 		+ buffMult(const.Spells.Fate, skill, m)
 	local critDamage = F.critDamageMult(stat, lvl, vars.madnessMode, true)
-	power = power*(1 + math.min(critChance, 1)*(critDamage - 1))
-
 	local spellCritFactor = 1 + math.min(critChance, 1)*(critDamage - 1)
+
 	--legendary 19 is a flat enchant bonus now, here as on the melee side
 	local enchantLegendary = (1 + (LEGENDARY19_ENCHANT_MULT - 1)*legendary)
 		*(1 + (spellCritFactor - 1)*legendary)
-	local enchantBase = estimateWeaponLevelDamage(lvl)*enchantLegendary
-	local enchant = enchantBase*(expectedEnchantCoeff()*math.min(lvl/EXPECTED_ENCHANT_LEVEL, 1)
-		+ GetGradualMasteryValue(fireAuraDamage, skill, m))*1.015^skill
-
+	local fireAura = GetGradualMasteryValue(fireAuraDamage, skill, m)
 	local delay = estimateSpellDelay(lvl, baseDelay)
+	local enchant
+	if F.austerity() then
+		enchant = estimateWeaponLevelDamage(lvl)*enchantLegendary
+			*(expectedEnchantCoeff()*math.min(lvl/EXPECTED_ENCHANT_LEVEL, 1) + fireAura)*1.015^skill
+	else
+		local enchantRamp = math.min(lvl/SPELL_ENCHANT_LEVEL, 1)
+		enchant = power*GetSpellEnchantShare()*enchantLegendary*SpellLoadoutEnchantUnits(enchantRamp, fireAura)
+		delay = delay/(1 + (SPELL_HASTE_ENCHANT_MULT - 1)*enchantRamp)
+	end
+	power = power*spellCritFactor
+
 	return (power + enchant)/(delay/100)*math.max(critChance, 1)
 end
 
