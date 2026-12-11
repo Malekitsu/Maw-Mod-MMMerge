@@ -251,6 +251,21 @@ for _, p in ipairs{
 	mem.autohook2(p, selectionWritten)
 end
 
+local patchBase = Game.Dll["?ptr"]
+if patchBase then
+	for rva, code in pairs{
+		[0x411D5] = "\xC7\x00\x01\x00\x00\x00",
+		[0x42941] = "\xC7\x05\x50\x93\x51\x00\x01\x00\x00\x00",
+		[0x4419D] = "\xB8\xDC\x7A\x58\x00",
+		[0x46193] = "\xC7\x00\x01\x00\x00\x00",
+		[0x461E6] = "\xC7\x00\x01\x00\x00\x00",
+	} do
+		if mem.string(patchBase + rva, #code, true) == code then
+			mem.autohook2(patchBase + rva, selectionWritten)
+		end
+	end
+end
+
 do
 	local gameMeta = getmetatable(Game)
 	local setGameField = gameMeta.__newindex
