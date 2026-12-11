@@ -281,7 +281,8 @@ function events.GameInitialized2()
 	function events.GetSkill(t)
 		if t.Skill==const.Skills.Meditation then
 			if vars and vars.bonusMeditation and vars.bonusMeditation[t.PlayerIndex] and vars.bonusMeditation[t.PlayerIndex][1]>Game.Time then
-				t.Result=t.Result+vars.bonusMeditation[t.PlayerIndex][2]
+				local base,mastery=SplitSkill(t.Player.Skills[t.Skill])
+				t.Result=math.min(t.Result+vars.bonusMeditation[t.PlayerIndex][2], JoinSkill(base*2,mastery))
 			end
 		end
 	end

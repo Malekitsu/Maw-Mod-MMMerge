@@ -2641,7 +2641,8 @@ function events.GetSkill(t)
 	if table.find(meleeSkills, t.Skill) then
 		local index=t.Player:GetIndex()
 		if vars.legendaries and vars.legendaries[index] and table.find(vars.legendaries[index], 33) then
-			t.Result=t.Result+10
+			local base,mastery=SplitSkill(t.Player.Skills[t.Skill])
+			t.Result=math.min(t.Result+10, JoinSkill(base*2,mastery))
 		end
 	end
 	if table.find(meleeSkills, t.Skill) then
@@ -2663,7 +2664,8 @@ function events.GetSkill(t)
 	if t.Skill==const.Skills.Learning then
 		local index=t.Player:GetIndex()
 		if vars.legendaries and vars.legendaries[index] and table.find(vars.legendaries[index], 25) then
-			t.Result=t.Result+10
+			local base,mastery=SplitSkill(t.Player.Skills[t.Skill])
+			t.Result=math.min(t.Result+10, JoinSkill(base*2,mastery))
 		end
 	end
 end
