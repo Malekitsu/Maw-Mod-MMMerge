@@ -209,6 +209,7 @@ Scripts/Global/TownPortalSwitches.lua
 Scripts/Global/zzMaw_Arena.lua
 Scripts/Global/zzMaw_DimensionalMapsQuest.lua
 Scripts/Global/zzMAW_DruidCircletQuest.lua
+Scripts/Global/zzMaw_Equality.lua
 Scripts/Global/zzMaw_Legendaries.lua
 Scripts/Global/zzMaw_Mapping.lua
 Scripts/Global/zzMAW_MoveTrainers.lua
