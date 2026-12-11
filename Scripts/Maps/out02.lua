@@ -54,6 +54,11 @@ evt.map[504] = function()
 	end
 end
 
+Game.MapEvtLines:RemoveEvent(494)
+evt.map[494] = function()
+	evt.SpeakNPC{NPC = MawEqualityNPC}
+end
+
 evt.hint[2666]="Enroth"
 evt.map[2666] = function()
 	evt.MoveToMap{-9729, -10555, 160, 512, 0, 0, 0, 3, "oute3.odm"}
