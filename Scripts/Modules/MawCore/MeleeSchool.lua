@@ -799,9 +799,9 @@ function MeleeSchool.start()
 			end
 		end
 		local ascend = ascension
-		ascension = function(customIndex)
+		ascension = function(customIndex, only)
 			MeleeSchool.reset()
-			ascend(customIndex)
+			ascend(customIndex, only)
 			if austerity() then
 				MeleeSchool.apply(customIndex or Game.CurrentPlayer)
 			end

@@ -289,3 +289,21 @@ end
 function events.BeforeLoadMap()
 	selectionLoading = true
 end
+
+mem.autohook(0x4AFC5A, function(d)
+	local spell = mem.u4[d.ecx] - 0x18F
+	if spell >= 1 and spell <= Game.SpellsTxt.High then
+		events.call("ShowSpellInfo", {SpellId = spell})
+	end
+end)
+
+mem.autohook(0x411F3A, function(d)
+	local index = Game.CurrentPlayer
+	if index < 0 or index > Party.High then
+		return
+	end
+	local spell = Party[index].SpellBookPage*11 + mem.i4[d.esp + 4] + 1
+	if spell >= 1 and spell <= Game.SpellsTxt.High then
+		events.call("ShowSpellInfo", {SpellId = spell})
+	end
+end)

@@ -101,8 +101,9 @@ assassinSpellList={
 }
 
 ------------------------------------------------------------------------
--- Presentation swaps, verbatim from zzClasses. dkSkills/assassinSkills
--- stay global: zzMaw-Spells' ascension() calls them directly.
+-- Presentation swaps, split by when they are needed: names on selection
+-- (Classes.present), costs in ascension(), texts when a spell tooltip is
+-- read (ascensionSpellText). All global: zzMaw-Spells calls them directly.
 ------------------------------------------------------------------------
 
 local DKManaCost={
@@ -121,76 +122,100 @@ local DKManaCost={
 }
 Classes.DKManaCost = DKManaCost	--the damage pipeline charges the per-hit ones
 
-function dkSkills(isDK, id)
-	if isDK then
-		local pl=Party[id]
-		for key, value in pairs(DKManaCost) do
-			for i=1,4 do
-				Game.Spells[key]["SpellPoints" .. masteryName[i]]=value
-			end
+function dkCosts(only)
+	for key, value in pairs(only and {[only]=DKManaCost[only]} or DKManaCost) do
+		for i=1,4 do
+			Game.Spells[key]["SpellPoints" .. masteryName[i]]=value
 		end
-		
-		-- Spell 26: Icy Touch
-		local mult26 = DKDamageMult[26]
+	end
+end
+
+function dkNames(isDK)
+	if isDK then
 		Game.SpellsTxt[26].Name="Icy Touch"
+		Game.SpellsTxt[29].Name="Frostbite"
+		Game.SpellsTxt[32].Name="Ice Bomb"
+		Game.SpellsTxt[68].Name="Blood Leech"
+		Game.SpellsTxt[74].Name="Superior Blood Leech"
+		Game.SpellsTxt[76].Name="Asphyxiate"
+		Game.SpellsTxt[90].Name="Death Coil"
+		Game.SpellsTxt[96].Name="Death Grasp"
+		Game.SpellsTxt[97].Name="Death Breath"
+		Skillz.setName(14, "Frost")
+		Skillz.setName(18, "Blood")
+		Skillz.setName(20, "Unholy")
+	else
+		for key, value in pairs(spellDesc) do
+			Game.SpellsTxt[key].Name=value.Name
+		end
+		Skillz.setName(14, "Water Magic")
+		Skillz.setName(18, "Body Magic")
+		Skillz.setName(20, "Dark Magic")
+	end
+end
+
+local dkText={
+	-- Spell 26: Icy Touch
+	[26]=function(pl)
+		local mult26 = DKDamageMult[26]
 		Game.SpellsTxt[26].Description="This spell is exclusive to Death Knights and deals damage equal to " .. (mult26[1]*100) .. "% of current weapon damage."
 		Game.SpellsTxt[26].Normal="Deals damage equal to " .. (mult26[1]*100) .. "% of Melee damage"
 		Game.SpellsTxt[26].Expert="Monster slows by 1/2 of speed"
 		Game.SpellsTxt[26].Master="Damage Increased to " .. (mult26[3]*100) .. "%"
 		Game.SpellsTxt[26].GM="Monster slows by 1/4 of speed"
-		
-		-- Spell 29: Frostbite
+	end,
+	-- Spell 29: Frostbite
+	[29]=function(pl)
 		local mult29 = DKDamageMult[29]
-		Game.SpellsTxt[29].Name="Frostbite"
 		Game.SpellsTxt[29].Description="This is the strongest single damage spell available to death knights and deals damage equal to " .. (mult29[1]*100) .. "% of current weapon damage."
 		Game.SpellsTxt[29].Expert="n/a"
 		Game.SpellsTxt[29].Master="Deals damage equal to " .. (mult29[3]*100) .. "% of Melee damage"
 		Game.SpellsTxt[29].GM="Deals damage equal to " .. (mult29[4]*100) .. "% of Melee damage"
-		
-		-- Spell 32: Ice Bomb
+	end,
+	-- Spell 32: Ice Bomb
+	[32]=function(pl)
 		local mult32 = DKDamageMult[32]
-		Game.SpellsTxt[32].Name="Ice Bomb"
 		Game.SpellsTxt[32].Description="Throw an ice bomb that shatters upon hitting something, most effective versus big foes or multiple enemies.\nDeals damage equal to " .. (mult32[1]*100) .. "% of current weapon damage."
 		Game.SpellsTxt[32].Expert="n/a"
 		Game.SpellsTxt[32].Master="n/a"
 		Game.SpellsTxt[32].GM="Each hit deals damage equal to " .. (mult32[4]*100) .. "% of Melee damage"
-		
-		
-		
+	end,
+	[68]=function(pl)
 		local bloodS, bloodM=SplitSkill(pl.Skills[const.Skills.Body])
-		
 		local FHP=pl:GetFullHP()
 		local leech=MawCore.Formulas.bloodLeech
-		Game.SpellsTxt[68].Name="Blood Leech"
 		Game.SpellsTxt[68].Description="Activating this spell imbues the knight body with blood, leeching life upon attacking at the cost of 6 spell points."
 		Game.SpellsTxt[68].Normal="Leeches " .. round(leech(FHP, bloodS, 1)) .. " Hit Points"
 		Game.SpellsTxt[68].Expert="Leeches " .. round(leech(FHP, bloodS, 2)) .. " Hit Points"
 		Game.SpellsTxt[68].Master="Leeches " .. round(leech(FHP, bloodS, 3)) .. " Hit Points"
 		Game.SpellsTxt[68].GM="Leeches " .. round(leech(FHP, bloodS, 4)) .. " Hit Points"
-		
-		-- Spell 74: Superior Blood Leech
-		Game.SpellsTxt[74].Name="Superior Blood Leech"
+	end,
+	-- Spell 74: Superior Blood Leech
+	[74]=function(pl)
+		local bloodS, bloodM=SplitSkill(pl.Skills[const.Skills.Body])
+		local FHP=pl:GetFullHP()
+		local leech=MawCore.Formulas.bloodLeech
 		Game.SpellsTxt[74].Description="Activating this spell imbues the knight essence with blood, leeching a superior amount of life upon attacking at the cost of 12 spell points."
 		Game.SpellsTxt[74].Master="n/a"
 		Game.SpellsTxt[74].GM="Leeches " .. round(leech(FHP, bloodS, 4) * 2) .. " Hit Points"
-		
-		-- Spell 76: Asphyxiate (no entry in DKDamageMult, but description mentions 110% and 140%)
+	end,
+	-- Spell 76: Asphyxiate (no entry in DKDamageMult, but description mentions 110% and 140%)
+	[76]=function(pl)
 		local mult76= DKDamageMult[76]
-		Game.SpellsTxt[76].Name="Asphyxiate"
 		Game.SpellsTxt[76].Description="Asphyxiate the target deal damage equal to " .. (mult76[3]*100) .. "% and making him unable to act for 4 seconds"
 		Game.SpellsTxt[76].Master="No additional effects"
 		Game.SpellsTxt[76].GM="Damage increased to " .. (mult76[4]*100) .. "%"
-		
-		-- Spell 90: Death Coil
+	end,
+	-- Spell 90: Death Coil
+	[90]=function(pl)
 		local mult90 = DKDamageMult[90]
-		Game.SpellsTxt[90].Name="Death Coil"
 		Game.SpellsTxt[90].Description="A deadly spell capable to heal the caster upon hitting the target by an amount equal to double the Life leech enchant. Deals damage equal to " .. (mult90[1]*100) .. "% of the base weapon damage"
 		Game.SpellsTxt[90].Normal="N/A"
 		Game.SpellsTxt[90].Expert="Deals damage equal to " .. (mult90[2]*100) .. "%"
 		Game.SpellsTxt[90].Master="Leech amount increased by 50%"
 		Game.SpellsTxt[90].GM="Damage increased to " .. (mult90[4]*100) .. "%"
-		
-		Game.SpellsTxt[96].Name="Death Grasp"
+	end,
+	[96]=function(pl)
 		Game.SpellsTxt[96].Description=string.format("Activating this spell imbues the knight's body with dark powers. Every melee hit costs %d spell points and leaves the target dealing %d%% less damage for %gs, refreshed on each hit.",
 			DKManaCost[96],
 			round((1 - MawCore.Damage.monsterDamageDebuff[const.MonsterBuff.DamageHalved])*100),
@@ -198,29 +223,21 @@ function dkSkills(isDK, id)
 		Game.SpellsTxt[96].Expert="n/a"
 		Game.SpellsTxt[96].Master="No additional effects"
 		Game.SpellsTxt[96].GM="Target also loses the ability to attack at range"
-		
-		-- Spell 97: Death Breath
+	end,
+	-- Spell 97: Death Breath
+	[97]=function(pl)
 		local mult97 = DKDamageMult[97]
-		Game.SpellsTxt[97].Name="Death Breath"
 		Game.SpellsTxt[97].Description="A lethal explosion dealing huge damage to all monsters in the area. Can be used safely also in close combat.\nDeals damage equal to " .. (mult97[1]*100) .. "% of weapon damage"
 		Game.SpellsTxt[97].Expert="n/a"
 		Game.SpellsTxt[97].Master="n/a"
 		Game.SpellsTxt[97].GM="This spell is as good as it will ever be!"
-		
-		--skill names and desc
-		
-		Skillz.setName(14, "Frost")
-		Skillz.setName(18, "Blood")
-		Skillz.setName(20, "Unholy")
-	else
-		for key, value in pairs(spellDesc) do
-			for key2, value2 in pairs(value) do
-				Game.SpellsTxt[key][key2]=value2
-			end
-		end
-		Skillz.setName(14, "Water Magic")
-		Skillz.setName(18, "Body Magic")
-		Skillz.setName(20, "Dark Magic")
+	end,
+}
+
+function dkTexts(id, only)
+	local pl=Party[id]
+	for spell, text in pairs(only and {[only]=dkText[only]} or dkText) do
+		text(pl)
 	end
 end
 
@@ -236,60 +253,78 @@ local function elementalistSkills(isElementalist, id)
 	-- school progression tooltips (12-15 part 5) moved to SkillTooltip builders (SKILL_TOOLTIPS.md)
 end
 
-function assassinSkills(isAssassin, pl)
-	if isAssassin then
-		if pl then
-			vars.assassinStacks=vars.assassinStacks or {}
-			vars.assassinStacks[pl:GetIndex()]=vars.assassinStacks[pl:GetIndex()] or 0
-			for key, value in pairs(assassinSpells) do
-				local id=pl:GetIndex()
-				if vars.assassinStacks[id]<assassinSpells[key].StackCost then
-					for i=1,4 do
-						Game.Spells[key]["SpellPoints" .. masteryName[i]]=1000
-					end
-				else
-					for i=1,4 do
-						Game.Spells[key]["SpellPoints" .. masteryName[i]]=assassinSpells[key].Cost
-					end
-				end
+function assassinCosts(pl, only)
+	vars.assassinStacks=vars.assassinStacks or {}
+	vars.assassinStacks[pl:GetIndex()]=vars.assassinStacks[pl:GetIndex()] or 0
+	for key, value in pairs(only and {[only]=assassinSpells[only]} or assassinSpells) do
+		local id=pl:GetIndex()
+		if vars.assassinStacks[id]<assassinSpells[key].StackCost then
+			for i=1,4 do
+				Game.Spells[key]["SpellPoints" .. masteryName[i]]=1000
+			end
+		else
+			for i=1,4 do
+				Game.Spells[key]["SpellPoints" .. masteryName[i]]=assassinSpells[key].Cost
 			end
 		end
-		--skill names and desc
-		
+	end
+end
+
+function assassinNames(isAssassin)
+	if isAssassin then
 		Skillz.setName(12, "Combat")
 		Skillz.setName(13, "Subtlety")
 		Skillz.setName(14, "Poisons")
 		Skillz.setName(15, "Assassination")
-		
-		Game.SpellsTxt[6].Description=string.format("Fires a ball of fire at a single target. When it hits, the ball explodes damaging all those nearby, including your characters if they're too close.  Fireball does %s%% of a melee attack damage.",assassinSpells[6].DamageMult*100)
-		Game.SpellsTxt[7].Description=string.format("Drops a Fire Spike on the ground that waits for a creature to get near it before exploding.  Fire Spikes last until you leave the map or they are triggered. Fire Spike does %s%% of a melee attack damage.",assassinSpells[7].DamageMult*100)
-		Game.SpellsTxt[18].Description=string.format("Lightning Bolt discharges electricity from the caster's hand to a single target.  It always hits and does %s%% of a melee attack damage.\n\nThe spell then arcs to a second target, hitting it as well.",assassinSpells[18].DamageMult*100)
-		Game.SpellsTxt[24].Description=string.format("Sprays poison at monsters directly in front of your characters.  Damage is low, but few monsters have resistance to Water Magic, so it usually works.  Each shot does %s%% of a melee attack damage.",assassinSpells[24].DamageMult*100)
-		Game.SpellsTxt[29].Description=string.format("Acid burst squirts a jet of extremely caustic acid at a single victim.  It always hits and does %s%% of a melee attack damage.",assassinSpells[29].DamageMult*100)
-		Game.SpellsTxt[34].Description=string.format("Slaps a monster with magical force, forcing it to recover from the stun spell before it can do anything else.  Stun also knocks monsters back a little, giving you a chance to get away while the getting is good.  The greater your skill in Earth Magic, the greater the effect of the spell. Stun does %s%% of a melee attack damage.",assassinSpells[34].DamageMult*100)
-		Game.SpellsTxt[39].Description=string.format("Fires a rotating, razor-thin metal blade at a single monster.  The blade does %s%% of a melee attack damage.\n\nBlades is the only spell capable to deal Physical damage.",assassinSpells[39].DamageMult*100)
-		Game.SpellsTxt[44].Description=string.format("Increases the weight of a single target enormously for an instant, causing internal damage equal to %s%% of a melee attack damage.",assassinSpells[44].DamageMult*100)
-		
-		Game.SpellsTxt[18].Expert="Spell hits up to 2 times"
-		Game.SpellsTxt[18].Master="Spell hits up to 3 times"
-		Game.SpellsTxt[18].GM="Spell hits up to 4 times"
-		
-		for key, value in pairs(assassinSpells) do
-			if assassinSpells[key].StackCost>0 then
-				Game.SpellsTxt[key].Description=Game.SpellsTxt[key].Description .. "\n\nThis Ability requires " .. assassinSpells[key].StackCost .. " Combo Points to be casted."
-			end
-		end
-		
 	else
 		for key, value in pairs(spellDesc2) do
-			for key2, value2 in pairs(value) do
-				Game.SpellsTxt[key][key2]=value2
-			end
+			Game.SpellsTxt[key].Name=value.Name
 		end
 		Skillz.setName(12, "Fire Magic")
 		Skillz.setName(13, "Air Magic")
 		Skillz.setName(14, "Water Magic")
 		Skillz.setName(15, "Earth Magic")
+	end
+end
+
+local assassinText={
+	[6]=function()
+		Game.SpellsTxt[6].Description=string.format("Fires a ball of fire at a single target. When it hits, the ball explodes damaging all those nearby, including your characters if they're too close.  Fireball does %s%% of a melee attack damage.",assassinSpells[6].DamageMult*100)
+	end,
+	[7]=function()
+		Game.SpellsTxt[7].Description=string.format("Drops a Fire Spike on the ground that waits for a creature to get near it before exploding.  Fire Spikes last until you leave the map or they are triggered. Fire Spike does %s%% of a melee attack damage.",assassinSpells[7].DamageMult*100)
+	end,
+	[18]=function()
+		Game.SpellsTxt[18].Description=string.format("Lightning Bolt discharges electricity from the caster's hand to a single target.  It always hits and does %s%% of a melee attack damage.\n\nThe spell then arcs to a second target, hitting it as well.",assassinSpells[18].DamageMult*100)
+		Game.SpellsTxt[18].Expert="Spell hits up to 2 times"
+		Game.SpellsTxt[18].Master="Spell hits up to 3 times"
+		Game.SpellsTxt[18].GM="Spell hits up to 4 times"
+	end,
+	[24]=function()
+		Game.SpellsTxt[24].Description=string.format("Sprays poison at monsters directly in front of your characters.  Damage is low, but few monsters have resistance to Water Magic, so it usually works.  Each shot does %s%% of a melee attack damage.",assassinSpells[24].DamageMult*100)
+	end,
+	[29]=function()
+		Game.SpellsTxt[29].Description=string.format("Acid burst squirts a jet of extremely caustic acid at a single victim.  It always hits and does %s%% of a melee attack damage.",assassinSpells[29].DamageMult*100)
+	end,
+	[34]=function()
+		Game.SpellsTxt[34].Description=string.format("Slaps a monster with magical force, forcing it to recover from the stun spell before it can do anything else.  Stun also knocks monsters back a little, giving you a chance to get away while the getting is good.  The greater your skill in Earth Magic, the greater the effect of the spell. Stun does %s%% of a melee attack damage.",assassinSpells[34].DamageMult*100)
+	end,
+	[39]=function()
+		Game.SpellsTxt[39].Description=string.format("Fires a rotating, razor-thin metal blade at a single monster.  The blade does %s%% of a melee attack damage.\n\nBlades is the only spell capable to deal Physical damage.",assassinSpells[39].DamageMult*100)
+	end,
+	[44]=function()
+		Game.SpellsTxt[44].Description=string.format("Increases the weight of a single target enormously for an instant, causing internal damage equal to %s%% of a melee attack damage.",assassinSpells[44].DamageMult*100)
+	end,
+}
+
+function assassinTexts(only)
+	for spell, text in pairs(only and {[only]=assassinText[only]} or assassinText) do
+		text()
+	end
+	for key, value in pairs(only and {[only]=assassinSpells[only]} or assassinSpells) do
+		if assassinSpells[key].StackCost>0 then
+			Game.SpellsTxt[key].Description=Game.SpellsTxt[key].Description .. "\n\nThis Ability requires " .. assassinSpells[key].StackCost .. " Combo Points to be casted."
+		end
 	end
 end
 
@@ -364,6 +399,13 @@ function mawTick_ElementalistStacks()
 	end
 end
 
+local function refreshSelectedAssassin(id)
+	local cur=Game.CurrentPlayer
+	if cur>=0 and cur<=Party.High and Party[cur]:GetIndex()==id then
+		ascension(cur)
+	end
+end
+
 function assassinationDamage(pl,mon,obj)
 	local id=pl:GetIndex()
 	vars.assassinDamage=vars.assassinDamage or {}
@@ -393,10 +435,7 @@ function assassinationDamage(pl,mon,obj)
 			local fullSP=pl:GetFullSP()
 			pl.SP=math.min(fullSP, pl.SP+(1+m)*5)
 			vars.assassinStacks[id]=math.min(vars.assassinStacks[id]+1,5)
-			local cur=Game.CurrentPlayer
-			if cur>=0 and cur<=Party.High and Party[cur]:GetIndex()==id then
-				ascension(cur)
-			end
+			refreshSelectedAssassin(id)
 		end
 	end)
 	if pl.SP>=manaCost and mon.ShowAsHostile then
@@ -417,6 +456,7 @@ function assassinationDamage(pl,mon,obj)
 			vars.AttackSpeedStackDecay[id]=vars.AttackSpeedStackDecay[id] or {}
 			vars.AttackSpeedStackDecay[id]=Game.Time+const.Minute*4
 		end
+		refreshSelectedAssassin(id)
 		local damage=vars.assassinDamage[id]
 		local monsters=0
 		for i=0,Map.Monsters.High do
@@ -655,12 +695,12 @@ Classes.List = {
 	{name = "seraph",       global = "seraphClass",       ids = {53, 54, 55}},
 	{name = "shaman",       global = "shamanClass",       ids = {59, 60, 61}},
 	{name = "dk",           global = "dkClass",           ids = {56, 57, 58},
-		present = function(on, id) dkSkills(on, id) end},
+		present = function(on, id) dkNames(on) end},
 	{name = "elementalist", global = "elementalistClass", ids = {62, 63, 64},
 		present = function(on, id) elementalistSkills(on, id) end},
 	{name = "assassin",     global = "assassinClass",
 		ids = {const.Class.Thief, const.Class.Rogue, const.Class.Assassin, const.Class.Spy},
-		present = function(on, id) assassinSkills(on, on and Party[id] or nil) end},
+		present = function(on, id) assassinNames(on) end},
 }
 
 local byName = {}
@@ -687,7 +727,7 @@ end
 Classes.presentSeq = 0
 
 -- Reset every class presentation, then apply the one this character needs.
--- The legacy contract, kept: reset all -> adjustSpellTooltips -> apply one.
+-- Names only: reset all -> buff rework names -> apply one.
 function Classes.present(id)
 	Classes.presentSeq = Classes.presentSeq + 1
 	for _, c in ipairs(Classes.List) do
@@ -695,7 +735,7 @@ function Classes.present(id)
 			c.present(false, id)
 		end
 	end
-	adjustSpellTooltips()
+	buffReworkNames()
 	if id >= 0 and id <= Party.High then
 		local c = Classes.of(Party[id])
 		if c and c.present then

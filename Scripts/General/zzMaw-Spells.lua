@@ -1600,9 +1600,9 @@ function events.GameInitialized2()
 		"This spell surrounds its target with the power of raw darkness, rendering it unable to fire missile attacks or cast spells. Further the target's movement is slowed, its armor class is halved and it deals %d%% less damage. Base duration %gs at Grandmaster, less below, extended by Ascension. Does not stack with Shrinking Ray.",
 		damageCut(const.MonsterBuff.DamageHalved), baseSeconds(const.Spells.DarkGrasp))
 	Game.SpellsTxt[const.Spells.DarkGrasp].Description=graspText
-	--spell 96 is a DK spell: dkSkills() restores non-DK characters from the
+	--spell 96 is a DK spell: restoreClassText() restores non-DK characters from the
 	--snapshot zzClasses takes earlier in GameInitialized2, so it needs the new
-	--text too or selecting a non-DK wipes it back to vanilla
+	--text too or a non-DK's tooltip shows the vanilla one
 	if spellDesc and spellDesc[const.Spells.DarkGrasp] then
 		spellDesc[const.Spells.DarkGrasp].Description=graspText
 	end
@@ -2516,6 +2516,27 @@ function events.SelectedPlayerChanged(t)
 	end
 end
 
+local function meleeSchoolSlot(spell)
+	for _, slots in pairs(MawCore.MeleeSchool.SLOTS) do
+		if table.find(slots, spell) then
+			return true
+		end
+	end
+	return false
+end
+
+function events.ShowSpellInfo(t)
+	local index=Game.CurrentPlayer
+	if index<0 or index>Party.High then
+		return
+	end
+	ascension(index, t.SpellId)
+	ascensionSpellText(index, t.SpellId)
+	if MawCore.MeleeSchool.active() and meleeSchoolSlot(t.SpellId) then
+		MawCore.MeleeSchool.apply(index)
+	end
+end
+
 -----------------------
 --Healing Spells
 -----------------------
@@ -2534,13 +2555,27 @@ function getPersonalityManaCostReduction(pl)
 	return getPersonalityManaCostMult(pl:GetPersonality(), getTotalLevel())
 end
 
+local function onlyList(list, only)
+	if not only then
+		return list
+	end
+	return table.find(list, only) and {only} or {}
+end
+
+local function onlyMap(map, only)
+	if not only then
+		return map
+	end
+	return {[only]=map[only]}
+end
+
 --Mana cost of the control spells.
-local function ascendCCSpellCosts(pl, s, m, personalityReduction)
+local function ascendCCSpellCosts(pl, s, m, personalityReduction, only)
 	--Austerity (old CC): the caster's level sets the cost, x(1 + 2 x difficulty), at every mastery
 	local oldCC=oldCCActive()
 	local diff=oldCC and getCCDiffMult(Game.BolsterAmount)
 	local _, ccCostMult=GetAscensionCostMults(pl, s, m)
-	for key, value in pairs(CCMAP) do
+	for key, value in pairs(onlyMap(CCMAP, only)) do
 		for i=1,4 do
 			local baseCost = spellCost[key][masteryName[i]]*ccCostMult
 			if oldCC then
@@ -2576,12 +2611,13 @@ end
 
 local masteryField={"Normal", "Expert", "Master", "GM"}
 
-local function ascendCCTooltips(pl, s)
+local function ascendCCTooltips(pl, s, spell)
 	if oldCCActive() then
 		--old CC: a flat duration, and the chance against a monster of your level
 		--(resistance about half its level, as under the old bolster)
 		local L=math.min(pl.LevelBase, 255)
-		for key, value in pairs(CCMAP) do
+		local key, value=spell, CCMAP[spell]
+		if value then
 			local seconds=oldCCDuration(key)/const.Minute*MawCore.Formulas.gameMinuteSeconds
 			local skill=SplitSkill(pl:GetSkill(value.School or const.Skills.Earth))
 			local chance=math.min(30/(30+L*0.75)*(1+skill*value.ChanceMult), 1)
@@ -2598,7 +2634,8 @@ local function ascendCCTooltips(pl, s)
 		return
 	end
 	local resistance=pl.LevelBase/CC_TOOLTIP_LEVELS_PER_RESISTANCE
-	for key, value in pairs(CCMAP) do
+	local key, value=spell, CCMAP[spell]
+	if value then
 		--same shape as applyCCDebuff
 		local duration=value.Duration/const.Minute*MawCore.Formulas.gameMinuteSeconds
 			*1.015^s/(1 + resistance/100)
@@ -2665,7 +2702,7 @@ function GetAscensionBaseCost(pl, cost, s)
 end
 
 --Mana cost of every damage spell.
-local function ascendSpellCosts(pl, s, m, elementalist, id, personalityReduction)
+local function ascendSpellCosts(pl, s, m, elementalist, id, personalityReduction, only)
 	--Austerity Shaman: damage spells use the Ascension skill itself (Novice at most), so they pay
 	--its mana cost like any caster, and on top of it a cost that grows like their school bonus
 	local costMult=GetAscensionCostMults(pl, s, m)
@@ -2673,8 +2710,7 @@ local function ascendSpellCosts(pl, s, m, elementalist, id, personalityReduction
 		local a, am=SplitSkill(pl:GetSkill(const.Skills.Learning))
 		costMult=MawCore.Formulas.shamanSpellCostMult(MawCore.Formulas.shamanSchoolSum(pl))*MawCore.Formulas.spellManaScale(a, am)
 	end
-	for v=1,#spells do
-		local num=spells[v]
+	for _, num in ipairs(onlyList(spells, only)) do
 		for i=1,4 do
 			local cost=spellCost[num][masteryName[i]]
 			local raised=GetAscensionBaseCost(pl, cost, s)
@@ -2696,61 +2732,142 @@ local function ascendSpellCosts(pl, s, m, elementalist, id, personalityReduction
 	end				
 end
 
-local function ascendDamageTooltips(s, m)
-	--change tooltips according to ascended damage
-	Game.SpellsTxt[2].Description=string.format("Launches a burst of fire at a single target.  Damage is %s+1-%s points of damage per point of skill in Fire Magic.   Firebolt is safe, effective and has a low casting cost.",dmgAddTooltip(s, m,2),diceMaxTooltip(s, m,2))
-	Game.SpellsTxt[6].Description=string.format("Fires a ball of fire at a single target. When it hits, the ball explodes damaging all those nearby, including your characters if they're too close.  Fireball does 1-%s points of damage per point of skill in Fire Magic.",diceMaxTooltip(s, m,6))
+--change tooltips according to ascended damage
+local damageTooltip={
+	[2]=function(s, m)
+		Game.SpellsTxt[2].Description=string.format("Launches a burst of fire at a single target.  Damage is %s+1-%s points of damage per point of skill in Fire Magic.   Firebolt is safe, effective and has a low casting cost.",dmgAddTooltip(s, m,2),diceMaxTooltip(s, m,2))
+	end,
+	[6]=function(s, m)
+		Game.SpellsTxt[6].Description=string.format("Fires a ball of fire at a single target. When it hits, the ball explodes damaging all those nearby, including your characters if they're too close.  Fireball does 1-%s points of damage per point of skill in Fire Magic.",diceMaxTooltip(s, m,6))
+	end,
 	--fire spikes fix
-	Game.SpellsTxt[7].Description="Drops a Fire Spike on the ground that waits for a creature to get near it before exploding.  Fire Spikes last until you leave the map or they are triggered."
-	Game.SpellsTxt[7].Expert=string.format("Causes 1-%s points of damage per point of skill, 5 spikes maximum",diceMaxTooltip(s, m,7))
-	Game.SpellsTxt[7].Master=string.format("Causes 1-%s points of damage per point of skill, 7 spikes maximum",diceMaxTooltip(s, m,7))
-	Game.SpellsTxt[7].GM=string.format("Causes 1-%s points of damage per point of skill, 9 spikes maximum",diceMaxTooltip(s, m,7))
+	[7]=function(s, m)
+		Game.SpellsTxt[7].Description="Drops a Fire Spike on the ground that waits for a creature to get near it before exploding.  Fire Spikes last until you leave the map or they are triggered."
+		Game.SpellsTxt[7].Expert=string.format("Causes 1-%s points of damage per point of skill, 5 spikes maximum",diceMaxTooltip(s, m,7))
+		Game.SpellsTxt[7].Master=string.format("Causes 1-%s points of damage per point of skill, 7 spikes maximum",diceMaxTooltip(s, m,7))
+		Game.SpellsTxt[7].GM=string.format("Causes 1-%s points of damage per point of skill, 9 spikes maximum",diceMaxTooltip(s, m,7))
+	end,
 	----------------------------------------
-	
-	Game.SpellsTxt[8].Description=string.format("Reserve a mana percentage to surround your characters with a very hot fire that is only harmful to others.  The spell will deliver %s points of damage plus 1-%s per point of skill to all nearby monsters for as long as they remain in the area of effect.",dmgAddTooltip(s, m,8),diceMaxTooltip(s, m,8))
-	Game.SpellsTxt[9].Description=string.format("Summons flaming rocks from the sky which fall in a large radius surrounding your chosen target.  Try not to be near the victim when you use this spell.  A single meteor does %s points of damage plus %s per point of skill in Fire Magic.  This spell only works outdoors.",dmgAddTooltip(s, m,9),diceMaxTooltip(s, m,9))
-	Game.SpellsTxt[10].Description=string.format("Inferno burns all monsters in sight when cast, excluding your characters.  One or two castings can clear out a room of weak or moderately powerful creatures. Each monster takes %s points of damage plus %s per point of skill in Fire Magic.  This spell only works indoors.",dmgAddTooltip(s, m,10),diceMaxTooltip(s, m,10))
-	Game.SpellsTxt[11].Description=string.format("Among the strongest direct damage spells available, Incinerate inflicts massive damage on a single target.  Only the strongest of monsters can expect to survive this spell.  Damage is %s points plus 1-%s per point of skill in Fire Magic.",dmgAddTooltip(s, m,11),diceMaxTooltip(s, m,11))
-	Game.SpellsTxt[15].Description=string.format("Sparks fires small balls of lightning into the world that bounce around until they hit something or dissipate. It is hard to tell where they will go, so this spell is best used in a room crowded with small monsters. Each spark does 1-%s per point of skill in Air Magic.",diceMaxTooltip(s, m,15))
-	Game.SpellsTxt[18].Description=string.format("Lightning Bolt discharges electricity from the caster's hand to a single target.  It always hits and does %s points plus 1-%s points of damage per point of skill in Air Magic.\n\nThe spell then arcs to a second target, hitting it as well.",dmgAddTooltip(s, m,18),diceMaxTooltip(s, m,18))
-	Game.SpellsTxt[20].Description=string.format("Implosion is a nasty spell that affects a single target by destroying the air around it, causing a sudden inrush from the surrounding air, a thunderclap, and %s points plus 1-%s points of damage per point of skill in Air Magic.",dmgAddTooltip(s, m,20),diceMaxTooltip(s, m,20))
-	Game.SpellsTxt[22].Description=string.format("Calls stars from the heavens to smite and burn your enemies.  Twenty stars are called, and the damage for each star is %s points plus %s per point of skill in Air Magic. Try not to get caught in the blast! This spell only works outdoors.",dmgAddTooltip(s, m,22),diceMaxTooltip(s, m,22))
-	Game.SpellsTxt[24].Description=string.format("Sprays poison at monsters directly in front of your characters.  Damage is low, but few monsters have resistance to Water Magic, so it usually works.  Each shot does %s points of damage plus 1-%s per point of skill.",dmgAddTooltip(s, m,24),diceMaxTooltip(s, m,24))
-	Game.SpellsTxt[26].Description=string.format("Fires a bolt of ice at a single target.  The missile does %s + 1-%s points of damage per point of skill in Water Magic.",dmgAddTooltip(s, m,26),diceMaxTooltip(s, m,26))
-	Game.SpellsTxt[29].Description=string.format("Acid burst squirts a jet of extremely caustic acid at a single victim.  It always hits and does %s points of damage plus 1-%s per point of skill.",dmgAddTooltip(s, m,29),diceMaxTooltip(s, m,29))
-	Game.SpellsTxt[32].Description=string.format("Fires a ball of ice in the direction the caster is facing.  The ball will shatter when it hits something, launching 7 shards of ice in all directions except the caster's.  The shards will ricochet until they strike a creature or melt.  Each shard does %s points of damage plus 1-%s per point of skill in Water Magic.",dmgAddTooltip(s, m,32),diceMaxTooltip(s, m,32))
-	Game.SpellsTxt[34].Description="Slaps a monster with magical force, forcing it to recover from the stun spell before it can do anything else.  Stun also knocks monsters back a little, giving you a chance to get away while the getting is good.  The greater your skill in Earth Magic, the greater the effect of the spell."
-	Game.SpellsTxt[37].Description=string.format("Summons a swarm of biting, stinging insects to bedevil a single target.  The swarm does %s points of damage plus 1-%s per point of skill in Earth Magic.",dmgAddTooltip(s, m,37),diceMaxTooltip(s, m,37))
-	Game.SpellsTxt[39].Description=string.format("Fires a rotating, razor-thin metal blade at a single monster.  The blade does 1-%s points of damage per point of skill in Earth Magic.\n\nBlades is the only spell capable to deal Physical damage.",diceMaxTooltip(s, m,39))
-	Game.SpellsTxt[41].Description=string.format("Releases a magical stone into the world that will explode when it comes into contact with a creature or enough time passes.  The rock will bounce and roll until it finds a resting spot, so be careful not to be caught in the blast.  The explosion causes %s points of damage plus 1-%s points of damage per point of skill in Earth Magic.",dmgAddTooltip(s, m,41),diceMaxTooltip(s, m,41))
-	Game.SpellsTxt[43].Description=string.format("Launches a magical stone which bursts in air, sending shards of explosive earth raining to the ground.  The damage is 1-%s per point of skill in Earth Magic for each shard.  This spell can only be used outdoors.",diceMaxTooltip(s, m,43))
+	[8]=function(s, m)
+		Game.SpellsTxt[8].Description=string.format("Reserve a mana percentage to surround your characters with a very hot fire that is only harmful to others.  The spell will deliver %s points of damage plus 1-%s per point of skill to all nearby monsters for as long as they remain in the area of effect.",dmgAddTooltip(s, m,8),diceMaxTooltip(s, m,8))
+	end,
+	[9]=function(s, m)
+		Game.SpellsTxt[9].Description=string.format("Summons flaming rocks from the sky which fall in a large radius surrounding your chosen target.  Try not to be near the victim when you use this spell.  A single meteor does %s points of damage plus %s per point of skill in Fire Magic.  This spell only works outdoors.",dmgAddTooltip(s, m,9),diceMaxTooltip(s, m,9))
+	end,
+	[10]=function(s, m)
+		Game.SpellsTxt[10].Description=string.format("Inferno burns all monsters in sight when cast, excluding your characters.  One or two castings can clear out a room of weak or moderately powerful creatures. Each monster takes %s points of damage plus %s per point of skill in Fire Magic.  This spell only works indoors.",dmgAddTooltip(s, m,10),diceMaxTooltip(s, m,10))
+	end,
+	[11]=function(s, m)
+		Game.SpellsTxt[11].Description=string.format("Among the strongest direct damage spells available, Incinerate inflicts massive damage on a single target.  Only the strongest of monsters can expect to survive this spell.  Damage is %s points plus 1-%s per point of skill in Fire Magic.",dmgAddTooltip(s, m,11),diceMaxTooltip(s, m,11))
+	end,
+	[15]=function(s, m)
+		Game.SpellsTxt[15].Description=string.format("Sparks fires small balls of lightning into the world that bounce around until they hit something or dissipate. It is hard to tell where they will go, so this spell is best used in a room crowded with small monsters. Each spark does 1-%s per point of skill in Air Magic.",diceMaxTooltip(s, m,15))
+	end,
+	[18]=function(s, m)
+		Game.SpellsTxt[18].Description=string.format("Lightning Bolt discharges electricity from the caster's hand to a single target.  It always hits and does %s points plus 1-%s points of damage per point of skill in Air Magic.\n\nThe spell then arcs to a second target, hitting it as well.",dmgAddTooltip(s, m,18),diceMaxTooltip(s, m,18))
+	end,
+	[20]=function(s, m)
+		Game.SpellsTxt[20].Description=string.format("Implosion is a nasty spell that affects a single target by destroying the air around it, causing a sudden inrush from the surrounding air, a thunderclap, and %s points plus 1-%s points of damage per point of skill in Air Magic.",dmgAddTooltip(s, m,20),diceMaxTooltip(s, m,20))
+	end,
+	[22]=function(s, m)
+		Game.SpellsTxt[22].Description=string.format("Calls stars from the heavens to smite and burn your enemies.  Twenty stars are called, and the damage for each star is %s points plus %s per point of skill in Air Magic. Try not to get caught in the blast! This spell only works outdoors.",dmgAddTooltip(s, m,22),diceMaxTooltip(s, m,22))
+	end,
+	[24]=function(s, m)
+		Game.SpellsTxt[24].Description=string.format("Sprays poison at monsters directly in front of your characters.  Damage is low, but few monsters have resistance to Water Magic, so it usually works.  Each shot does %s points of damage plus 1-%s per point of skill.",dmgAddTooltip(s, m,24),diceMaxTooltip(s, m,24))
+	end,
+	[26]=function(s, m)
+		Game.SpellsTxt[26].Description=string.format("Fires a bolt of ice at a single target.  The missile does %s + 1-%s points of damage per point of skill in Water Magic.",dmgAddTooltip(s, m,26),diceMaxTooltip(s, m,26))
+	end,
+	[29]=function(s, m)
+		Game.SpellsTxt[29].Description=string.format("Acid burst squirts a jet of extremely caustic acid at a single victim.  It always hits and does %s points of damage plus 1-%s per point of skill.",dmgAddTooltip(s, m,29),diceMaxTooltip(s, m,29))
+	end,
+	[32]=function(s, m)
+		Game.SpellsTxt[32].Description=string.format("Fires a ball of ice in the direction the caster is facing.  The ball will shatter when it hits something, launching 7 shards of ice in all directions except the caster's.  The shards will ricochet until they strike a creature or melt.  Each shard does %s points of damage plus 1-%s per point of skill in Water Magic.",dmgAddTooltip(s, m,32),diceMaxTooltip(s, m,32))
+	end,
+	[34]=function(s, m)
+		Game.SpellsTxt[34].Description="Slaps a monster with magical force, forcing it to recover from the stun spell before it can do anything else.  Stun also knocks monsters back a little, giving you a chance to get away while the getting is good.  The greater your skill in Earth Magic, the greater the effect of the spell."
+	end,
+	[37]=function(s, m)
+		Game.SpellsTxt[37].Description=string.format("Summons a swarm of biting, stinging insects to bedevil a single target.  The swarm does %s points of damage plus 1-%s per point of skill in Earth Magic.",dmgAddTooltip(s, m,37),diceMaxTooltip(s, m,37))
+	end,
+	[39]=function(s, m)
+		Game.SpellsTxt[39].Description=string.format("Fires a rotating, razor-thin metal blade at a single monster.  The blade does 1-%s points of damage per point of skill in Earth Magic.\n\nBlades is the only spell capable to deal Physical damage.",diceMaxTooltip(s, m,39))
+	end,
+	[41]=function(s, m)
+		Game.SpellsTxt[41].Description=string.format("Releases a magical stone into the world that will explode when it comes into contact with a creature or enough time passes.  The rock will bounce and roll until it finds a resting spot, so be careful not to be caught in the blast.  The explosion causes %s points of damage plus 1-%s points of damage per point of skill in Earth Magic.",dmgAddTooltip(s, m,41),diceMaxTooltip(s, m,41))
+	end,
+	[43]=function(s, m)
+		Game.SpellsTxt[43].Description=string.format("Launches a magical stone which bursts in air, sending shards of explosive earth raining to the ground.  The damage is 1-%s per point of skill in Earth Magic for each shard.  This spell can only be used outdoors.",diceMaxTooltip(s, m,43))
+	end,
 	--Game.SpellsTxt[44].Description=string.format("Increases the weight of a single target enormously for an instant, causing internal damage equal to %s%% of the monster's hit points plus another %s%% per point of skill in Earth Magic.  The bigger they are, the harder they fall.",dmgAddTooltip(s, m,44),diceMaxTooltip(s, m,44))
-	if vars and vars.AusterityMode then
-		Game.SpellsTxt[44].Description="Increases the weight of a single target enormously for an instant, causing internal damage equal to 2%% of the monster's current hit points plus another 2%% per point of skill in Earth Magic, at most 90%%. The bigger they are, the harder they fall."
-	else
-		Game.SpellsTxt[44].Description="Increases the weight of a single target enormously for an instant, causing internal damage equal to 15%% of the monster's hit points plus another 0.5%% per point of skill in Earth Magic. The bigger they are, the harder they fall."
+	[44]=function(s, m)
+		if vars and vars.AusterityMode then
+			Game.SpellsTxt[44].Description="Increases the weight of a single target enormously for an instant, causing internal damage equal to 2%% of the monster's current hit points plus another 2%% per point of skill in Earth Magic, at most 90%%. The bigger they are, the harder they fall."
+		else
+			Game.SpellsTxt[44].Description="Increases the weight of a single target enormously for an instant, causing internal damage equal to 15%% of the monster's hit points plus another 0.5%% per point of skill in Earth Magic. The bigger they are, the harder they fall."
+		end
+	end,
+	[52]=function(s, m)
+		Game.SpellsTxt[52].Description=string.format("This spell weakens the link between a target's body and soul, causing %s + 1-%s points of damage per point of skill in Spirit Magic to all monsters near the caster.",dmgAddTooltip(s, m,52),diceMaxTooltip(s, m,52))
+	end,
+	[59]=function(s, m)
+		Game.SpellsTxt[59].Description=string.format("Fires a bolt of mental force which damages a single target's nervous system.  Mind Blast does %s points of damage plus 1-%s per point of skill in Mind Magic.",dmgAddTooltip(s, m,59),diceMaxTooltip(s, m,59))
+	end,
+	[65]=function(s, m)
+		Game.SpellsTxt[65].Description=string.format("Similar to Mind Blast, Psychic Shock targets a single creature with mind damaging magic--only it has a much greater effect.  Psychic Shock does %s points of damage plus 1-%s per point of skill in Mind Magic.",dmgAddTooltip(s, m,65),diceMaxTooltip(s, m,65))
+	end,
+	[70]=function(s, m)
+		Game.SpellsTxt[70].Description=string.format("Directly inflicts magical damage upon a single creature.  Harm does %s points of damage plus 1-%s per point of skill in Body Magic.",dmgAddTooltip(s, m,70),diceMaxTooltip(s, m,70))
+	end,
+	[76]=function(s, m)
+		Game.SpellsTxt[76].Description=string.format("Flying Fist throws a heavy magical force at a single opponent that does %s points of damage plus 1-%s per point of skill in Body Magic.",dmgAddTooltip(s, m,76),diceMaxTooltip(s, m,76))
+		Game.SpellsTxt[76].Description=string.format("Flying Fist throws a heavy magical force at a single opponent that does %s points of damage plus 1-%s per point of skill in Body Magic.",dmgAddTooltip(s, m,76),diceMaxTooltip(s, m,76))
+	end,
+	[78]=function(s, m)
+		Game.SpellsTxt[78].Description=string.format("Fires a bolt of light at a single target that does %s + 1-%s points of damage per point of skill in light magic.  Damage vs. Undead is doubled.",dmgAddTooltip(s, m,78),diceMaxTooltip(s, m,78))
+	end,
+	[79]=function(s, m)
+		Game.SpellsTxt[79].Description=string.format("Calls upon the power of heaven to undo the evil magic that extends the lives of the undead, inflicting %s points of damage plus 1-%s per point of skill in Light Magic upon a single, unlucky target.  This spell only works on the undead.",dmgAddTooltip(s, m,79),diceMaxTooltip(s, m,79))
+	end,
+	[84]=function(s, m)
+		Game.SpellsTxt[84].Description=string.format("Inflicts %s points of damage plus %s per point of skill in Light Magic on all creatures in sight.  This spell can only be cast indoors.",dmgAddTooltip(s, m,84),diceMaxTooltip(s, m,84))
+	end,
+	[87]=function(s, m)
+		Game.SpellsTxt[87].Description=string.format("Sunray is the second most devastating damage spell in the game. It does %s points of damage plus 1-%s points per point of skill in Light Magic, by concentrating the light of the sun on one unfortunate creature. Indoors it can be cast at any time; outdoors it only works during the day.",dmgAddTooltip(s, m,87),diceMaxTooltip(s, m,87))
+	end,
+	[90]=function(s, m)
+		Game.SpellsTxt[90].Description=string.format("A poisonous cloud of noxious gases is formed in front of the caster and moves slowly away from your characters.  The cloud does %s points of damage plus 1-%s per point of skill in Dark Magic and lasts until something runs into it.",dmgAddTooltip(s, m,90),diceMaxTooltip(s, m,90))
+	end,
+	[93]=function(s, m)
+		Game.SpellsTxt[93].Description=string.format("Fires a blast of hot, jagged metal in front of the caster, striking any creature that gets in the way.  Each piece inflicts 1-%s points of damage per point of skill in Dark Magic.",diceMaxTooltip(s, m,93))
+	end,
+	[97]=function(s, m)
+		Game.SpellsTxt[97].Description=string.format("Dragon Breath empowers the caster to exhale a cloud of toxic vapors that targets a single monster and damage all creatures nearby, doing 1-%s points of damage per point of skill in Dark Magic.",diceMaxTooltip(s, m,97))
+	end,
+	[98]=function(s, m)
+		Game.SpellsTxt[98].Description=string.format("This spell is the town killer. Armageddon inflicts %s points of damage plus %s point of damage for every point of Dark skill your character has to every creature on the map, including all your characters. It can only be cast three times per day and only outdoors.",dmgAddTooltip(s, m,98),diceMaxTooltip(s, m,98))
+	end,
+	[99]=function(s, m)
+		Game.SpellsTxt[99].Description=string.format("This horrible spell sucks the life from all creatures in sight, friend or enemy.  Souldrinker then transfers that life to your party in much the same fashion as Shared Life.  Damage (and healing) is %s + 1-%s per point of skill.",dmgAddTooltip(s, m,99),diceMaxTooltip(s, m,99))
+	end,
+	[103]=function(s, m)
+		Game.SpellsTxt[103].Description=string.format("This frightening ability grants the Dark Elf the power to wield Darkfire, a dangerous combination of the powers of Dark and Fire. Any target stricken by the Darkfire bolt resists with either its Fire or Dark resistance--whichever is lower. Damage is %s points of damage plus 1-%s per point of skill.",dmgAddTooltip(s, m,103),diceMaxTooltip(s, m,103))
+	end,
+	[111]=function(s, m)
+		Game.SpellsTxt[111].Description=string.format("Lifedrain allows the vampire to damage his or her target and simultaneously heal based on the damage done in the Lifedrain.  This ability does 1-%s points of damage per skill.",diceMaxTooltip(s, m,111))
+		Game.SpellsTxt[111].Master="Faster recovery rate"
+		Game.SpellsTxt[111].GM="Fastest recovery rate"
+	end,
+	[123]=function(s, m)
+		Game.SpellsTxt[123].Description="This ability is an upgraded version of the normal Dragon breath weapon attack.  It acts much like a fireball, striking its target and exploding out to hit everything near it, except the explosion does much more damage than most fireballs."
+	end,
+}
+
+local function ascendDamageTooltips(s, m, spell)
+	local tooltip=damageTooltip[spell]
+	if tooltip then
+		tooltip(s, m)
 	end
-	Game.SpellsTxt[52].Description=string.format("This spell weakens the link between a target's body and soul, causing %s + 1-%s points of damage per point of skill in Spirit Magic to all monsters near the caster.",dmgAddTooltip(s, m,52),diceMaxTooltip(s, m,52))
-	Game.SpellsTxt[59].Description=string.format("Fires a bolt of mental force which damages a single target's nervous system.  Mind Blast does %s points of damage plus 1-%s per point of skill in Mind Magic.",dmgAddTooltip(s, m,59),diceMaxTooltip(s, m,59))
-	Game.SpellsTxt[65].Description=string.format("Similar to Mind Blast, Psychic Shock targets a single creature with mind damaging magic--only it has a much greater effect.  Psychic Shock does %s points of damage plus 1-%s per point of skill in Mind Magic.",dmgAddTooltip(s, m,65),diceMaxTooltip(s, m,65))
-	Game.SpellsTxt[70].Description=string.format("Directly inflicts magical damage upon a single creature.  Harm does %s points of damage plus 1-%s per point of skill in Body Magic.",dmgAddTooltip(s, m,70),diceMaxTooltip(s, m,70))
-	Game.SpellsTxt[76].Description=string.format("Flying Fist throws a heavy magical force at a single opponent that does %s points of damage plus 1-%s per point of skill in Body Magic.",dmgAddTooltip(s, m,76),diceMaxTooltip(s, m,76))
-	Game.SpellsTxt[76].Description=string.format("Flying Fist throws a heavy magical force at a single opponent that does %s points of damage plus 1-%s per point of skill in Body Magic.",dmgAddTooltip(s, m,76),diceMaxTooltip(s, m,76))
-	Game.SpellsTxt[78].Description=string.format("Fires a bolt of light at a single target that does %s + 1-%s points of damage per point of skill in light magic.  Damage vs. Undead is doubled.",dmgAddTooltip(s, m,78),diceMaxTooltip(s, m,78))
-	Game.SpellsTxt[79].Description=string.format("Calls upon the power of heaven to undo the evil magic that extends the lives of the undead, inflicting %s points of damage plus 1-%s per point of skill in Light Magic upon a single, unlucky target.  This spell only works on the undead.",dmgAddTooltip(s, m,79),diceMaxTooltip(s, m,79))
-	Game.SpellsTxt[84].Description=string.format("Inflicts %s points of damage plus %s per point of skill in Light Magic on all creatures in sight.  This spell can only be cast indoors.",dmgAddTooltip(s, m,84),diceMaxTooltip(s, m,84))
-	Game.SpellsTxt[87].Description=string.format("Sunray is the second most devastating damage spell in the game. It does %s points of damage plus 1-%s points per point of skill in Light Magic, by concentrating the light of the sun on one unfortunate creature. Indoors it can be cast at any time; outdoors it only works during the day.",dmgAddTooltip(s, m,87),diceMaxTooltip(s, m,87))
-	Game.SpellsTxt[90].Description=string.format("A poisonous cloud of noxious gases is formed in front of the caster and moves slowly away from your characters.  The cloud does %s points of damage plus 1-%s per point of skill in Dark Magic and lasts until something runs into it.",dmgAddTooltip(s, m,90),diceMaxTooltip(s, m,90))
-	Game.SpellsTxt[93].Description=string.format("Fires a blast of hot, jagged metal in front of the caster, striking any creature that gets in the way.  Each piece inflicts 1-%s points of damage per point of skill in Dark Magic.",diceMaxTooltip(s, m,93))
-	Game.SpellsTxt[97].Description=string.format("Dragon Breath empowers the caster to exhale a cloud of toxic vapors that targets a single monster and damage all creatures nearby, doing 1-%s points of damage per point of skill in Dark Magic.",diceMaxTooltip(s, m,97))
-	Game.SpellsTxt[98].Description=string.format("This spell is the town killer. Armageddon inflicts %s points of damage plus %s point of damage for every point of Dark skill your character has to every creature on the map, including all your characters. It can only be cast three times per day and only outdoors.",dmgAddTooltip(s, m,98),diceMaxTooltip(s, m,98))
-	Game.SpellsTxt[99].Description=string.format("This horrible spell sucks the life from all creatures in sight, friend or enemy.  Souldrinker then transfers that life to your party in much the same fashion as Shared Life.  Damage (and healing) is %s + 1-%s per point of skill.",dmgAddTooltip(s, m,99),diceMaxTooltip(s, m,99))
-	
-	Game.SpellsTxt[103].Description=string.format("This frightening ability grants the Dark Elf the power to wield Darkfire, a dangerous combination of the powers of Dark and Fire. Any target stricken by the Darkfire bolt resists with either its Fire or Dark resistance--whichever is lower. Damage is %s points of damage plus 1-%s per point of skill.",dmgAddTooltip(s, m,103),diceMaxTooltip(s, m,103))
-	Game.SpellsTxt[111].Description=string.format("Lifedrain allows the vampire to damage his or her target and simultaneously heal based on the damage done in the Lifedrain.  This ability does 1-%s points of damage per skill.",diceMaxTooltip(s, m,111))
-	Game.SpellsTxt[111].Master="Faster recovery rate"
-	Game.SpellsTxt[111].GM="Fastest recovery rate"
-	Game.SpellsTxt[123].Description="This ability is an upgraded version of the normal Dragon breath weapon attack.  It acts much like a fireball, striking its target and exploding out to hit everything near it, except the explosion does much more damage than most fireballs."
 end
 
 function getBaseHealingSpells()
@@ -2793,16 +2910,23 @@ function focusedHealValues(spell, mastery, a, am)
 	return base.Base[mastery]*F.focusHealBaseScale(a), base.Scaling[mastery]*F.focusHealDiceScale(a), cost
 end
 
-local function ascendHealingSpells(pl, s, m, personalityReduction)
+local function ascendHealingSpells(pl, s, m, personalityReduction, only)
 	-----------------------
 	--Healing Spells
 	-----------------------
-	healingSpells=getBaseHealingSpells()
+	local base=getBaseHealingSpells()
+	if only then
+		if not (healingSpells and base[only]) then
+			return
+		end
+		healingSpells[only]=base[only]
+	else
+		healingSpells=base
+	end
 	local focused=isAscensionFocused(pl)
 	local F=MawCore.Formulas
 	local _, _, spellCostMult=GetAscensionCostMults(pl, s, m)
-	for i=1, 6 do
-		local spell=healingList[i]
+	for _, spell in ipairs(onlyList(healingList, only)) do
 		for v=1,4 do
 			if focused and isFocusSpell(spell) then
 				local base, scaling, focusCost=focusedHealValues(spell, v, s, m)
@@ -2816,9 +2940,6 @@ local function ascendHealingSpells(pl, s, m, personalityReduction)
 			end
 		end
 	end
-	for i=1, 6 do
-		Game.SpellsTxt[healingList[i]].Description=baseHealTooltip[healingList[i]]
-	end
 	--shaman modifier
 	if table.find(shamanClass, pl.Class) then
 		local s=0
@@ -2829,65 +2950,105 @@ local function ascendHealingSpells(pl, s, m, personalityReduction)
 		local mult=MawCore.Formulas.shamanHealBonus(s)
 		local costMult=vars.AusterityMode and MawCore.Formulas.shamanHealCostMult(s) or 1
 		for i=1,5 do
-			for v=1,4 do
-				healingSpells[healingList[i]].Scaling[v]=round(healingSpells[healingList[i]].Scaling[v]*mult)
-				healingSpells[healingList[i]].Base[v]=round(healingSpells[healingList[i]].Base[v]*mult)
-				healingSpells[healingList[i]].Cost[v]=math.min(round(healingSpells[healingList[i]].Cost[v]*costMult), 65000)
+			if not only or healingList[i]==only then
+				for v=1,4 do
+					healingSpells[healingList[i]].Scaling[v]=round(healingSpells[healingList[i]].Scaling[v]*mult)
+					healingSpells[healingList[i]].Base[v]=round(healingSpells[healingList[i]].Base[v]*mult)
+					healingSpells[healingList[i]].Cost[v]=math.min(round(healingSpells[healingList[i]].Cost[v]*costMult), 65000)
+				end
 			end
 		end
 	end
 end
 
-local function ascendHealingTooltips()
-	local sp=healingSpells[49]
-	Game.Spells[49]["SpellPointsExpert"]=math.ceil(sp.Cost[2])
-	Game.Spells[49]["SpellPointsMaster"]=math.ceil(sp.Cost[3])
-	Game.Spells[49]["SpellPointsGM"]=math.ceil(sp.Cost[4])
-	Game.SpellsTxt[49].Expert=string.format("%s Mana cost: \ncures %s + %s HP per point of skill\n1 day limit\n",sp.Cost[2], sp.Base[2], sp.Scaling[2])
-	Game.SpellsTxt[49].Master=string.format("%s Mana cost: \ncures %s + %s HP per point of skill\n1 day limit\n",sp.Cost[3], sp.Base[3], sp.Scaling[3])
-	Game.SpellsTxt[49].GM=string.format("%s Mana cost: \ncures %s + %s HP per point of skill\n1 day limit\n",sp.Cost[4], sp.Base[4], sp.Scaling[4])
+local healCost={
+	[49]=function(sp)
+		Game.Spells[49]["SpellPointsExpert"]=math.ceil(sp.Cost[2])
+		Game.Spells[49]["SpellPointsMaster"]=math.ceil(sp.Cost[3])
+		Game.Spells[49]["SpellPointsGM"]=math.ceil(sp.Cost[4])
+	end,
+	[54]=function(sp)
+		Game.Spells[54]["SpellPointsMaster"]=math.ceil(sp.Cost[3])
+		Game.Spells[54]["SpellPointsGM"]=math.ceil(sp.Cost[4])
+	end,
+	[55]=function(sp)
+		Game.Spells[55]["SpellPointsGM"]=math.ceil(sp.Cost[4])
+	end,
+	[68]=function(sp)
+		Game.Spells[68]["SpellPointsNormal"]=math.ceil(sp.Cost[1])
+		Game.Spells[68]["SpellPointsExpert"]=math.ceil(sp.Cost[2])
+		Game.Spells[68]["SpellPointsMaster"]=math.ceil(sp.Cost[3])
+		Game.Spells[68]["SpellPointsGM"]=math.ceil(sp.Cost[4])
+	end,
+	[74]=function(sp)
+		Game.Spells[74]["SpellPointsMaster"]=math.ceil(sp.Cost[3])
+		Game.Spells[74]["SpellPointsGM"]=math.ceil(sp.Cost[4])
+	end,
+	[77]=function(sp)
+		Game.Spells[77]["SpellPointsGM"]=math.ceil(sp.Cost[4])
+	end,
+}
 
-	--shared life
-	local sp=healingSpells[54]
-	Game.Spells[54]["SpellPointsMaster"]=math.ceil(sp.Cost[3])
-	Game.Spells[54]["SpellPointsGM"]=math.ceil(sp.Cost[4])
-	Game.SpellsTxt[54].Master=string.format("Adds %s + %s HP per point of skill to the pool", sp.Base[3], sp.Scaling[3])
-	Game.SpellsTxt[54].GM=string.format("Adds %s + %s HP per point of skill to the pool", sp.Base[4], sp.Scaling[4])
-	
-	--raise dead
-	local sp=healingSpells[53]
-	Game.SpellsTxt[53].GM="Removes Death and Eradication with no time limit"
-	
-	--resurrection
-	local sp=healingSpells[55]
-	Game.Spells[55]["SpellPointsGM"]=math.ceil(sp.Cost[4])
-	Game.SpellsTxt[55].GM=string.format("Cures %s + %s HP per point of skill", sp.Base[4], sp.Scaling[4])
-
-	--heal
-	local sp=healingSpells[68]
-	Game.Spells[68]["SpellPointsNormal"]=math.ceil(sp.Cost[1])
-	Game.Spells[68]["SpellPointsExpert"]=math.ceil(sp.Cost[2])
-	Game.Spells[68]["SpellPointsMaster"]=math.ceil(sp.Cost[3])
-	Game.Spells[68]["SpellPointsGM"]=math.ceil(sp.Cost[4])
-	Game.SpellsTxt[68].Normal=string.format("%s Mana cost: \ncures %s + %s HP per point of skill",sp.Cost[1], sp.Base[1], sp.Scaling[1])
-	Game.SpellsTxt[68].Expert=string.format("%s Mana cost: \ncures %s + %s HP per point of skill",sp.Cost[2], sp.Base[2], sp.Scaling[2])
-	Game.SpellsTxt[68].Master=string.format("%s Mana cost: \ncures %s + %s HP per point of skill",sp.Cost[3], sp.Base[3], sp.Scaling[3])
-	Game.SpellsTxt[68].GM=string.format("%s Mana cost: \ncures %s + %s HP per point of skill",sp.Cost[4], sp.Base[4], sp.Scaling[4])
-
-	--greater heal
-	local sp=healingSpells[74]
-	Game.Spells[74]["SpellPointsMaster"]=math.ceil(sp.Cost[3])
-	Game.Spells[74]["SpellPointsGM"]=math.ceil(sp.Cost[4])
-	Game.SpellsTxt[74].Master=string.format("%s Mana cost: \ncures %s + %s HP per point of skill\n1 day limit\n",sp.Cost[3], sp.Base[3], sp.Scaling[3])
-	Game.SpellsTxt[74].GM=string.format("%s Mana cost: \ncures %s + %s HP per point of skill\nno limit\n",sp.Cost[4], sp.Base[4], sp.Scaling[4])
-
-	--power heal
-	local sp=healingSpells[77]
-	Game.Spells[77]["SpellPointsGM"]=math.ceil(sp.Cost[4])
-	Game.SpellsTxt[77].GM=string.format("%s Mana cost: \ncures %s + %s HP per point of skill",sp.Cost[4], sp.Base[4], sp.Scaling[4])
+local function ascendHealingCosts(only)
+	if not healingSpells then
+		return
+	end
+	for spell, cost in pairs(onlyMap(healCost, only)) do
+		cost(healingSpells[spell])
+	end
 end
 
-local function ascendRemaining(pl, s, m, id)
+local healTooltip={
+	[49]=function(sp)
+		Game.SpellsTxt[49].Expert=string.format("%s Mana cost: \ncures %s + %s HP per point of skill\n1 day limit\n",sp.Cost[2], sp.Base[2], sp.Scaling[2])
+		Game.SpellsTxt[49].Master=string.format("%s Mana cost: \ncures %s + %s HP per point of skill\n1 day limit\n",sp.Cost[3], sp.Base[3], sp.Scaling[3])
+		Game.SpellsTxt[49].GM=string.format("%s Mana cost: \ncures %s + %s HP per point of skill\n1 day limit\n",sp.Cost[4], sp.Base[4], sp.Scaling[4])
+	end,
+	[54]=function(sp)
+		Game.SpellsTxt[54].Master=string.format("Adds %s + %s HP per point of skill to the pool", sp.Base[3], sp.Scaling[3])
+		Game.SpellsTxt[54].GM=string.format("Adds %s + %s HP per point of skill to the pool", sp.Base[4], sp.Scaling[4])
+	end,
+	[53]=function(sp)
+		Game.SpellsTxt[53].GM="Removes Death and Eradication with no time limit"
+	end,
+	[55]=function(sp)
+		Game.SpellsTxt[55].GM=string.format("Cures %s + %s HP per point of skill", sp.Base[4], sp.Scaling[4])
+	end,
+	[68]=function(sp)
+		Game.SpellsTxt[68].Normal=string.format("%s Mana cost: \ncures %s + %s HP per point of skill",sp.Cost[1], sp.Base[1], sp.Scaling[1])
+		Game.SpellsTxt[68].Expert=string.format("%s Mana cost: \ncures %s + %s HP per point of skill",sp.Cost[2], sp.Base[2], sp.Scaling[2])
+		Game.SpellsTxt[68].Master=string.format("%s Mana cost: \ncures %s + %s HP per point of skill",sp.Cost[3], sp.Base[3], sp.Scaling[3])
+		Game.SpellsTxt[68].GM=string.format("%s Mana cost: \ncures %s + %s HP per point of skill",sp.Cost[4], sp.Base[4], sp.Scaling[4])
+	end,
+	[74]=function(sp)
+		Game.SpellsTxt[74].Master=string.format("%s Mana cost: \ncures %s + %s HP per point of skill\n1 day limit\n",sp.Cost[3], sp.Base[3], sp.Scaling[3])
+		Game.SpellsTxt[74].GM=string.format("%s Mana cost: \ncures %s + %s HP per point of skill\nno limit\n",sp.Cost[4], sp.Base[4], sp.Scaling[4])
+	end,
+	[77]=function(sp)
+		Game.SpellsTxt[77].GM=string.format("%s Mana cost: \ncures %s + %s HP per point of skill",sp.Cost[4], sp.Base[4], sp.Scaling[4])
+	end,
+}
+
+local function ascendHealingTooltips(spell)
+	local tooltip=healTooltip[spell]
+	if tooltip and healingSpells then
+		tooltip(healingSpells[spell])
+	end
+end
+
+local function ascendReservedCosts(only)
+	if vars.MAWSETTINGS.buffRework=="ON" then
+		for _, sp in ipairs(onlyList(buffSpellList, only)) do
+			if buffSpell[sp] or utilitySpell[sp] then
+				for v=1,4 do
+					Game.Spells[sp]["SpellPoints" .. masteryName[v]]=0
+				end
+			end
+		end
+	end
+end
+
+local function ascendRemaining(pl, s, m, id, spell)
 	--ADD CAST RECOVERY TIME 
 	
 	--haste
@@ -2896,11 +3057,11 @@ local function ascendRemaining(pl, s, m, id)
 		haste=haste+20
 	end
 	
-	adjustSpellTooltips()
+	adjustSpellTooltips(spell)
 
 	if vars.MAWSETTINGS.buffRework=="ON" then
-		for i=1, #buffSpellList do
-			local sp=buffSpellList[i]
+		if table.find(buffSpellList, spell) then
+			local sp=spell
 			if buffSpell[sp] then
 				local cost, percent=getBuffCost(pl, sp)
 				percent=round(percent*10000)/100
@@ -2936,13 +3097,11 @@ local function ascendRemaining(pl, s, m, id)
 			end
 			for v=1,4 do
 				if buffSpell[sp] then
-					Game.Spells[sp]["SpellPoints" .. masteryName[v]]=0
 					Game.SpellsTxt[sp].Normal=""
 					Game.SpellsTxt[sp].Expert=""
 					Game.SpellsTxt[sp].Master=""
 					Game.SpellsTxt[sp].GM=""
 				elseif utilitySpell[sp] then
-					Game.Spells[sp]["SpellPoints" .. masteryName[v]]=0
 					Game.SpellsTxt[sp].Normal=""
 					Game.SpellsTxt[sp].Expert=""
 					Game.SpellsTxt[sp].Master=""
@@ -2952,7 +3111,8 @@ local function ascendRemaining(pl, s, m, id)
 		end
 	end
 
-	for i=1,132 do
+	local i=spell
+	do
 		local skill=11+math.ceil(i/11)
 		local magicS, magicM=SplitSkill(pl.Skills[skill])
 		if magicM>0 then
@@ -2999,22 +3159,28 @@ end
 --put back to the spell's base cost before the next character is recalculated
 --(the normal passes then set the ones they manage, as before).
 local focusTouched={}
-local function restoreFocusCosts()
+local function restoreFocusCosts(only)
 	for id in pairs(focusTouched) do
-		for v=1,4 do
-			Game.Spells[id]["SpellPoints" .. masteryName[v]]=spellCost[id][masteryName[v]]
+		if not only or id==only then
+			for v=1,4 do
+				Game.Spells[id]["SpellPoints" .. masteryName[v]]=spellCost[id][masteryName[v]]
+			end
+			focusTouched[id]=nil
 		end
-		focusTouched[id]=nil
 	end
 end
 
-local function ascendFocusCosts(pl, s, m, personalityReduction)
+local function ascendFocusCosts(pl, s, m, personalityReduction, only)
 	if not isAscensionFocused(pl) then
 		return
 	end
 	local F=MawCore.Formulas
 	local rework=vars.MAWSETTINGS.buffRework=="ON"
-	for id=1,99 do
+	local first, last=1, 99
+	if only then
+		first, last=only, math.min(only, 99)
+	end
+	for id=first,last do
 		local reserved=rework and ((buffSpell and buffSpell[id]) or (utilitySpell and utilitySpell[id]))
 		if isFocusSpell(id) and not (healingSpells and healingSpells[id]) and not reserved then
 			for v=1,4 do
@@ -3028,23 +3194,24 @@ local function ascendFocusCosts(pl, s, m, personalityReduction)
 	end
 end
 
-function ascension(customIndex)
+function ascension(customIndex, only)
 	local index=customIndex or Game.CurrentPlayer
 	if index> Party.High then
 		Game.CurrentPlayer=0
 	end
 	if index>=0 and index<=Party.High then
-		lastAscension.index, lastAscension.frame, lastAscension.seq=index, MawCore.Scheduler.frame, MawCore.Classes.presentSeq
+		if not only then
+			lastAscension.index, lastAscension.frame, lastAscension.seq=index, MawCore.Scheduler.frame, MawCore.Classes.presentSeq
+		end
 		local pl=Party[index]
-		restoreFocusCosts()
+		restoreFocusCosts(only)
 		
-		--necessary to make dk/assassin tooltips work
 		if table.find(dkClass, pl.Class) then
-			dkSkills(true, index)
+			dkCosts(only)
 			return
 		end
 		if table.find(assassinClass, pl.Class) then
-			assassinSkills(true, pl)
+			assassinCosts(pl, only)
 			return
 		end
 
@@ -3052,17 +3219,50 @@ function ascension(customIndex)
 		local personalityReduction = getPersonalityManaCostReduction(pl)
 
 		ascensionPlayer=pl
-		ascendSpellCosts(pl, s, m, elementalist, id, personalityReduction)
-		--Austerity Shaman damage spells use the Ascension skill itself, not the school average
-		ascendDamageTooltips(table.find(shamanClass, pl.Class) and vars.AusterityMode and SplitSkill(pl:GetSkill(const.Skills.Learning)) or s, m)
-		ascendHealingSpells(pl, s, m, personalityReduction)
-		ascendHealingTooltips()
-		ascendRemaining(pl, s, m, id)
-		ascendCCSpellCosts(pl, s, m, personalityReduction)
-		ascendCCTooltips(pl, s)
-		ascendFocusCosts(pl, s, m, personalityReduction)
+		ascendSpellCosts(pl, s, m, elementalist, id, personalityReduction, only)
+		ascendHealingSpells(pl, s, m, personalityReduction, only)
+		ascendHealingCosts(only)
+		ascendReservedCosts(only)
+		ascendCCSpellCosts(pl, s, m, personalityReduction, only)
+		ascendFocusCosts(pl, s, m, personalityReduction, only)
 		ascensionPlayer=nil
 	end
+end
+
+local function restoreClassText(spell)
+	for _, store in ipairs{spellDesc, spellDesc2} do
+		local saved=store[spell]
+		if saved then
+			local txt=Game.SpellsTxt[spell]
+			txt.Description, txt.Normal, txt.Expert, txt.Master, txt.GM=saved.Description, saved.Normal, saved.Expert, saved.Master, saved.GM
+		end
+	end
+end
+
+function ascensionSpellText(index, spell)
+	local pl=Party[index]
+	restoreClassText(spell)
+	if table.find(dkClass, pl.Class) then
+		adjustSpellTooltips(spell)
+		dkTexts(index, spell)
+		return
+	end
+	if table.find(assassinClass, pl.Class) then
+		adjustSpellTooltips(spell)
+		assassinTexts(spell)
+		return
+	end
+	local s, m, elementalist, id = ascensionLevel(pl)
+	ascensionPlayer=pl
+	--Austerity Shaman damage spells use the Ascension skill itself, not the school average
+	ascendDamageTooltips(table.find(shamanClass, pl.Class) and vars.AusterityMode and SplitSkill(pl:GetSkill(const.Skills.Learning)) or s, m, spell)
+	if baseHealTooltip[spell] then
+		Game.SpellsTxt[spell].Description=baseHealTooltip[spell]
+	end
+	ascendHealingTooltips(spell)
+	ascendRemaining(pl, s, m, id, spell)
+	ascendCCTooltips(pl, s, spell)
+	ascensionPlayer=nil
 end
 
 ---------------
@@ -3727,210 +3927,255 @@ end
 	--code to make buff work is elsewhere
 
 --tooltips
-function adjustSpellTooltips()
+function buffReworkNames()
 	if vars.MAWSETTINGS.buffRework=="ON" then
-		--the school part-5 descs set in the OFF branch stick for the whole
-		--session (engine pointers); put the engine text back
-		for _,sk in ipairs{const.Skills.Fire,const.Skills.Air,const.Skills.Water,
-				const.Skills.Earth,const.Skills.Spirit,const.Skills.Mind,const.Skills.Body} do
-			Skillz.restoreDesc(sk,5)
-		end
-		--fire resistance
+		Game.SpellsTxt[28].Name = "Empower Magic"
+		Game.SpellsTxt[56].Name = "Meditation"
+		Game.SpellsTxt[91].Name="Vampiric Aura"
+	end
+end
+
+local buffText={
+	--fire resistance
+	[3]=function()
 		local id=3
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a percentage of your mana to enhance your party's Fire Resistance by %s (plus 1 for every 4 caster levels, increased by %s%% per skill level, up to double bonus) and Intellect by 10%% of the total stat, plus 1%% every 5 skill levels, up to 20%%.\nThis effect remains active until deactivated or lose consciousness.", bf.Base[1], bf.Scaling[1])
-		
-		--fire aura
+	end,
+	--fire aura
+	[4]=function()
 		local id=4
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Causes your party weapons to burn with a magical fire, giving the weapons fire enchant, on top of any other enchants")
-		
-		--air resistance
+	end,
+	--air resistance
+	[14]=function()
 		local id=14
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a percentage of your mana to enhance your party's Air Resistance by %s (plus 1 for every 4 caster levels, increased by %s%% per skill level, up to double bonus) and Speed by 10%% of the total stat, plus 1%% every 5 skill levels, up to 20%%.\nThis effect remains active until deactivated or lose consciousness.", bf.Base[1], bf.Scaling[1])
-		
-		--water resistance
+	end,
+	--water resistance
+	[25]=function()
 		local id=25
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a percentage of your mana to enhance your party's Water Resistance by %s (plus 1 for every 4 caster levels, increased by %s%% per skill level, up to double bonus) and Luck by 10%% of the total stat, plus 1%% every 5 skill levels, up to 20%%.\nThis effect remains active until deactivated or lose consciousness.", bf.Base[1], bf.Scaling[1])
-		
-		--earth res
+	end,
+	--earth res
+	[36]=function()
 		local id=36
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a percentage of your mana to enhance your party's Earth Resistance by %s (plus 1 for every 4 caster levels, increased by %s%% per skill level, up to double bonus) and Endurance by 10%% of the total stat, plus 1%% every 5 skill levels, up to 20%%.\nThis effect remains active until deactivated or lose consciousness.", bf.Base[1], bf.Scaling[1])
-		
-		--mind res
+	end,
+	--mind res
+	[58]=function()
 		local id=58
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a percentage of your mana to enhance your party's Mind Resistance by %s (plus 1 for every 4 caster levels, increased by %s%% per skill level, up to double bonus) and Personality by 10%% of the total stat, plus 1%% every 5 skill levels, up to 20%%.\nThis effect remains active until deactivated or lose consciousness.", bf.Base[1], bf.Scaling[1])
-		
-		--body res
+	end,
+	--body res
+	[69]=function()
 		local id=69
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a percentage of your mana to enhance your party's Body Resistance by %s (plus 1 for every 4 caster levels, increased by %s%% per skill level, up to double bonus) and Might by 10%% of the total stat, plus 1%% every 5 skill levels, up to 20%%.\nThis effect remains active until deactivated or lose consciousness.", bf.Base[1], bf.Scaling[1])
-		
-		--Bless
+	end,
+	--Bless
+	[46]=function()
 		local id=46
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a percentage of your mana to enhance your party's Attack by a flat %s plus 1 for every 2 caster levels, increased by %s%% per skill level, up to double bonus, and Accuracy by 10%% of the total stat, plus 1%% every 5 skill levels, up to 20%%.\nThis effect remains active until deactivated or lose consciousness.", bf.Base[1], bf.Scaling[1])
-		
-		--Haste
+	end,
+	--Haste
+	[5]=function()
 		local id=5
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a percentage of your mana to increase your party Recovery speed by %s%% plus %s%% per Skill Level, up to double bonus.\nThis effect remains active until deactivated or lose consciousness.", bf.Base[1],bf.Scaling[1]/10)
-		
-		--Shield
+	end,
+	--Shield
+	[17]=function()
 		local id=17
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a percentage of your mana to reduce any incoming magic damage to your party by %s%% plus %s%% per Skill Level, up to double bonus.\nThis effect remains active until deactivated or lose consciousness.", bf.Base[1],bf.Scaling[1]/10)
-		
-		--Stoneskin
+	end,
+	--Stoneskin
+	[38]=function()
 		local id=38
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a percentage of your mana to enhance your party's Armor Class by %s.\nYou get an additional 1 point for every 2 caster levels, increased by %s%% per skill level, up to double bonus.\nThis effect remains active until deactivated or lose consciousness.", bf.Base[1],bf.Scaling[1])
-		
-		--Empower Magic
+	end,
+	--Empower Magic
+	[28]=function()
 		local id=28
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a percentage of your mana to increase spell damage of your party by %s%% plus %s%% per Skill Level, up to double bonus.\nThis effect remains active until deactivated or lose consciousness.", bf.Base[1],bf.Scaling[1]/10)
-		sp.Name = "Empower Magic"
-		
-		--fate
+	end,
+	--fate
+	[47]=function()
 		local id=47
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a percentage of your mana to increase critical chance of your party by %s%% plus %s%% per Skill Level, up to double bonus.\nThis effect remains active until deactivated or lose consciousness.", bf.Base[1],bf.Scaling[1]/10)
-		
-		--heroism
+	end,
+	--heroism
+	[51]=function()
 		local id=51
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a percentage of your mana to increase your party melee damage by %s%% plus %s%% per Skill Level, up to double bonus.\nThis effect remains active until deactivated or lose consciousness.", bf.Base[1],bf.Scaling[1]/10)
-		
-		--meditation
+	end,
+	--meditation
+	[56]=function()
 		local id=56
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a percentage of your mana to increase your party mana regen.\nRegen depends on the mana pool, caster level and it's increased by %s%% per skill point, up to double bonus.\nThis effect remains active until deactivated or lose consciousness.", bf.Scaling[1])
-		sp.Name = "Meditation"
-		
-		--regeneration
+	end,
+	--regeneration
+	[71]=function()
 		local id=71
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a percentage of your mana to increase your party health regen.\nRegen depends on the health pool, caster level and it's increased by %s%% per skill point, up to double bonus.\nThis effect remains active until deactivated or lose consciousness.", bf.Scaling[1])
-		
-		--Hammerhands
+	end,
+	--Hammerhands
+	[73]=function()
 		local id=73
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a percentage of your mana to increase your party unarmed damage by %s%% plus %s%% per Skill Level, up to double bonus.\nStaves with GM skill and Unarmed is considered as unarmed as well.\nThis effect remains active until deactivated or lose consciousness.", bf.Base[1],bf.Scaling[1]/10)
-		
-		--day of the gods
+	end,
+	--day of the gods
+	[83]=function()
 		local id=83
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a percentage of your mana to increase all seven stats on all your characters by 10%% of the total stat, plus 1%% every 7 Light skill levels, up to 20%%.\nThis effect remains active until deactivated or lose consciousness.")
-		
-		--day of protection
+	end,
+	--day of protection
+	[85]=function()
 		local id=85
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a percentage of your mana to enhance all of your party's Resistances by %s.\nWhile the base effects remain consistent, each additional 3 levels in Light Magic will enhance the effects equivalently to only 2 levels.\nThis effect remains active until deactivated or lose consciousness.", bf.Base[1], bf.Scaling[1])
-		
-		--hour of power
+	end,
+	--hour of power
+	[86]=function()
 		local id=86
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a percentage of your mana to simultaneously casts Haste, Shield, Stone Skin, and Fate on all your characters.\nWhile the base effects remain consistent, each additional 3 levels in Light Magic will enhance the effects equivalently to only 2 levels.\nThis effect remains active until deactivated or lose consciousness.")
-		
-		--preservation
+	end,
+	--preservation
+	[50]=function()
 		local id=50
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a percentage of your mana to  tightly binds the soul to the body. This will delay death due to massive hit point loss, but will not stop a character from going unconscious. If a preserved character's hit points are too low when the spell wears off, he or she will die.\nThis effect remains active until deactivated or lose consciousness.")
-		
-		--Protection from magic
+	end,
+	--Protection from magic
+	[75]=function()
 		local id=75
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a percentage of your mana to affect the entire party at once, granting immunity to certain spells and monster abilities that cause debilitation conditions.  These are:  Poison, Disease, Stone, Paralyze, Weak, Death and Eradicated.\nThis effect remains active until deactivated or lose consciousness.")
-
-		
-		--pain reflection
+	end,
+	--pain reflection
+	[95]=function()
 		local id=95
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a percentage of your mana.\nWhen a monster hits a character with Pain Reflection active, the monster takes damage equal to what it inflicted on the character.")
-		
-		--vampiric aura
+	end,
+	--vampiric aura
+	[91]=function()
 		local id=91
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = "Enchants party weapons with the Vampiric ability.  Damage inflicted on monsters will be given to the weapon's wielder as extra hit points, up to his or her normal hit point maximum."
-		sp.Name="Vampiric Aura"
-		
-		--Torch
+	end,
+	--Torch
+	[1]=function()
 		local id=1
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a flat amount of mana to increase the radius of light surrounding your party in the dark.\nThis effect remains active until deactivated or lose consciousness.")
-		
-		--wizard eye
+	end,
+	--wizard eye
+	[12]=function()
 		local id=12
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a flat amount of mana to show the locations of monsters and other points of interest while outdoors in the minimap.\nThis effect remains active until deactivated or lose consciousness.")
-		
-		--[[Invisibility
+	end,
+	--[[Invisibility
 		local id=19
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a flat amount of mana\nInvisibility works on the minds of nearby creatures, making them unable to notice the party unless spoken to or attacked.  Any attack you make, regardless of whether or not it hits or misses, will break this spell. This spell can't be cast while hostile monsters are nearby.\nThis effect remains active until deactivated, attacking or lose consciousness. While active and no monster is in the nearbies, it gets casted automatically.")
-		]]
-		--Fly
+	]]
+	--Fly
+	[21]=function()
 		local id=21
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a flat amount of mana to grants the power of flight to your characters!  Only works outdoors, but it is very useful.  Fly will drain one spell point every five minutes it is in use (i.e. when you aren't touching the ground).\nThis effect remains active until deactivated or lose consciousness.")
-		
-		--Water walk
+	end,
+	--Water walk
+	[27]=function()
 		local id=27
 		local sp=Game.SpellsTxt[id]
 		local bf=buffPower[id]
 		sp.Description = string.format("Reserve a flat amount of mana\nOnly useful outdoors, Water Walk lets your characters walk along the surface of water without sinking.\nThis effect remains active until deactivated or lose consciousness.")
-		
-		
+	end,
+}
+
+function adjustSpellTooltips(only)
+	if vars.MAWSETTINGS.buffRework=="ON" then
+		if not only then
+			--the school part-5 descs set in the OFF branch stick for the whole
+			--session (engine pointers); put the engine text back
+			for _,sk in ipairs{const.Skills.Fire,const.Skills.Air,const.Skills.Water,
+					const.Skills.Earth,const.Skills.Spirit,const.Skills.Mind,const.Skills.Body} do
+				Skillz.restoreDesc(sk,5)
+			end
+		end
+		for id, text in pairs(onlyMap(buffText, only)) do
+			text()
+		end
+		if not only then
+			buffReworkNames()
+		end
 	else
 		for i=1,#buffSpellList do
 			local id=buffSpellList[i]
-			Game.SpellsTxt[id].Description=storeBaseText[id]
+			if not only or id==only then
+				Game.SpellsTxt[id].Description=storeBaseText[id]
+			end
 		end
 		
-		--passive spell buffs
-		Skillz.setDesc(const.Skills.Fire,5,"Grants 3 Intellect to all party per skill point")
-		Skillz.setDesc(const.Skills.Air,5,"Grants 3 Speed to all party per skill point")
-		Skillz.setDesc(const.Skills.Water,5,"Grants 3 Luck to all party per skill point")
-		Skillz.setDesc(const.Skills.Earth,5,"Grants 3 Endurance to all party per skill point")
-		Skillz.setDesc(const.Skills.Spirit,5,"Grants 3 Accuracy to all party per skill point")
-		Skillz.setDesc(const.Skills.Mind,5,"Grants 3 Personality to all party per skill point")
-		Skillz.setDesc(const.Skills.Body,5,"Grants 3 Might to all party per skill point")	
-		
+		if not only then
+			--passive spell buffs
+			Skillz.setDesc(const.Skills.Fire,5,"Grants 3 Intellect to all party per skill point")
+			Skillz.setDesc(const.Skills.Air,5,"Grants 3 Speed to all party per skill point")
+			Skillz.setDesc(const.Skills.Water,5,"Grants 3 Luck to all party per skill point")
+			Skillz.setDesc(const.Skills.Earth,5,"Grants 3 Endurance to all party per skill point")
+			Skillz.setDesc(const.Skills.Spirit,5,"Grants 3 Accuracy to all party per skill point")
+			Skillz.setDesc(const.Skills.Mind,5,"Grants 3 Personality to all party per skill point")
+			Skillz.setDesc(const.Skills.Body,5,"Grants 3 Might to all party per skill point")
+		end
 	end
-end	
+end
 
 --store older Tooltips, need to be after any tooltip change
 function events.GameInitialized2()
