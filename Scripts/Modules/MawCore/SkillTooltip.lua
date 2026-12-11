@@ -21,7 +21,7 @@ local function meleeMult(pl)
 end
 
 function dkDamageRow()
-	return dkDamageSkill[1] .. "-" .. dkDamageSkill[2] .. "-" .. dkDamageSkill[3]
+	return dkDamageSkill[1] .. "-" .. dkDamageSkill[2] .. "-" .. dkDamageSkill[3] .. "-" .. dkDamageSkill[4]
 end
 
 -- index part -> row label; also the source for SkillsUI's mastery name
@@ -493,7 +493,7 @@ local function registerClassBuilders()
 		end},
 		[15]={[1]=function(pl)
 			if not (vars and vars.AusterityMode) then
-				return MawSchoolDescBase[15] .. shamanAsc() .. "Increases melee damage 0.5-1-1.5-2 (at N-E-M-GM) per Earth Magic Level\n"
+				return MawSchoolDescBase[15] .. shamanAsc() .. "Increases melee damage 2-3-4-5 (at N-E-M-GM) per Earth Magic Level\n"
 			end
 			local A=Formulas.shamanAusterity
 			local s=SplitSkill(pl.Skills[const.Skills.Earth])
@@ -521,7 +521,7 @@ local function registerClassBuilders()
 	{match=function(pl) return table.find(dkClass, pl.Class) end, slots={
 		[14]={[1]=function(pl)
 			return "This skill is only available to death knights and increases damage by "
-				.. dkDamageRow() .. " per skill point (at Novice, Expert, Master; Grand Master adds nothing)"
+				.. dkDamageRow() .. " per skill point (at Novice, Expert, Master, Grand Master)"
 				.. " and increases attack speed by 1% per skill point.\n"
 		end,
 			[5]=EV},
@@ -537,7 +537,7 @@ local function registerClassBuilders()
 		[20]={[1]=function(pl)
 			local unholyS=SplitSkill(pl.Skills[const.Skills.Dark])
 			return "This skill is only available to death knights and increases damage by "
-				.. dkDamageRow() .. " per skill point (at Novice, Expert, Master; Grand Master adds nothing)"
+				.. dkDamageRow() .. " per skill point (at Novice, Expert, Master, Grand Master)"
 				.. " and reduces magical damage taken.\n"
 				.. "Current Reduction: " .. Formulas.reductionPercent(unholyS) .."%\n"
 		end},
@@ -551,11 +551,11 @@ local function registerClassBuilders()
 		end},
 		[17]={[1]=function(pl)
 			local mindS, mindM=SplitSkill(pl.Skills[const.Skills.Mind])
-			return MawSchoolDescBase[17] .. "\n\nSeraphim damage upon attack increases depending on Mind magic, scaling with might(weapon speed and weapon damage multiplier applies).\n\n" .. "Current damage from Mind: " .. StrColor(255,0,0,round(mindS*(mindM+1)/2)) .. "\n"
+			return MawSchoolDescBase[17] .. "\n\nSeraphim damage upon attack increases depending on Mind magic, scaling with might(weapon speed and weapon damage multiplier applies).\n\n" .. "Current damage from Mind: " .. StrColor(255,0,0,round(mindS*(mindM+2))) .. "\n"
 		end,
-			[2]="Increases damage by 1 per Skill point",
-			[3]="Increases damage by 1.5 per Skill point",
-			[4]="Increases damage by 2 per Skill point",
+			[2]="Increases damage by 3 per Skill point",
+			[3]="Increases damage by 4 per Skill point",
+			[4]="Increases damage by 5 per Skill point",
 			[5]="n/a"},
 		[18]={[1]=function(pl)
 			local bodyS, bodyM=SplitSkill(pl.Skills[const.Skills.Body])
@@ -620,7 +620,7 @@ local function registerClassBuilders()
 			[2]="Killing a monster restores 10 energy",[3]="Killing a monster restores 15 energy",[4]="Killing a monster restores 20 energy",[5]="Killing a monster restores 25 energy"},
 		[14]={[1]="Poisoning is the art of mastering toxins through self-experimentation, transforming suffering into vitality. Higher skill levels increase your energy regeneration.\n\nEach attack deals bonus water damage equal to 0.1% of the target's HP per skill point.\n\n",
 			[2]="You regenerate " .. Formulas.assassinEnergyPerSec(1) .. " energy per second",[3]="You regenerate " .. Formulas.assassinEnergyPerSec(2) .. " energy per second",[4]="You regenerate " .. Formulas.assassinEnergyPerSec(3) .. " energy per second",[5]="You regenerate " .. Formulas.assassinEnergyPerSec(4) .. " energy per second"},
-		[15]={[1]="Assassination focuses on eliminating isolated targets before they react. Attacks that spend energy or spells, have your damage increased by 2-3-4-5 per skill point, reduced by 20% for each target's nearby enemy (up to 4 enemies).\nSuch attacks also grant 1 combo point, allowing the assassin to cast offensive spells.\nBow has 50% chance and energy cost.\n\nHigher levels also grant more starting energy, ideal for high burst damage in short engagements.\n\n",
+		[15]={[1]="Assassination focuses on eliminating isolated targets before they react. Attacks that spend energy or spells, have your damage increased by " .. table.concat(assassinationDamageSkill, "-") .. " per skill point, reduced by 20% for each target's nearby enemy (up to 4 enemies).\nSuch attacks also grant 1 combo point, allowing the assassin to cast offensive spells.\nBow has 50% chance and energy cost.\n\nHigher levels also grant more starting energy, ideal for high burst damage in short engagements.\n\n",
 			[2]="Increases your maximum energy by 10",[3]="Increases your maximum energy by 20",[4]="Increases your maximum energy by 30",[5]="Increases your maximum energy by 40"},
 	}},
 

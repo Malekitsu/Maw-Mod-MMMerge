@@ -2957,7 +2957,6 @@ local function addWeaponRows(pl, index, it, txt, tab, floorPaid)
 		armsDmg=skillDamage[33]*s*mult
 	end
 	--make classes such as DK, SERAPH, SHAMAN gain their bonus the armsmaster way
-	--(halved together with the armsmasterSkill.Damage nerf)
 	--DK
 	if table.find(dkClass, pl.Class) then
 		local s1, m1=SplitSkill(pl.Skills[const.Skills.Water])
@@ -2969,22 +2968,22 @@ local function addWeaponRows(pl, index, it, txt, tab, floorPaid)
 	--SERAPHIM
 	if table.find(seraphClass, pl.Class) then
 		local s1, m1=SplitSkill(pl.Skills[const.Skills.Mind])
-		local mindBonus=s1*(m1+1)/2
+		local mindBonus=s1*(m1+2)
 		armsDmg=armsDmg+mindBonus*mult
 	end
 	--SHAMAN: Earth adds weapon damage the Armsmaster way: Earth^2/7 in Austerity
-	--(Formulas.shamanEarthFlat), Earth x mastery/2 otherwise
+	--(Formulas.shamanEarthFlat), Earth x (mastery+1) otherwise
 	if table.find(shamanClass, pl.Class) then
 		local s,m=SplitSkill(pl.Skills[const.Skills.Earth])
 		if vars.AusterityMode then
 			armsDmg=armsDmg+MawCore.Formulas.shamanEarthFlat(s)*mult
 		else
-			armsDmg=armsDmg+s*m/2*mult
+			armsDmg=armsDmg+s*(m+1)*mult
 		end
 	end
 	if table.find(assassinClass,pl.Class) then
 		local s,m=SplitSkill(pl.Skills[const.Skills.Earth])
-		armsDmg=armsDmg+s*(1+m)*mult
+		armsDmg=armsDmg+assassinationDamageSkill[math.min(m,4)]*s*mult
 		--needed to reduce damage when target is not isolated
 		vars.assassinDamage=vars.assassinDamage or {}
 		vars.assassinDamage[pl:GetIndex()]=armsDmg

@@ -179,7 +179,8 @@ armsmasterSkill={
 	["Attack"]={1,1,1,1,1,[0]=0},
 }
 
-dkDamageSkill={0.5,0.75,1,1,[0]=0}
+dkDamageSkill={1.5,2,2.5,3,[0]=0}
+assassinationDamageSkill={4,6,9,12,[0]=0}
 
 function MawArmsmasterApplies(pl)
 	local main=pl:GetActiveItem(1)
@@ -535,7 +536,7 @@ function events.GetAttackDelay(t)
 						bonusSpeed=bonusSpeed+skillRecovery[const.Skills.Unarmed][m]*s
 					end
 				end
-			elseif i==1 and Game.CharacterPortraits[pl.Face].Race~=const.Race.Dragon
+			elseif i==1 and Game.CharacterPortraits[t.Player.Face].Race~=const.Race.Dragon
 					and not speedSkillPaid[const.Skills.Unarmed] then
 				speedSkillPaid[const.Skills.Unarmed]=true
 				local s,m=SplitSkill(t.Player:GetSkill(const.Skills.Unarmed))
