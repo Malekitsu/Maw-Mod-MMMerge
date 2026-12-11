@@ -156,7 +156,10 @@ Scripts/General/zzMaw-Timers.lua
 Scripts/General/zzMaw-TownPortalClickFix.lua
 Scripts/General/zzMaw_IntegrityCheck.lua
 Scripts/General/zzMaw_MonsterHit.lua
+Scripts/General/zzMaw_MonsterTooltip.lua
 Scripts/General/zzMaw_Solo.lua
+Scripts/General/zzMaw_SpellTooltip.lua
+Scripts/General/zzMaw_StatTooltip.lua
 Scripts/General/zzzMaw_Artifacts.lua
 Scripts/General/zzzMaw_CraftingBag.lua
 Scripts/General/zzzMaw_CrashDiag.lua
