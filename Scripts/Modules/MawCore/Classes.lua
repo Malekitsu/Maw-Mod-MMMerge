@@ -641,7 +641,7 @@ local dragonFang={
 	["Damage"]={4,6,8,10,[0]=0},
 }
 local dragonBreath={
-	["Damage"]={4,6,8,10,[0]=0},
+	["Damage"]={2,4,6,8,[0]=0},
 	["Mult"]={1,1,1.5,2,[0]=1},
 }
 local dragonScales={
