@@ -641,7 +641,8 @@ local dragonFang={
 	["Damage"]={4,6,8,10,[0]=0},
 }
 local dragonBreath={
-	["Damage"]={3,4,5,6,[0]=0},
+	["Damage"]={4,6,8,10,[0]=0},
+	["Mult"]={1,1,1.5,2,[0]=1},
 }
 local dragonScales={
 	["AC"]={2,3,3,4,[0]=0},
@@ -651,6 +652,9 @@ Classes.dragonFang, Classes.dragonBreath, Classes.dragonScales = dragonFang, dra
 
 --shared dragon formulas (min/max rows differ only by the spread mult)
 local dragonRecoveryPerSkill=0.015
+local dragonDamagePerSkill=0.03
+local dragonBreathDamagePerSkill=0.02
+local dragonBreathShare=0.5
 local function dragonEffLevel(pl)
 	local bolster=getPartyLevel(4)+1
 	local lvl=pl.LevelBase
@@ -663,19 +667,25 @@ local function dragonEffLevel(pl)
 	end
 	return math.min(lvl,cap)
 end
-local function dragonFangDamage(pl, mult)
-	local s, m = SplitSkill(pl:GetSkill(const.Skills.Unarmed))
+local function dragonHitDamage(pl, skill, damageRow)
+	local s, m = SplitSkill(pl:GetSkill(skill))
 	local might=pl:GetMight()
 	local mightEffect=Game.GetStatisticEffect(might)
-	local bonus= (1 + (dragonFang.Damage[m]) * s / 100)  * (dragonEffLevel(pl) * 2 +30)
-	return round((bonus*(1+might/1000)+(mightEffect*might/1000))*mult*(1+s*dragonRecoveryPerSkill))
+	local bonus= (1 + (damageRow[m]) * s / 100)  * (dragonEffLevel(pl) * 2 +10)
+	return bonus*(1+might/1000)+(mightEffect*might/1000), s, m
+end
+local function dragonFangDamage(pl, mult)
+	local damage, s = dragonHitDamage(pl, const.Skills.Unarmed, dragonFang.Damage)
+	local heroismMult=0
+	if vars.MAWSETTINGS.buffRework=="ON" and (Party.SpellBuffs[9].ExpireTime>=Game.Time or potionBuffActive(pl, const.Spells.Heroism)) then
+		local hs, hm=getBuffSkill(51, pl)
+		heroismMult=GetBuffMultiplier(const.Spells.Heroism, hs, hm)
+	end
+	return round(damage*(1+heroismMult)*mult*(1+s*dragonDamagePerSkill))
 end
 local function dragonBreathDamage(pl, mult)
-	local s, m = SplitSkill(pl:GetSkill(const.Skills.DragonAbility))
-	local might=pl:GetMight()
-	local mightEffect=Game.GetStatisticEffect(might)
-	local baseDamage=(1 + dragonBreath.Damage[m] * s / 100) * (20 + 2 * dragonEffLevel(pl)) + mightEffect
-	return round(baseDamage*(1+might/1000)*mult*(1+s*dragonRecoveryPerSkill))
+	local damage, s, m = dragonHitDamage(pl, const.Skills.DragonAbility, dragonBreath.Damage)
+	return round(damage*dragonBreathShare*dragonBreath.Mult[m]*mult*(1+s*dragonBreathDamagePerSkill))
 end
 
 function Classes.start()
