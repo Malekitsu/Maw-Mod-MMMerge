@@ -571,12 +571,6 @@ end
 Spellstrike.skillPointsText = skillPointsText
 
 function Spellstrike.start()
-	function events.BuildStatInformationBox(t)
-		if vars and vars.AusterityMode and t.Header and t.Header:lower():find("skill points", 1, true) then
-			t.Text = (t.Text or "") .. skillPointsText(t.Player)
-		end
-	end
-
 	-- H on the Stats or Skills page: auto-mastery holds back divisor masteries, or not
 	function events.KeyDown(t)
 		if t.Key ~= const.Keys.H or not (vars and vars.AusterityMode) or Game.CurrentScreen ~= 7
