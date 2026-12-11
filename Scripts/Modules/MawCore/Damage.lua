@@ -1897,7 +1897,7 @@ local function pstage_damageRecompute(t)
 				mapLevel=getTotalLevel()
 			end
 			]]
-			local mapLevel=getTotalLevel()
+			local mapLevel=math.min(getTotalLevel(), MawMapDropLevel())
 			--trap and objects multiplier
 			local damage=getMonsterDamage(false, mapLevel)
 			
