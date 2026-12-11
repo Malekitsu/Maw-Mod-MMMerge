@@ -273,7 +273,6 @@ function events.UseMouseItem(t)
 	RunNextTick(function()
 		if Game.CurrentScreen~=0 then
 			Game.CurrentPlayer=currentPlayer
-			mawSelectionChanged()
 		end
 	end)
 end

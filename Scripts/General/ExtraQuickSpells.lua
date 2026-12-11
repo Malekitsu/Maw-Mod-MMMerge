@@ -55,7 +55,6 @@ local function CastSlotSpell(SlotNumber)
 		else
 			Game.CurrentPlayer = Game.CurrentPlayer + 1
 		end
-		mawSelectionChanged()
 	else
 		CastQuickSpell(Game.CurrentPlayer, SpellId) -- from HardcodedTopicFunctions.lua
 	end

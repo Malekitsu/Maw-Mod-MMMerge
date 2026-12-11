@@ -1614,7 +1614,6 @@ local function nextReadyPartyMember()
 		local slot=(cur+i)%(Party.High+1)
 		if Party[slot].RecoveryDelay==0 and Party[slot]:IsConscious() then
 			Game.CurrentPlayer=slot
-			mawSelectionChanged()
 			return
 		end
 	end
@@ -3033,7 +3032,6 @@ function ascension(customIndex)
 	local index=customIndex or Game.CurrentPlayer
 	if index> Party.High then
 		Game.CurrentPlayer=0
-		mawSelectionChanged()
 	end
 	if index>=0 and index<=Party.High then
 		lastAscension.index, lastAscension.frame, lastAscension.seq=index, MawCore.Scheduler.frame, MawCore.Classes.presentSeq

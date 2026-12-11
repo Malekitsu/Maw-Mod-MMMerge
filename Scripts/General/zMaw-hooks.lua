@@ -228,16 +228,16 @@ mem.autohook(0x4331aa, function(d)
 	d.edi, d.esi, d.ebx = 0xB20E90, 0xFEB360, 0
 end)
 
-local selectedPlayer
+local lastPlayer
 local selectionLoading = true
 
-function mawSelectionChanged()
+local function selectionWritten()
 	local selected = Game.CurrentPlayer
-	if selected == selectedPlayer then
+	if selected == lastPlayer then
 		return
 	end
-	local old = selectedPlayer
-	selectedPlayer = selected
+	local old = lastPlayer
+	lastPlayer = selected
 	if not selectionLoading then
 		events.call("SelectedPlayerChanged", {Player = selected, Old = old})
 	end
@@ -248,18 +248,28 @@ for _, p in ipairs{
 	0x42FF9F, 0x42FFAF, 0x430147, 0x43044E, 0x430AE4, 0x432423, 0x432433, 0x432595, 0x432AD5, 0x432B3A,
 	0x45CCCD, 0x461697, 0x48DFDE, 0x48E03D, 0x49061F, 0x492B2F,
 } do
-	mem.autohook2(p, mawSelectionChanged)
+	mem.autohook2(p, selectionWritten)
+end
+
+do
+	local gameMeta = getmetatable(Game)
+	local setGameField = gameMeta.__newindex
+	gameMeta.__newindex = function(t, k, v)
+		setGameField(t, k, v)
+		if k == "CurrentPlayer" then
+			selectionWritten()
+		end
+	end
 end
 
 local function watchSelection()
 	if selectionLoading then
 		return
 	end
-	local selected = Game.CurrentPlayer
-	if selected ~= selectedPlayer then
+	if lastPlayer ~= Game.CurrentPlayer then
 		debug.Message(string.format("Selection changed without a hook: %d -> %d (screen %d, turn-based %s)",
-			selectedPlayer, selected, Game.CurrentScreen, tostring(Game.TurnBased)))
-		selectedPlayer = selected
+			lastPlayer, Game.CurrentPlayer, Game.CurrentScreen, tostring(Game.TurnBased)))
+		lastPlayer = Game.CurrentPlayer
 	end
 end
 
@@ -267,8 +277,8 @@ function events.GameInitialized2()
 	MawCore.Scheduler.every("hooks/selection-watch", 0, watchSelection)
 	function events.AfterLoadMap()
 		selectionLoading = false
-		selectedPlayer = Game.CurrentPlayer
-		events.call("SelectedPlayerChanged", {Player = selectedPlayer})
+		lastPlayer = Game.CurrentPlayer
+		events.call("SelectedPlayerChanged", {Player = lastPlayer})
 	end
 end
 
