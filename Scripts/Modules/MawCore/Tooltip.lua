@@ -643,14 +643,14 @@ local function tooltipLevelRequirement(t)
 		if t.Description then
 			
 			local levelRequired=GetLevelRquirement(t.Item)
-			local txt="\n\nLevel Required: " .. levelRequired 
+			local txt=""
 			local id=Game.CurrentPlayer
 			if id<0 or id>Party.High then
 				id=0
 			end
 			local plLvl=Party[id].LevelBase
 			if plLvl<levelRequired then
-				txt=StrColor(255,0,0,txt)
+				txt=StrColor(255,0,0,"\n\nLevel Required: " .. levelRequired)
 			end
 			if IsCelestialItem(t.Item) then
 				txt=StrColor(120, 240, 255,"\n\nCelestial Items cannot be upgraded with Gems or the Crafting Cube, but scale with player level, up to level 500.")

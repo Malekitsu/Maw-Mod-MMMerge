@@ -761,6 +761,10 @@ function events.ShowSpellInfo(t)
 	end
 	ascension(index, t.SpellId)
 	ascensionSpellText(index, t.SpellId)
+	if t.SpellId==const.Spells.TownPortal then
+		local txt=Game.SpellsTxt[t.SpellId]
+		txt.GM=(vars.madnessMode and "" or txt.GM .. "\n") .. "Allows you to teleport between different dimensions"
+	end
 	if MawCore.MeleeSchool.active() and meleeSchoolSlot(t.SpellId) then
 		MawCore.MeleeSchool.apply(index)
 	end

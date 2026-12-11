@@ -3814,8 +3814,28 @@ function events.GameInitialized2()
 	
 	for i=971, 979 do
 		Game.ItemsTxt[i].SpriteIndex=78
+		Game.ItemsTxt[i].EquipStat=txt[bookStart[1]].EquipStat
+		Game.ItemsTxt[i].Skill=txt[bookStart[1]].Skill
+		Game.ItemsTxt[i].Value=txt[bookStart[1]+(i-971)*11].Value
 	end
 
+end
+
+function events.UseMouseItem(t)
+	if disableSpellBookRework then return end
+	local n=Mouse.Item.Number
+	if n>=971 and n<=979 then
+		t.Allow=false
+		Game.ShowStatusText("The book is sealed")
+	end
+end
+
+function events.CanLearnSpell(t)
+	if disableSpellBookRework then return end
+	local n=Mouse.Item.Number
+	if n>=971 and n<=979 then
+		t.NeedMastery=5
+	end
 end
 
 function events.ItemGenerated(t)
