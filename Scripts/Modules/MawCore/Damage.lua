@@ -1904,6 +1904,9 @@ local function pstage_damageRecompute(t)
 			if data and data.Object and data.Object.SpellType==15 then 
 				damage=damage/3
 			end
+			if MawCore.Engine.isEventDamageAll() then
+				damage=damage*Formulas.trapAllDamageMult
+			end
 			local s,m=SplitSkill(t.Player.Skills[const.Skills.Perception])
 			damage=damage*math.min((11-m*2)/10,1)
 			t.Result=calcMawDamage(t.Player,t.DamageKind,damage)
@@ -2262,6 +2265,7 @@ function Damage.runPlayer(t)
 end
 
 function Damage.start()
+	MawCore.Engine.trackEventDamageAll()
 	function events.ItemAdditionalDamage()
 		itemAddOnNext = true
 	end

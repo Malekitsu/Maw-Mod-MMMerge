@@ -140,6 +140,7 @@ Engine.Addr = {
 	DollFrontGrip       = 0x43BA35,
 	DollFrontNoGrip     = 0x43BA76,
 	ExplosionRadius     = 512,
+	EventDamageAllCall  = 0x444CE7,	-- evt DamagePlayer "All": call Player:DoDamage in the party loop (single targets: 0x444D17), disassembled 2026-12-11
 }
 
 -- Ledger of every binary patch MawCore applies. Nothing in the core may
@@ -445,6 +446,28 @@ function Engine.setMonsterStunFilter(allow)
 			end
 		end, 5)
 	end)
+end
+
+local eventDamageAll = false
+
+function Engine.trackEventDamageAll()
+	local A = Engine.Addr
+	Engine.patch("EventDamageAll", "damage: recognise evt DamagePlayer hits on the whole party", function()
+		if mem.string(A.EventDamageAllCall, 5, true) ~= "\232\140\131\4\0" then
+			print("EventDamageAll: unexpected code at the evt DamagePlayer loop, not tracked")
+			return
+		end
+		mem.hookcall(A.EventDamageAllCall, 1, 2, function(d, def, pl, damage, kind)
+			eventDamageAll = true
+			damage = def(pl, damage, kind)
+			eventDamageAll = false
+			return damage
+		end)
+	end)
+end
+
+function Engine.isEventDamageAll()
+	return eventDamageAll
 end
 
 local function rosterPlayer(ptr)

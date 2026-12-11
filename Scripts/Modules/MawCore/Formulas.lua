@@ -52,6 +52,8 @@ Formulas.soloCoverDamageTaken = 0.5
 
 Formulas.carnageDamageMult = 0.4
 
+Formulas.trapAllDamageMult = 0.5
+
 -- Retaliation damage per stack, before the monster's resistance: melee power
 -- and vitality (calcPowerVitality) each shrunk by the exponent, times skill.
 Formulas.retaliationExponent = 0.25
