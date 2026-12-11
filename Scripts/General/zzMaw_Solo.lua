@@ -38,29 +38,13 @@ end
 
 function events.BeforeNewGameAutosave()
 	vars.soloMode=Game.SoloMode and Party.High==0 or nil
-	vars.soloPaidLevel=vars.soloMode and {} or nil
 end
 
-local function soloSkillPoints()
-	if not vars.soloMode then
-		return
+mem.autohook(0x4B35BD, function(d)
+	if vars.soloMode then
+		d.eax=round(d.eax*MawCore.Formulas.soloSkillPointMult)
 	end
-	vars.soloPaidLevel=vars.soloPaidLevel or {}
-	for i=0,Party.High do
-		local pl=Party[i]
-		local id=pl:GetIndex()
-		local paid=vars.soloPaidLevel[id] or pl.LevelBase
-		if pl.LevelBase>paid then
-			pl.SkillPoints=pl.SkillPoints+round((MawCore.Formulas.soloSkillPointMult-1)
-				*(skillPointsAtLevel(pl.LevelBase)-skillPointsAtLevel(paid)))
-		end
-		vars.soloPaidLevel[id]=math.max(paid, pl.LevelBase)
-	end
-end
-
-function events.GameInitialized2()
-	MawCore.Scheduler.every("solo/skill-points", 500, soloSkillPoints)
-end
+end, 6)
 
 function events.GetAttackDelay(t)
 	if vars and vars.soloMode then

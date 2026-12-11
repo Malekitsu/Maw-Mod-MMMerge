@@ -74,7 +74,7 @@ Sync.PartyVars = {
 	"divineProtectionCooldown", "legendaryProtectionCooldown", "healthPotionCooldown", "manaPotionCooldown", "chargeCooldown",
 	"artifactRollPity", "artPity", "craftPityCounters", "legendaryAffixDropped", "monsterCounters", "monsterSeeds", "SeedList", "seed",
 	"ownedMaps", "introduction", "refundFood",
-	"soloMode", "soloPaidLevel",
+	"soloMode",
 	"MawCore",
 }
 
