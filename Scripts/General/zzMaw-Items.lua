@@ -4652,6 +4652,15 @@ mawArtifactsKeep={
 	]]
 }
 
+function events.GameInitialized2()
+	mem.hookfunction(0x44DD43, 1, 0, function(d, def, item)
+		LootContext.markBoss()
+		structs.Item:new(item):Randomize(6, 0)
+		LootContext.take()
+		return 1
+	end)
+end
+
 function events.AfterLoadMap()
 	for k=0,Map.Chests.High do
 		for i=1,Map.Chests[k].Items.High do
