@@ -13,6 +13,7 @@ local gmCast = false
 local passThrough = false
 local available = {}
 local restoreWatch
+local releaseWatch
 
 local function hasPortal(set)
 	local entries = TownPortalControls.Sets and TownPortalControls.Sets[set]
@@ -59,6 +60,21 @@ local function choose(set)
 	end
 	passThrough = true
 	mem.call(QUEUE_ACTION, 1, ACTION_QUEUE, TOWN_PORTAL_ACTION, 0, 0)
+end
+
+local function openAfterRelease()
+	if releaseWatch then
+		return
+	end
+	releaseWatch = function()
+		if Keys.IsPressed(const.Keys.LBUTTON) then
+			return
+		end
+		events.Remove("Tick", releaseWatch)
+		releaseWatch = nil
+		mem.call(QUEUE_ACTION, 1, ACTION_QUEUE, TOWN_PORTAL_ACTION, 0, 0)
+	end
+	events.Tick = releaseWatch
 end
 
 function events.GameInitialized2()
@@ -109,6 +125,11 @@ function events.Action(t)
 	end
 	if passThrough then
 		passThrough = false
+		return
+	end
+	if Keys.IsPressed(const.Keys.LBUTTON) then
+		t.Handled = true
+		openAfterRelease()
 		return
 	end
 	if not gmCast or not screen or not TownPortalControls.SwitchTo then
