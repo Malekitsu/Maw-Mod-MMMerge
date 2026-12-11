@@ -296,7 +296,7 @@ function events.GameInitialized2()
 
 		Party.Gold=5000
 		for i=0,Party.High do
-			Party[i].Experience=Party[i].Experience+10000/Party.Count
+			Party[i].Experience=Party[i].Experience+10000/expShareCount(Party.Count)
 		end
 	end
 	function events.Action(t)

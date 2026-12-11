@@ -2102,7 +2102,7 @@ function events.BuildMonsterInformationBox(t)
 			t.EffectsHeader.Text=t.EffectsHeader.Text .. string.format("\n\n\t15 ") .. effectNames[mon.Bonus]
 		end
 		local partyLvl=getTotalLevel()
-		local experience=mon.Experience/Party.count
+		local experience=mon.Experience/expShareCount(Party.count)
 		local id=Game.CurrentPlayer
 		if id<0 or id>Party.High then
 			id=0
@@ -2835,7 +2835,7 @@ function checkMapCompletition()
 				--bolster code
 				addBolsterExp(experience)
 				--end
-				experience=round(experience*5/Party.Count/1000)*1000
+				experience=round(experience*5/expShareCount(Party.Count)/1000)*1000
 				if MawCore.Sync.inGame() then
 					experience=round(experience / math.min(PlayersInGame(),5)/1000)*1000
 				end
@@ -4209,7 +4209,7 @@ function events.MonsterKilled(mon)
 		end
 		for i=0, Party.High do
 			if Party[i]:IsConscious() then
-				Party[i].Experience=Party[i].Experience+mon.Exp/consciousPlayers
+				Party[i].Experience=Party[i].Experience+mon.Exp/expShareCount(consciousPlayers)
 			end
 		end
 	end

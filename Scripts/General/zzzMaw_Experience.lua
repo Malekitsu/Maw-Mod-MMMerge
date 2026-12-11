@@ -94,6 +94,14 @@ end, 14)
 --the engine calls it once per party member with the full amount, so EventExperience
 --runs once per player, not once per reward.
 local REFERENCE_PARTY_SIZE = 5
+
+function expShareCount(count)
+	if vars.soloMode then
+		return REFERENCE_PARTY_SIZE
+	end
+	return count
+end
+
 local pendingEventBolster = 0
 local eventBolsterQueued = false
 
@@ -123,8 +131,7 @@ function EventExperience(value, player)
 		eventBolsterQueued = true
 		RunNextTick(flushEventBolster)
 	end
-	local share = vars.soloMode and REFERENCE_PARTY_SIZE or partyCount
-	return total*REFERENCE_PARTY_SIZE/share
+	return total*REFERENCE_PARTY_SIZE/expShareCount(partyCount)
 end
 
 mem.hookfunction(0x4485EC, 1, 2, function(d, def, playerPtr, varNum, value)
@@ -189,7 +196,7 @@ function events.MonsterKillExp(t)
 		end
 	end
 	partyCount=math.max(1,partyCount)
-	local expShare=vars.soloMode and REFERENCE_PARTY_SIZE or partyCount
+	local expShare=expShareCount(partyCount)
 	local experience=round(t.Exp/expShare)
 	
 	local monHealth=getMonsterHealth(mon, nil, true)
