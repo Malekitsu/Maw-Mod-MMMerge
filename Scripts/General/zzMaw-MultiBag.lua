@@ -391,6 +391,16 @@ function loadBag(pl, bag)
 	return true
 end
 
+local CHARACTER_WINDOW = 0x4E9950
+local SHOW_CHARACTER = 0x4C9DA8
+
+local function reloadDollPictures(pl)
+	local dlg = mem.u4[0x100614C]
+	if dlg ~= 0 and mem.u4[dlg] == CHARACTER_WINDOW and mem.i4[dlg + 0x128] == pl:GetIndex() then
+		mem.call(SHOW_CHARACTER, 1, dlg, pl:GetIndex())
+	end
+end
+
 function changeBag(pl, bag)
 	local id=ensureBags(pl)
 	local currentTab=math.floor(vars.mawbags[id]["CurrentBag"]/100)+1
@@ -427,7 +437,10 @@ function changeBag(pl, bag)
 	--store mouse item
 	local mouseItem = {}
 	local it = Mouse.Item
-	if it.Number==0 then return end
+	if it.Number==0 then
+		RunNextTick(function() reloadDollPictures(pl) end)
+		return
+	end
 	mouseItem = {} 
 	mouseItem["Bonus"]=it.Bonus
 	mouseItem["Bonus2"]=it.Bonus2
@@ -464,6 +477,7 @@ function changeBag(pl, bag)
 		Mouse.Item.Refundable = mouseItem.Refundable
 		Mouse.Item.Stolen = mouseItem.Stolen
 		Mouse.Item.TemporaryBonus = mouseItem.TemporaryBonus
+		reloadDollPictures(pl)
 	end)
 end
 
