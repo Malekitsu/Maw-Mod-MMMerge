@@ -1197,6 +1197,10 @@ local function ShowSFTAnim(t) -- SFTGroupName, Transparency, Period, Width, Heig
 		return
 	end
 
+	if not t.SFTGroupName and not (t.Start and t.End) and u1[SFTAnimActive] == 0 then
+		return
+	end
+
 	u1[SFTAnimActive] = 1
 	SFTBin = Game.SFTBin
 

@@ -84,11 +84,21 @@ local function slotByIndex(id)
 end
 
 -- context -- the first stage: resolve the attack context once per hit.
--- WhoHitMonster() is stable for the whole event, so every stage reads t.Hit
--- instead of calling it again (the bodies' `data` locals alias t.Hit).
+-- WhoHitMonster() (or, when the engine has none, the custom attacker) is
+-- stable for the whole event, so every stage reads t.Hit instead of calling
+-- it again (the bodies' `data` locals alias t.Hit).
 local itemAddOnNext
 local function stage_context(t)
 	t.Hit = WhoHitMonster()
+	if not t.Hit then
+		local custom = DamageState.getCustomAttacker()
+		if custom then
+			t.Hit = custom
+			if custom.Player then
+				t.ByPlayer, t.PlayerIndex, t.Player = true, custom.PlayerIndex, custom.Player
+			end
+		end
+	end
 	t.ItemAddOn = itemAddOnNext
 	itemAddOnNext = nil
 end
@@ -1337,6 +1347,9 @@ end
 -- from Scripts/Global/zzMAWStatusMsg.lua:151 (first lines, split out so it
 -- runs before leech)
 local function stage_friendlyFireZero(t)
+	if t.Hit and t.Hit.Spell==const.Spells.Armageddon then
+		return
+	end
 	-- disable damage on friendly units
 	if vars.MAWSETTINGS.friendlyDamage=="OFF" and t.Player and t.Monster and t.Monster.Hostile==false and t.Monster.ShowAsHostile==false then
 		t.Result=0
@@ -1489,7 +1502,7 @@ local function stage_trackAndClamp(t)
 			damage=damage*MawCore.MonsterHP.scale(t.Monster)
 		end
 		
-		if data.Object then
+		if data.Object or data.Spell then
 			track("damageTrackRanged", data.Player:GetIndex(), damage)
 		else
 			track("damageTrack", data.Player:GetIndex(), damage)
@@ -1523,6 +1536,9 @@ local function stage_trackAndClamp(t)
 				name=t.Player.Name
 				shoot="shoots"
 			end
+		elseif data.Spell then
+			name=Game.SpellsTxt[data.Spell].Name
+			attackIsSpell=true
 		else
 			name=t.Player.Name
 		end
@@ -1845,8 +1861,8 @@ local function pstage_damageRecompute(t)
 	if pl.SpellBuffs[10].ExpireTime>Game.Time then
 		reflecting=true
 	end
-	--Austerity: your party's arrows and Carnage explosions hit you at full damage
-	if vars.AusterityMode and data and data.Player and data.Object and (data.Spell==133 or data.Spell==134) then
+	--your party's Carnage explosions (and, in Austerity, any arrow) hit you at full damage
+	if data and data.Player and data.Object and (data.Spell==133 or data.Spell==134) and (vars.AusterityMode or isCarnageHit(data)) then
 		t.Result=calcMawDamage(t.Player,t.DamageKind,friendlyArrowDamage(data),false,data.Player.LevelBase)
 		return
 	end
@@ -1855,26 +1871,11 @@ local function pstage_damageRecompute(t)
 	end
 	--properly calculate friendly fire damage
 	if data and data.Player and data.Spell and data.Spell<133 and data.Spell>0 then	
-		--Austerity: your party's spells hit you as hard as they hit a monster (the spell's
-		--full MAW damage, no distance falloff), then your own resistances and mitigation
-		if vars.AusterityMode and MawSpellDamage then
-			local st={Spell=data.Spell, Skill=data.SpellSkill or 0, Mastery=data.SpellMastery or 0, HP=pl.HP, Result=0}
-			MawSpellDamage(st, data, true)
-			t.Result=calcMawDamage(t.Player,t.DamageKind,st.Result,false,data.Player.LevelBase)
-			return
-		end
-		local s,m = SplitSkill(data.Player:GetSkill(const.Skills.Learning))
-		local diceMin, diceMax, damageAdd = ascendSpellDamage(s, m, data.Spell,data.Player:GetIndex())
-		local damage=damageAdd
-		for i=1, data.SpellSkill do
-			damage=damage+math.random(diceMin,diceMax)
-		end
-		local distance=getDistance(data.Object.X,data.Object.Y,data.Object.Z)/512
-		local damageMult=math.max(1-distance, 0)
-		damage=damage*damageMult
-		
-		--no crit nor intellect buff
-		t.Result=calcMawDamage(t.Player,t.DamageKind,damage,false,data.Player.LevelBase)
+		--your party's spells hit you as hard as they hit a monster (the spell's full MAW
+		--damage, no distance falloff), then your own resistances and mitigation
+		local st={Spell=data.Spell, Skill=data.SpellSkill or 0, Mastery=data.SpellMastery or 0, HP=pl.HP, Result=0}
+		MawSpellDamage(st, data, true)
+		t.Result=calcMawDamage(t.Player,t.DamageKind,st.Result,false,data.Player.LevelBase)
 		return
 	end
 	

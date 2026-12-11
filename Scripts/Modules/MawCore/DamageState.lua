@@ -42,6 +42,8 @@ end
 -- Custom attacker. zzMaw-Monsters drives some monster projectiles itself
 -- instead of through the engine, so WhoHitPlayer() cannot answer "who hit
 -- me" for those; it publishes the attacker record here around the hit.
+-- zzMaw_Armageddon does the same for each monster Armageddon damages: the
+-- engine's Armageddon loop leaves WhoHitMonster() empty.
 local customAttacker = false
 
 function DamageState.setCustomAttacker(data)

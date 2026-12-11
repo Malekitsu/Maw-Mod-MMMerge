@@ -133,26 +133,22 @@ local function skipRemoteCast(t)
 	end
 end
 
-local DIVINE_INTERVENTION_COOLDOWN=const.Day
+mem.nop(0x4924DA)
+
+mem.autohook2(0x490003, function()
+	for i=0,Party.High do
+		Party[i].DevineInterventionCasts=0
+		Party[i].ArmageddonCasts=0
+	end
+end)
 
 function events.PlayerCastSpell(t)
 	if t.SpellId~=const.Spells.DivineIntervention or not evt.IsPlayerInParty(t.PlayerIndex) then
 		return
 	end
-	vars.divineInterventionTime=vars.divineInterventionTime or {}
-	local last=vars.divineInterventionTime[t.PlayerIndex]
-	local pl=t.Player
-	if last and Game.Time<last+DIVINE_INTERVENTION_COOLDOWN then
-		pl.DevineInterventionCasts=3
-		return
+	if t.Player.DevineInterventionCasts>0 then
+		t.Player.DevineInterventionCasts=3
 	end
-	pl.DevineInterventionCasts=0
-	local index, castTime=t.PlayerIndex, Game.Time
-	RunNextTick(function()
-		if pl.DevineInterventionCasts>0 then
-			vars.divineInterventionTime[index]=castTime
-		end
-	end)
 end
 
 --modify Spells
@@ -2105,7 +2101,7 @@ function events.GameInitialized2()
 			[90] = {coefBase = 1.25, coefScaling = 0.75, cost = {15, 15, 15, 15}, delay = {120, 110, 100, 90}, },--toxic cloud
 			[93] = {coefBase = 0, coefScaling = {1, 0.7, 0.6, 0.55}, cost = {30, 30, 30, 30}, delay = {90, 90, 90, 90}, },--shrapmetal
 			[97] = {coefBase = 0, coefScaling = 0.8, cost = {50, 50, 50, 50}, delay = {120, 120, 120, 120}, },--dragon breath
-			[98] = {coefBase = 0.5, coefScaling = 0.01, cost = {55, 55, 55, 55}, delay = {250, 250, 250, 250}, },--armageddon
+			[98] = {coefBase = 0.1, coefScaling = 0.02, cost = {55, 55, 55, 55}, delay = {250, 250, 250, 250}, },--armageddon
 			[99] = {coefBase = 0.4, coefScaling = 0.2, cost = {60, 60, 60, 60}, delay = {300, 300, 300, 300}, },--souldrinker
 			[201] = {},--souldrinker, needed for LEECH FIX
 			[103] = {coefBase = 3, coefScaling = 1, cost = {20, 20, 20, 20}, delay = {120, 120, 120, 120}, },--darkfire bolt
