@@ -1614,6 +1614,7 @@ local function nextReadyPartyMember()
 		local slot=(cur+i)%(Party.High+1)
 		if Party[slot].RecoveryDelay==0 and Party[slot]:IsConscious() then
 			Game.CurrentPlayer=slot
+			mawSelectionChanged()
 			return
 		end
 	end
@@ -2498,25 +2499,21 @@ function events.Action(t)
 	]]
 end
 
-function mawTick_Ascension()
-	lastCheck=lastCheck or -1
-	local lowestDelay=math.huge
-	local playerToAscend=Game.CurrentPlayer
-	if playerToAscend>Party.High then return end
-	if Game.CurrentPlayer==-1 then
+function events.SelectedPlayerChanged(t)
+	local index=t.Player
+	if index==-1 then
+		local lowestDelay=math.huge
 		for i=0,Party.High do
-			local pl=Party[i]
-			local delay=pl.RecoveryDelay
+			local delay=Party[i].RecoveryDelay
 			if delay<lowestDelay then
 				lowestDelay=delay
-				playerToAscend=i
+				index=i
 			end
 		end
 	end
-	if playerToAscend~=lastCheck then
-		checkSkills(playerToAscend)
-		ascension(playerToAscend)
-		lastCheck=playerToAscend
+	if index>=0 and index<=Party.High then
+		checkSkills(index)
+		ascension(index)
 	end
 end
 
@@ -3036,6 +3033,7 @@ function ascension(customIndex)
 	local index=customIndex or Game.CurrentPlayer
 	if index> Party.High then
 		Game.CurrentPlayer=0
+		mawSelectionChanged()
 	end
 	if index>=0 and index<=Party.High then
 		lastAscension.index, lastAscension.frame, lastAscension.seq=index, MawCore.Scheduler.frame, MawCore.Classes.presentSeq
@@ -4372,7 +4370,6 @@ end
 --Tick handlers above run as MawCore scheduler tasks (ms; 0=frame, -1=poke only)
 function events.GameInitialized2()
 	local every=MawCore.Scheduler.every
-	every("spells/ascension", 0, mawTick_Ascension)
 	every("spells/insanity-shield-strip", 100, mawTick_InsanityShieldStrip)
 end
 

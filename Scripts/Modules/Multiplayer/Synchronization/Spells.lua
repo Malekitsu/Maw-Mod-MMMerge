@@ -649,6 +649,7 @@ local function revert_recovery_times(t)
 	end
 	Game.CurrentPlayer = t.CurrentPlayer
 	mcopy(0x509c98, t.bin, 80)
+	mawSelectionChanged()
 end
 
 function events.PlayerCastSpellFirst(t)

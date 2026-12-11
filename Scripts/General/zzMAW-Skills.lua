@@ -1849,6 +1849,7 @@ function events.Action(t)
 		local id=Game.CurrentPlayer
 		if id<0 or id>Party.High then
 			Game.CurrentPlayer=0
+			mawSelectionChanged()
 			id=0
 		end
 		local pl=Party[id]

@@ -227,3 +227,55 @@ mem.autohook(0x4331aa, function(d)
 	end
 	d.edi, d.esi, d.ebx = 0xB20E90, 0xFEB360, 0
 end)
+
+local selectedPlayer
+local selectionLoading = true
+
+function mawSelectionChanged()
+	local selected = Game.CurrentPlayer
+	if selected == selectedPlayer then
+		return
+	end
+	local old = selectedPlayer
+	selectedPlayer = selected
+	if not selectionLoading then
+		events.call("SelectedPlayerChanged", {Player = selected, Old = old})
+	end
+end
+
+for _, p in ipairs{
+	0x40494F, 0x40495A, 0x4068D5, 0x4068DC, 0x406BFE, 0x406C05, 0x406CF3, 0x406CFA, 0x4071FF,
+	0x42FF9F, 0x42FFAF, 0x430147, 0x43044E, 0x430AE4, 0x432423, 0x432433, 0x432595, 0x432AD5, 0x432B3A,
+	0x45CCCD, 0x461697, 0x48DFDE, 0x48E03D, 0x49061F, 0x492B2F,
+} do
+	mem.autohook2(p, mawSelectionChanged)
+end
+
+local function watchSelection()
+	if selectionLoading then
+		return
+	end
+	local selected = Game.CurrentPlayer
+	if selected ~= selectedPlayer then
+		debug.Message(string.format("Selection changed without a hook: %d -> %d (screen %d, turn-based %s)",
+			selectedPlayer, selected, Game.CurrentScreen, tostring(Game.TurnBased)))
+		selectedPlayer = selected
+	end
+end
+
+function events.GameInitialized2()
+	MawCore.Scheduler.every("hooks/selection-watch", 0, watchSelection)
+	function events.AfterLoadMap()
+		selectionLoading = false
+		selectedPlayer = Game.CurrentPlayer
+		events.call("SelectedPlayerChanged", {Player = selectedPlayer})
+	end
+end
+
+function events.LeaveGame()
+	selectionLoading = true
+end
+
+function events.BeforeLoadMap()
+	selectionLoading = true
+end

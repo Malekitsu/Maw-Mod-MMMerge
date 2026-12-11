@@ -25,6 +25,7 @@ function changePlayer(id)
 		for i=0, Party.High do
 			if Party[i]:GetIndex()==id then
 				Game.CurrentPlayer=i
+				mawSelectionChanged()
 				return
 			end
 		end

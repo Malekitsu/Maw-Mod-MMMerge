@@ -848,12 +848,11 @@ end
 
 --pokes the throttled label tasks whenever something they display changes
 --(player, screen, char tab, mouse-held item) -- NOTES.md
-local lastLabelPlayer, lastLabelScreen, lastLabelCharScreen, labelPokes = nil, nil, nil, 0
+local lastLabelScreen, lastLabelCharScreen, labelPokes = nil, nil, 0
 local lmNum, lmBonus, lmStr, lmB2, lmChg, lmMax, lmExp, lmCond
 mawTick_LabelWatch=function()
 	local mi=Mouse.Item
-	local changed = Game.CurrentPlayer~=lastLabelPlayer
-		or Game.CurrentScreen~=lastLabelScreen
+	local changed = Game.CurrentScreen~=lastLabelScreen
 		or Game.CurrentCharScreen~=lastLabelCharScreen
 		or mi.Number~=lmNum or mi.Bonus~=lmBonus or mi.BonusStrength~=lmStr
 		or mi.Bonus2~=lmB2 or mi.Charges~=lmChg or mi.MaxCharges~=lmMax
@@ -862,7 +861,7 @@ mawTick_LabelWatch=function()
 		--two poke frames: the deferred itemStats refresh (mawRefresh via
 		--RunNextTick) may land a frame behind the first poke
 		labelPokes=2
-		lastLabelPlayer, lastLabelScreen = Game.CurrentPlayer, Game.CurrentScreen
+		lastLabelScreen = Game.CurrentScreen
 		lastLabelCharScreen = Game.CurrentCharScreen
 		lmNum, lmBonus, lmStr, lmB2 = mi.Number, mi.Bonus, mi.BonusStrength, mi.Bonus2
 		lmChg, lmMax, lmExp, lmCond = mi.Charges, mi.MaxCharges, mi.BonusExpireTime, mi.Condition
@@ -878,6 +877,10 @@ mawTick_LabelWatch=function()
 		now("skills/misc-skills-ui")
 		now("alchemy/reagent-power")
 	end
+end
+
+function events.SelectedPlayerChanged()
+	labelPokes=2
 end
 
 --TOOLTIPS

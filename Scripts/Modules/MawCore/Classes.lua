@@ -239,6 +239,8 @@ end
 function assassinSkills(isAssassin, pl)
 	if isAssassin then
 		if pl then
+			vars.assassinStacks=vars.assassinStacks or {}
+			vars.assassinStacks[pl:GetIndex()]=vars.assassinStacks[pl:GetIndex()] or 0
 			for key, value in pairs(assassinSpells) do
 				local id=pl:GetIndex()
 				if vars.assassinStacks[id]<assassinSpells[key].StackCost then
@@ -391,6 +393,10 @@ function assassinationDamage(pl,mon,obj)
 			local fullSP=pl:GetFullSP()
 			pl.SP=math.min(fullSP, pl.SP+(1+m)*5)
 			vars.assassinStacks[id]=math.min(vars.assassinStacks[id]+1,5)
+			local cur=Game.CurrentPlayer
+			if cur>=0 and cur<=Party.High and Party[cur]:GetIndex()==id then
+				ascension(cur)
+			end
 		end
 	end)
 	if pl.SP>=manaCost and mon.ShowAsHostile then
