@@ -811,10 +811,13 @@ function getPlayerEstimatedSpellPower(lvl)
 	local add, dice, baseDelay = estimateSpellReference(lvl)
 	local power
 	if F.austerity() then
+		--an even build (school = Ascension) casting a balanced spell on the Austerity curve
+		--(Formulas.austSpellScales, rules v3)
 		local empower = 1 + buffMult(const.Spells.Haste, skill, m)
-		dice = dice*empower*F.spellDiceScale(skill)*F.spellDamageMult
-		add = add*empower*F.spellAddScale(skill)*F.spellDamageMult
-		power = (add + skill*SKILL_ENCHANT_MULT*(1 + dice)/2)*(1 + getIntellectDamageMultiplier(stat, lvl))
+		local mult = F.austSpellScales(skill, skill, "balanced")
+		add = add*empower*mult
+		local avgDie = math.max((1 + dice)/2*empower*mult, 1)
+		power = (add + skill*SKILL_ENCHANT_MULT*avgDie)*(1 + getIntellectDamageMultiplier(stat, lvl))
 	else
 		power = getPlayerEstimatedSpellHit(lvl)
 	end
@@ -832,8 +835,11 @@ function getPlayerEstimatedSpellPower(lvl)
 	local delay = estimateSpellDelay(lvl, baseDelay)
 	local enchant
 	if F.austerity() then
+		--rules v3: 1% slower per rank instead of ascensionRecoveryMult; enchants take the same factor
+		local slow = F.austSlow(skill)
+		delay = delay/F.ascensionRecoveryMult(skill)*slow
 		enchant = estimateWeaponLevelDamage(lvl)*enchantLegendary
-			*(expectedEnchantCoeff()*math.min(lvl/EXPECTED_ENCHANT_LEVEL, 1) + fireAura)*F.ascensionRecoveryMult(skill)
+			*(expectedEnchantCoeff()*math.min(lvl/EXPECTED_ENCHANT_LEVEL, 1) + fireAura)*slow
 	else
 		local enchantRamp = math.min(lvl/SPELL_ENCHANT_LEVEL, 1)
 		enchant = power*GetSpellEnchantShare()*enchantLegendary*SpellLoadoutEnchantUnits(enchantRamp, fireAura)

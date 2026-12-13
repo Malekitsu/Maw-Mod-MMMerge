@@ -321,6 +321,64 @@ function Formulas.spellCheapBoost(a, cost)
 	return R/((R - 1)/(1 + A.boostRate*a) + 1)
 end
 
+-- Austerity spell curve (Dec 2026, rules v3). a = Ascension, s = trained level of the spell's own
+-- school. Dice are still rolled once per point of school (items included), as in the old game.
+--   growth G(a) = growth^a up to breakRank, then growth^breakRank x (1 + (growth - 1) x (a - breakRank))
+--   mana   M(a) = manaGrowth^a, same break
+--   slow        = 1 + slowPerRank x a: recovery, damage and mana all take it, so per second it is
+--                 neutral and only makes casts bigger and slower (zzMaw-Stats getSpellDelay)
+--   damage = table row x k x G(a) x slow x type modifier (the base and the average die alike;
+--            the low end of the die stays put and the top takes the scaling)
+--   mana   = table cost x manaK x M(a) x slow (no mastery term, no school term)
+--   type modifier (austeritySpellClass in zzMaw-Spells.lua):
+--     base spells      min(baseCap, a/s)^baseExp          below 1 when the school is higher
+--     dice spells      1 + dicePerRank x (s - a)          below 1 when Ascension is higher
+--     balanced spells  max(1, min(balancedCap, a/s))^balancedExp
+-- k and manaK put an even build's Incinerate (29 + 1d18) at about 2/3 of the melee model's damage
+-- per recovery, chain-casting it on about half of Meditation regen. Heals, control spells, focused
+-- Ascension and the old-curve classes (dragons, Death Knights, Assassins) keep their own curves.
+Formulas.austSpell = {
+	k = 0.82, manaK = 0.35, growth = 1.035, manaGrowth = 1.05, breakRank = 60, slowPerRank = 0.01,
+	baseCap = 3, baseExp = 0.5, balancedCap = 2, balancedExp = 0.5, dicePerRank = 0.005,
+}
+
+local function austCurve(rate, a)
+	local b = Formulas.austSpell.breakRank
+	if a <= b then
+		return rate^a
+	end
+	return rate^b*(1 + (rate - 1)*(a - b))
+end
+
+function Formulas.austSlow(a)
+	return 1 + Formulas.austSpell.slowPerRank*math.max(a or 0, 0)
+end
+
+-- the split modifier on damage for a spell of class kind ("base", "dice", "balanced")
+function Formulas.austTypeMult(kind, a, s)
+	local P = Formulas.austSpell
+	a = math.max(a or 0, 1)	--at least one rank, so a base spell never rounds to nothing
+	s = math.max(s or a, 0)
+	if kind == "base" then
+		return math.min(P.baseCap, s > 0 and a/s or P.baseCap)^P.baseExp
+	elseif kind == "dice" then
+		return math.max(0, 1 + P.dicePerRank*(s - a))
+	elseif kind == "balanced" then
+		return math.max(1, math.min(P.balancedCap, s > 0 and a/s or P.balancedCap))^P.balancedExp
+	end
+	return 1
+end
+
+-- multipliers for the table row's damage (base and average die) and for its mana cost
+-- (before Personality)
+function Formulas.austSpellScales(a, s, kind)
+	local P = Formulas.austSpell
+	a = math.max(a or 0, 0)
+	local slow = Formulas.austSlow(a)
+	return P.k*austCurve(P.growth, a)*slow*Formulas.austTypeMult(kind, a, s),
+		P.manaK*austCurve(P.manaGrowth, a)*slow
+end
+
 -- Focused Ascension: a character whose TRAINED Ascension is above their TRAINED
 -- Meditation casts with these curves (isAscensionFocused in zzMaw-Spells.lua).
 -- Base and dice grow separately so that on an ideal spell (base 3k, k per school
