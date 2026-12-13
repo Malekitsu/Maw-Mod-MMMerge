@@ -141,6 +141,12 @@ Engine.Addr = {
 	DollFrontNoGrip     = 0x43BA76,
 	ExplosionRadius     = 512,
 	EventDamageAllCall  = 0x444CE7,	-- evt DamagePlayer "All": call Player:DoDamage in the party loop (single targets: 0x444D17), disassembled 2026-12-11
+	HazardTimer         = 0xB2159C,	-- i4, low dword of Game.Time for the next drowning/lava hit, disassembled 2026-12-13
+	GameTimeLow         = 0xB20EBC,
+	DrowningTimerCheck  = 0x492670,
+	DrowningTimerSkip   = 0x49274D,
+	LavaTimerCheck      = 0x49276D,
+	LavaTimerSkip       = 0x492806,
 }
 
 -- Ledger of every binary patch MawCore applies. Nothing in the core may
@@ -601,6 +607,34 @@ function Engine.setDollTwoHandedGrip(oneHanded)
 			end, 7)
 		end
 	end)
+end
+
+function Engine.fixHazardTimer()
+	local A = Engine.Addr
+	local sites = {
+		{name = "DrowningTimer", at = A.DrowningTimerCheck, skip = A.DrowningTimerSkip, interval = 0x40,
+			bytes = {0xA1, 0x9C, 0x15, 0xB2, 0x00, 0x99, 0x3B, 0x15, 0xC0, 0x0E, 0xB2, 0x00, 0x0F, 0x8F, 0xCB, 0x00, 0x00, 0x00,
+				0x8B, 0x0D, 0xBC, 0x0E, 0xB2, 0x00, 0x7C, 0x08, 0x3B, 0xC1, 0x0F, 0x83, 0xBB, 0x00, 0x00, 0x00}},
+		{name = "LavaTimer", at = A.LavaTimerCheck, skip = A.LavaTimerSkip, interval = 0x80,
+			bytes = {0xA1, 0x9C, 0x15, 0xB2, 0x00, 0x99, 0x3B, 0x15, 0xC0, 0x0E, 0xB2, 0x00, 0x0F, 0x8F, 0x87, 0x00, 0x00, 0x00,
+				0x8B, 0x0D, 0xBC, 0x0E, 0xB2, 0x00, 0x7C, 0x04, 0x3B, 0xC1, 0x73, 0x7B}},
+	}
+	for _, site in ipairs(sites) do
+		if codeIs(site.at, site.bytes) then
+			Engine.asmpatch(site.name, "drowning/lava: one hit per interval also after Game.Time 2^31", site.at, ([[
+				mov ecx, dword ptr [0x%X]
+				mov eax, dword ptr [0x%X]
+				sub eax, ecx
+				dec eax
+				cmp eax, 0x%X
+				ja @f
+				jmp absolute 0x%X
+			@@:
+			]]):format(A.GameTimeLow, A.HazardTimer, site.interval - 1, site.skip), #site.bytes)
+		else
+			print(("%s: unexpected code at 0x%X, engine timer kept"):format(site.name, site.at))
+		end
+	end
 end
 
 local clientRect, cursorPoint

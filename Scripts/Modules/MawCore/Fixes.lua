@@ -113,6 +113,8 @@ function Fixes.start()
 		return ids
 	end)
 
+	Engine.fixHazardTimer()
+
 	local DIALOG_EDGE_ROWS = 6
 	function events.WindowMessage(t)
 		if t.Msg ~= 0x200 or Game.CurrentScreen == 0 or not Game.PatchOptions.UILayoutActive() then
