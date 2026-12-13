@@ -52,6 +52,13 @@ Formulas.soloCoverDamageTaken = 0.5
 
 Formulas.carnageDamageMult = 0.4
 
+-- Austerity bow (Dec 2026): attack and recovery per Bow skill point by mastery (other modes
+-- keep the skillAttack / skillRecovery rows in zzMAW-Skills), and from Master on each of the
+-- two arrows does 25% less, weapon and enchants alike.
+Formulas.austerityBowAttack = {[0] = 0, 2, 3, 3, 4}
+Formulas.austerityBowRecovery = {[0] = 0, 1, 2, 2, 3}
+Formulas.austerityDoubleArrowMult = 0.75
+
 Formulas.trapAllDamageMult = 0.5
 
 -- Retaliation damage per stack, before the monster's resistance: melee power

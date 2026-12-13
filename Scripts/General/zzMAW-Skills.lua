@@ -491,7 +491,12 @@ function events.GetAttackDelay(t)
 			end
 			local s,m = SplitSkill(t.Player:GetSkill(skill))
 			if skillRecovery[skill] and skillRecovery[skill][m] then
-				bonusSpeed=skillRecovery[skill][m]*s
+				local row=skillRecovery[skill]
+				--Austerity bow: its own recovery row (Formulas.austerityBowRecovery)
+				if skill==const.Skills.Bow and vars.AusterityMode then
+					row=MawCore.Formulas.austerityBowRecovery
+				end
+				bonusSpeed=row[m]*s
 			end
 			if it.Bonus2==41 or it.Bonus2==59 then
 				swiftnessMultiplier=swiftnessMultiplier+0.3
@@ -795,7 +800,7 @@ function events.GameInitialized2()
 	Skillz.setDesc(2,1,Skillz.getDesc(2,1) .. "\nThis skill increases the damage gained from weapon, armsmaster, and special abilities by " .. skillDamage[2] .. "% per skill point, never less than 1 damage per point, when equipping a dagger.\nCrit chance will get lower as monsters grow stronger, up to level 600.")
 	Skillz.setDesc(3,1,Skillz.getDesc(3,1) .. "\nThis skill increases the damage gained from weapon, armsmaster, and special abilities by " .. skillDamage[3] .. "% per skill point, never less than 1 damage per point, when equipping an axe.\n")
 	Skillz.setDesc(4,1,Skillz.getDesc(4,1) .. "\nThis skill increases the damage gained from weapon, armsmaster, and special abilities by " .. skillDamage[4] .. "% per skill point, never less than 1 damage per point, when equipping a spear.\n\nSpear skill raises AC by X% per skill point, counting an extra +10 effective skill.\n")
-	Skillz.setDesc(5,1,Skillz.getDesc(5,1) .. "\nThis skill increases the damage gained from weapon +1 per skill point in the bow skill, by " .. skillDamage[5] .. "% per skill point, never less than 1 damage per point, when equipping a bow.\n")
+	Skillz.setDesc(5,1,Skillz.getDesc(5,1) .. "\nThis skill increases the damage gained from weapon +1 per skill point in the bow skill, by " .. skillDamage[5] .. "% per skill point, never less than 1 damage per point, when equipping a bow.\n\nAusterity: attack +2/3/3/4 and recovery 1/2/2/3% per skill point at Novice/Expert/Master/Grandmaster; from Master the two arrows deal 25% less each.\n")
 	Skillz.setDesc(6,1,Skillz.getDesc(6,1) .. "\nThis skill increases the damage gained from weapon, armsmaster, and special abilities by " .. skillDamage[6] .. "% per skill point, never less than 1 damage per point, when equipping a mace.\n")
 	Skillz.setDesc(7,1,Skillz.getDesc(7,1) .. "\nThis skill increases the damage gained from weapon by " .. skillDamage[7] .. "% per skill point, never less than 1 damage per point, when equipping a blaster.\n")
 	Skillz.setDesc(33,1,Skillz.getDesc(33,1) .. "\nUnarmed combat deals " .. skillDamage[33] .. " extra damage per skill point.\n")
@@ -923,7 +928,7 @@ function events.GameInitialized2()
 	--adjust tooltips with special effects
 	Game.SkillDesGM[const.Skills.Axe]=string.format("%s increases critical strike damage by %g%% per skill point",
 		Game.SkillDesGM[const.Skills.Axe], AXE_CRIT_DAMAGE_PER_SKILL*100)
-	Game.SkillDesMaster[const.Skills.Bow]=string.format("%s 2 arrows",Game.SkillDesMaster[const.Skills.Bow])
+	Game.SkillDesMaster[const.Skills.Bow]=string.format("%s 2 arrows (Austerity: 25%% less damage each)",Game.SkillDesMaster[const.Skills.Bow])
 	Game.SkillDesGM[const.Skills.Bow]=string.format("%s shoots fire arrows, dealing highest between fire and physical damage",Game.SkillDesGM[const.Skills.Bow])
 	Game.SkillDesExpert[const.Skills.Dagger]=string.format("%s can dual wield",Game.SkillDesExpert[const.Skills.Dagger])
 	Game.SkillDesMaster[const.Skills.Dagger]=string.format("%s +5%% crit chance +1%% per skill per dagger; the per-skill part is divided by 1+monster level/200 (max 4)",Game.SkillDesMaster[const.Skills.Dagger])

@@ -3250,7 +3250,12 @@ local function addSlotAttackRows(pl, tab)
 			local s,m = SplitSkill(pl:GetSkill(skill))
 
 			if skillAttack[skill] and skillAttack[skill][m] then
-				local bonus=skillAttack[skill][m]*s
+				local row=skillAttack[skill]
+				--Austerity bow: its own attack row (Formulas.austerityBowAttack)
+				if skill==const.Skills.Bow and vars.AusterityMode then
+					row=MawCore.Formulas.austerityBowAttack
+				end
+				local bonus=row[m]*s
 				if i~=2 then
 					meleeAttack=math.max(meleeAttack, bonus)
 				else

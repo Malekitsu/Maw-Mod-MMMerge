@@ -915,6 +915,9 @@ function calcPowerVitality(pl, statsMenu)
 	end
 	local s,m=SplitSkill(pl.Skills[const.Skills.Bow])
 	local arrows=m>=3 and 2 or 1
+	if m>=3 and vars.AusterityMode then	--Austerity: each of the two arrows does 25% less
+		arrows=2*MawCore.Formulas.austerityDoubleArrowMult
+	end
 	local DPS2=round((dmg*(1+math.min(critChance,1)*(critMult-1))*damageMultiplier[pl:GetIndex()]["Ranged"]+enchantDamage)*arrows/(delay/100)*hitChance*math.max(critChance,1))
 	if spellPowers[spellIndex] or (healingSpells and healingSpells[spellIndex]) then 
 		--calculate damage
