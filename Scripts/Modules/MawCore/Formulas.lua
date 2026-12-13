@@ -435,7 +435,7 @@ function Formulas.spRegenPerSec(fullSP, s, m)
 	if not rate or s <= 0 or fullSP <= 0 then
 		return 0
 	end
-	local expected = getPlayerEstimatedMana(levelAtSkill(s, estimateCasterSkill)/2)
+	local expected = getPlayerEstimatedMana(levelAtCasterSkill(s)/2)
 	return rate*math.sqrt(expected*fullSP)
 end
 

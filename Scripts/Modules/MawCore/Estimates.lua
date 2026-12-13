@@ -121,6 +121,10 @@ function levelAtSkill(s, estimate)
 	return lo
 end
 
+function levelAtCasterSkill(s)
+	return levelAtSkill(s, estimateCasterSkill)
+end
+
 
 WEAPON_BASE_DICE_DAMAGE = 8	--expected damage, spread over the dice; same on every weapon
 WEAPON_TIER_FLAT_DAMAGE = 16	--flat damage a top-tier base type is worth; tier 1 gets none
