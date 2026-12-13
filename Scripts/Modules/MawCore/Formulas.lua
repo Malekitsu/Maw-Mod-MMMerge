@@ -327,9 +327,10 @@ end
 --   mana   M(a) = manaGrowth^a, same break
 --   slow        = 1 + slowPerRank x a: recovery, damage and mana all take it, so per second it is
 --                 neutral and only makes casts bigger and slower (zzMaw-Stats getSpellDelay)
---   damage = table row x k x G(a) x slow x type modifier (the base and the average die alike;
+--   damage = table row x k x G(a) x slow x type modifier x B (the base and the average die alike;
 --            the low end of the die stays put and the top takes the scaling)
---   mana   = table cost x manaK x M(a) x slow (no mastery term, no school term)
+--   mana   = table cost x manaK x M(a) x slow x B (no mastery term, no school term)
+--   B      = cheap-spell boost (austCheapBoost), the same on damage and mana
 --   type modifier (austeritySpellClass in zzMaw-Spells.lua):
 --     base spells      min(baseCap, a/s)^baseExp          below 1 when the school is higher
 --     dice spells      1 + dicePerRank x (s - a)          below 1 when Ascension is higher
@@ -340,6 +341,7 @@ end
 Formulas.austSpell = {
 	k = 0.82, manaK = 0.35, growth = 1.035, manaGrowth = 1.05, breakRank = 60, slowPerRank = 0.01,
 	baseCap = 3, baseExp = 0.5, balancedCap = 2, balancedExp = 0.5, dicePerRank = 0.005,
+	boostRefCost = 30, boostRefDelay = 90, boostCostExp = 0.55, boostRate = 0.025,
 }
 
 local function austCurve(rate, a)
@@ -369,8 +371,27 @@ function Formulas.austTypeMult(kind, a, s)
 	return 1
 end
 
+-- Cheap-spell boost: damage AND mana cost x B, so a cheap spell keeps its damage per mana and
+-- gains damage per recovery. R is how far the spell's GM cost and recovery sit below the
+-- reference spell (Incinerate: 30 mana, recovery 90) on the table's cost^0.7 curve, by the trade
+-- rule "damage per recovery x sqrt(damage per mana) is worth the same":
+--   R = (boostRefCost/cost)^0.55 x (boostRefDelay/delay)^0.5, at least 1
+-- Ascension closes the gap: B = R/((R - 1)/(1 + boostRate x a) + 1). The gap left is halved at
+-- Ascension 40 and never quite closes. Spells at 30 mana or more get no boost.
+function Formulas.austCheapBoost(a, cost, delay)
+	local P = Formulas.austSpell
+	if not cost or cost <= 0 then
+		return 1
+	end
+	local R = (P.boostRefCost/cost)^P.boostCostExp*(P.boostRefDelay/(delay or P.boostRefDelay))^0.5
+	if R <= 1 then
+		return 1
+	end
+	return R/((R - 1)/(1 + P.boostRate*math.max(a or 0, 0)) + 1)
+end
+
 -- multipliers for the table row's damage (base and average die) and for its mana cost
--- (before Personality)
+-- (before Personality and the cheap-spell boost)
 function Formulas.austSpellScales(a, s, kind)
 	local P = Formulas.austSpell
 	a = math.max(a or 0, 0)

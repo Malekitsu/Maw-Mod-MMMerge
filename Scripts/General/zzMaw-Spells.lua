@@ -2466,6 +2466,18 @@ function austerityNewSpellCurve(pl, spell)
 	return true
 end
 
+--Austerity rules v3 cheap-spell boost (Formulas.austCheapBoost) for Ascension a, from the GM cost
+--and recovery in the spell's Austerity row (the leech copies use their source spell's row).
+--Damage and mana cost take it alike.
+function austerityCheapBoost(spell, a)
+	local id=spellAlias[spell] or spell
+	local row=austeritySpellPowers and austeritySpellPowers[id]
+	if not (row and row.cost) then
+		return 1
+	end
+	return MawCore.Formulas.austCheapBoost(a, row.cost[4], row.delay and row.delay[4])
+end
+
 --the mastery whose row a per-mastery Austerity spell uses: the cast's, else the owner's school
 --mastery (tooltips), else GM
 local function austRowMastery(spell, castMastery, index)
@@ -2523,8 +2535,9 @@ function ascendSpellDamage(skill, mastery, spell, index, school, castMastery)
 	end
 	if not oldAusterityCurve(spellOwner(index)) then
 		--Austerity rules v3 (Formulas.austSpellScales): the row times one multiplier from Ascension,
-		--the 1% slowdown and the spell's split modifier. The low end of the die stays put and the
-		--top takes the scaling, so the average roll gets the full multiplier.
+		--the 1% slowdown, the spell's split modifier and the cheap-spell boost (its mana cost takes
+		--the same boost in austeritySpellCosts). The low end of the die stays put and the top takes
+		--the scaling, so the average roll gets the full multiplier.
 		local id=spellAlias[spell] or spell
 		local row=austeritySpellPowers and austeritySpellPowers[id]
 		if row and (type(row.dmgAdd)=="table" or type(row.diceMax)=="table") then
@@ -2533,7 +2546,7 @@ function ascendSpellDamage(skill, mastery, spell, index, school, castMastery)
 			diceMax=byMastery(row.diceMax, cm)*empowerMult
 			damageAdd=byMastery(row.dmgAdd, cm)*empowerMult
 		end
-		local mult=F.austSpellScales(skill, school, austeritySpellClass[id])
+		local mult=F.austSpellScales(skill, school, austeritySpellClass[id])*austerityCheapBoost(spell, skill)
 		damageAdd=damageAdd*mult
 		diceMax=(diceMin+diceMax)*mult-diceMin
 		diceMin, diceMax, damageAdd = round(diceMin), round(diceMax), round(damageAdd)
@@ -2795,7 +2808,7 @@ function GetAscensionBaseCost(pl, cost, s)
 end
 
 --Austerity: every damage spell priced by Formulas.austSpellScales (Ascension and the 1% slowdown;
---the school doesn't change the price). Austerity Shamans use the Ascension skill itself
+--the school doesn't change the price), times the cheap-spell boost its damage gets. Austerity Shamans use the Ascension skill itself
 --(Novice at most) and keep their school-sum cost on top; Elementalists use their school average
 --as Ascension and keep their stacks.
 local function austeritySpellCosts(pl, a, elementalist, id, personalityReduction, only)
@@ -2807,7 +2820,7 @@ local function austeritySpellCosts(pl, a, elementalist, id, personalityReduction
 	end
 	for _, num in ipairs(onlyList(spells, only)) do
 		local _, manaMult=F.austSpellScales(a)
-		local mult=manaMult*shamanMult
+		local mult=manaMult*austerityCheapBoost(num, a)*shamanMult
 		for i=1,4 do
 			local cost=spellCost[num][masteryName[i]]
 			local points
