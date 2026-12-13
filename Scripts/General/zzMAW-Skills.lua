@@ -190,7 +190,7 @@ end
 skillCap={
 	[const.Skills.Alchemy]=60,
 	[50]=30,	--Cover: the chance is 10% +1% per point, so it tops out at 40%
-	[51]=50,	--Mana Shield: its mana efficiency stops growing there anyway
+	[51]=40,	--Mana Shield: its mana efficiency stops growing there anyway
 	[53]=50,	--Retaliation
 }
 

@@ -94,12 +94,9 @@ function manaShieldManaEfficiency(pl, skill)
 	if pl then
 		skill=SplitSkill(Skillz.get(pl, 51))
 	end
-	if skill == 50 then
-		return 5
-	end
 	--the cap is the skillCap row in zzMAW-Skills, so training and efficiency stop together
 	skill = math.min(skill, skillCap[51])
-	return 1 + skill^1.4 / 60
+	return 1 + skill*0.1
 end
 
 --[[

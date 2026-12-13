@@ -94,6 +94,16 @@ function estimateSkill(lvl)
 	return skillLevelFromPoints(skillPointsAtLevel(lvl)/SKILLS_TRAINED)
 end
 
+function estimateCasterSkill(lvl)
+	local points = skillPointsAtLevel(lvl)
+	local cap = skillCap[51]
+	local capPoints = cap*(cap + 1)/2 - 1
+	if points < capPoints*(SKILLS_TRAINED + 1) then
+		return skillLevelFromPoints(points/(SKILLS_TRAINED + 1))
+	end
+	return skillLevelFromPoints((points - capPoints)/SKILLS_TRAINED)
+end
+
 function levelAtSkill(s)
 	local lo, hi = 1, 2
 	while estimateSkill(hi) <= s do
@@ -361,8 +371,8 @@ end
 local function computeMana(lvl)
 	local perLevel = spPerLevel(lvl)
 	local stat = estimateStat(lvl, true)
-	local skill = estimateSkill(lvl)
-	local mastery = masteryPerLevel(lvl)
+	local skill = estimateCasterSkill(lvl)
+	local mastery = masteryForSkill(skill)
 
 	local statEffect = Game.GetStatisticEffect(stat)
 
@@ -748,7 +758,7 @@ local SPELL_ENCHANT_LEVEL = 200	--level by which the staff carries enchant 39 an
 
 local function estimateSpellReference(lvl)
 	local th = masteryThresholds()
-	local t = math.min(estimateSkill(lvl)/th[4], 1)
+	local t = math.min(estimateCasterSkill(lvl)/th[4], 1)
 	local a, b = SPELL_REF_NOVICE, SPELL_REF_GM
 	return a.add + (b.add - a.add)*t,
 		a.dice + (b.dice - a.dice)*t,
@@ -757,7 +767,7 @@ end
 
 local function benchmarkCast(lvl, skill)
 	local F = MawCore.Formulas
-	local cost = getPlayerEstimatedEffectiveMana(lvl)/SPELL_REF_CASTS/F.damageManaScale(skill, masteryPerLevel(lvl))
+	local cost = getPlayerEstimatedEffectiveMana(lvl)/SPELL_REF_CASTS/F.damageManaScale(skill, masteryForSkill(skill))
 	local base, die = F.spellTableDamage(cost, 1, 1)
 	base, die = F.ascendSpellParts(base, die, skill, 1, 1, cost)
 	return base + skill*SKILL_ENCHANT_MULT*die
@@ -767,8 +777,8 @@ function getPlayerEstimatedSpellHit(lvl)
 	refreshAscensionCaches()
 	local hit = spellHitCache[lvl]
 	if not hit then
-		local skill = estimateSkill(lvl)
-		local empower = 1 + buffMult(const.Spells.Haste, skill, masteryPerLevel(lvl))
+		local skill = estimateCasterSkill(lvl)
+		local empower = 1 + buffMult(const.Spells.Haste, skill, masteryForSkill(skill))
 		hit = benchmarkCast(lvl, skill)
 			*empower*(1 + getIntellectDamageMultiplier(estimateStat(lvl, true), lvl))
 		--NaN check
@@ -780,8 +790,8 @@ function getPlayerEstimatedSpellHit(lvl)
 end
 
 function estimateSpellDelay(lvl, baseDelay)
-	local skill = estimateSkill(lvl)
-	local m = masteryPerLevel(lvl)
+	local skill = estimateCasterSkill(lvl)
+	local m = masteryForSkill(skill)
 	local haste = math.floor(estimateStat(lvl, true)/SPELL_HASTE_DIVISOR)
 	local hasteBuff = 1 + buffMult(const.Spells.Haste, skill, m)
 	return baseDelay/(1 + haste/100)*MawCore.Formulas.ascensionRecoveryMult(skill)/hasteBuff
@@ -789,8 +799,8 @@ end
 
 function getPlayerEstimatedSpellPower(lvl)
 	local F = MawCore.Formulas
-	local skill = estimateSkill(lvl)
-	local m = masteryPerLevel(lvl)
+	local skill = estimateCasterSkill(lvl)
+	local m = masteryForSkill(skill)
 	local stat = estimateStat(lvl, true)
 
 	local add, dice, baseDelay = estimateSpellReference(lvl)
