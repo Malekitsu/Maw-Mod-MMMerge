@@ -166,18 +166,18 @@ function events.PlayerCastSpell(t)
 		end
 	end
 	
-	local currentPl=Game.CurrentPlayer
 	if not t.RemoteData and table.find(assassinClass, t.Player.Class) then
 		skipRemoteCast(t)
 		return
 	end
 	for i=0,Party.High do
 		if Party[i]:GetIndex()==t.PlayerIndex then
-			Game.CurrentPlayer=i
-			ascension()
+			ascension(i)
+			if not t.IsSpellScroll then
+				t.SPCost=select(2, Merge.Functions.EnoughSP(t.SpellId, t.Player))
+			end
 		end
 	end
-	Game.CurrentPlayer=currentPl
 	
 	if t.IsSpellScroll then -- disable for scrolls
 		if t.MultiplayerData then
@@ -257,6 +257,7 @@ function events.PlayerCastSpell(t)
 				MawReviveRecovery(Party[t.TargetId], const.Condition.Unconscious)
 				Party[t.TargetId].Unconscious=0
 			end
+			mem.call(0x4A6FCE, 1, mem.call(0x42D747, 1, mem.u4[0x75CE00]), t.SpellId, t.TargetId)
 			processHealLegendaries(t.Player, 49, const.Skills.Spirit, round(totHeal), overheal, true)
 		end
 	end
@@ -1244,7 +1245,7 @@ function processHealLegendaries(pl, spellId, skillType, totHeal, overheal, tickD
 	end
 end
 
-function processAutoTargetHeal(spellId, pl, skillType, soundId, removeConditionFunc)
+function processAutoTargetHeal(spellId, pl, skillType, soundId, removeConditionFunc, target)
 	local sp=healingSpells[spellId]
 	local s,m=SplitSkill(pl:GetSkill(skillType))
 	local cost=Game.Spells[spellId]["SpellPoints" .. masteryName[m]]
@@ -1260,7 +1261,7 @@ function processAutoTargetHeal(spellId, pl, skillType, soundId, removeConditionF
 		Game.ShowStatusText(string.format("You Heal for " .. round(totHeal) .. " Hit points"))
 	end
 
-	min_index = pickLowestPartyMember()
+	min_index = target or pickLowestPartyMember()
 	
 	-- Calculate overheal
 	local hpBefore = Party[min_index].HP
@@ -1272,7 +1273,9 @@ function processAutoTargetHeal(spellId, pl, skillType, soundId, removeConditionF
 	pl.SP=pl.SP-cost
 	
 	-- Apply heal
-	mem.call(0x4A6FCE, 1, mem.call(0x42D747, 1, mem.u4[0x75CE00]), const.Spells.Heal, min_index)
+	if spellId~=const.Spells.Resurrection then
+		mem.call(0x4A6FCE, 1, mem.call(0x42D747, 1, mem.u4[0x75CE00]), spellId, min_index)
+	end
 	Party[min_index].HP=math.min(Party[min_index].HP+totHeal, maxHP)
 	
 	-- Bug fix
@@ -1351,14 +1354,23 @@ function events.Action(t)
 		end
 		
 		if spellCast==55 and pl.RecoveryDelay==0 then
-			if not checkManaForSpell(pl, 74, const.Skills.Body) then return end
+			if not checkManaForSpell(pl, 55, const.Skills.Spirit) then return end
 			t.Handled=true
-			Party[idx].HP=math.max(Party[idx].HP,1)
-			processAutoTargetHeal(74, pl, const.Skills.Body, 16070, function(idx)
+			local target
+			for i=0,Party.High do
+				if Party[i].Dead~=0 or Party[i].Eradicated~=0 then
+					target=i
+					break
+				end
+			end
+			if target then
+				Party[target].HP=math.max(Party[target].HP,1)
+			end
+			processAutoTargetHeal(55, pl, const.Skills.Spirit, 16070, function(idx)
 				MawReviveRecovery(Party[idx], const.Condition.Eradicated)
 				Party[idx].Dead=0
 				Party[idx].Eradicated=0
-			end)
+			end, target)
 		elseif spellCast==68 and pl.RecoveryDelay==0 then
 			if not checkManaForSpell(pl, 68, const.Skills.Body) then return end
 			t.Handled=true

@@ -776,6 +776,7 @@ local function EnoughSP(spell_id, Player)
 	local required = Game.Spells[spell_id].SpellPoints[math.max(pl_mastery, 1)]
 	return Player.SP >= required, required, pl_skill, pl_mastery
 end
+Merge.Functions.EnoughSP = EnoughSP
 
 -- make target ref upon player selection aswell.
 mem.asmpatch(0x430b28, [[
