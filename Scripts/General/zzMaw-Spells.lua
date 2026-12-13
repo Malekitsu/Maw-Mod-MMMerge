@@ -2441,7 +2441,7 @@ function GetSpellEnchantMult(spell, ascensionSkill, castMastery)
 		return 0
 	end
 	if vars.AusterityMode then
-		return 1.015^ascensionSkill/(table.find(aoespells, spell) and 2.5 or 1)
+		return MawCore.Formulas.ascensionRecoveryMult(ascensionSkill)/(table.find(aoespells, spell) and 2.5 or 1)
 	end
 	local coefBase, coefScaling=GetSpellMasteryRow(spell, castMastery)
 	return (coefBase+coefScaling)/2

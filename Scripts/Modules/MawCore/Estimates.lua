@@ -784,7 +784,7 @@ function estimateSpellDelay(lvl, baseDelay)
 	local m = masteryPerLevel(lvl)
 	local haste = math.floor(estimateStat(lvl, true)/SPELL_HASTE_DIVISOR)
 	local hasteBuff = 1 + buffMult(const.Spells.Haste, skill, m)
-	return baseDelay/(1 + haste/100)*1.015^skill/hasteBuff
+	return baseDelay/(1 + haste/100)*MawCore.Formulas.ascensionRecoveryMult(skill)/hasteBuff
 end
 
 function getPlayerEstimatedSpellPower(lvl)
@@ -818,7 +818,7 @@ function getPlayerEstimatedSpellPower(lvl)
 	local enchant
 	if F.austerity() then
 		enchant = estimateWeaponLevelDamage(lvl)*enchantLegendary
-			*(expectedEnchantCoeff()*math.min(lvl/EXPECTED_ENCHANT_LEVEL, 1) + fireAura)*1.015^skill
+			*(expectedEnchantCoeff()*math.min(lvl/EXPECTED_ENCHANT_LEVEL, 1) + fireAura)*F.ascensionRecoveryMult(skill)
 	else
 		local enchantRamp = math.min(lvl/SPELL_ENCHANT_LEVEL, 1)
 		enchant = power*GetSpellEnchantShare()*enchantLegendary*SpellLoadoutEnchantUnits(enchantRamp, fireAura)

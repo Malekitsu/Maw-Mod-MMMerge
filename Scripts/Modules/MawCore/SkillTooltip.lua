@@ -252,14 +252,14 @@ SkillTooltip.set(const.Skills.Learning, 1, function(pl)
 				StrColor(255, 100, 100, shortenNumber(math.ceil(F.focusMana(2, s, m)), 3)),
 				StrColor(255, 100, 100, shortenNumber(math.ceil(F.focusMana(10, s, m)), 3)),
 				StrColor(255, 100, 100, shortenNumber(math.ceil(F.focusMana(30, s, m)), 3)),
-				StrColor(255, 100, 100, "+" .. pct(1.015 ^ s) .. "%"))
+				StrColor(255, 100, 100, "+" .. pct(F.ascensionRecoveryMult(s)) .. "%"))
 		end
 		focusLine = string.format("\nFocused casting: OFF. Train Ascension above Meditation (now %s vs %s) for much stronger, much costlier spells.\n", a, med)
 	end
 	if not F.austerity() then
 		local spell = pl.AttackSpell == 0 and pl.QuickSpell or pl.AttackSpell
 		local power = spellPowers[spell]
-		local castTime = 1.015 ^ s
+		local castTime = F.ascensionRecoveryMult(s)
 		local lines = {}
 		if power and power.coefBase then
 			local _, schoolMastery = SplitSkill(pl.Skills[math.ceil(spell / 11) + 11])
@@ -299,7 +299,7 @@ SkillTooltip.set(const.Skills.Learning, 1, function(pl)
 		StrColor(0, 255, 0, "+" .. pct(F.healScalingScale(s)) .. "%"),
 		manaStr(spellCostMult),
 		(vars and vars.AusterityMode) and "set by your level, not Ascension" or manaStr(ccCostMult),
-		StrColor(255, 100, 100, "+" .. pct(1.015 ^ s) .. "%"),
+		StrColor(255, 100, 100, "+" .. pct(F.ascensionRecoveryMult(s)) .. "%"),
 		focusLine)
 end, "ascension bonuses")
 

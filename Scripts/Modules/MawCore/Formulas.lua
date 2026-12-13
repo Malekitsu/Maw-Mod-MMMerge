@@ -178,14 +178,15 @@ end
 --   damage (ascendSpellParts), dice = SKILL_ENCHANT_MULT x a, reference = the spell table at coefficients 1 / 1:
 --     level base = max(reference base, SKILL_ENCHANT_MULT x spell level x reference average die)
 --     bonus = (mult^ascensionManaEfficiency - 1) x (reference base + dice x norm x reference average die) / 2
---     base  = (level base + bonus) x coefBase x ascensionDamageBase^a (the recovery slowdown is 1.015^a)
---     die   = (average die + bonus x coefScaling / dice) x ascensionDamageBase^a
+--     base  = (level base + bonus) x coefBase x (1 + ascensionDamageBase x a) (the recovery slowdown is ascensionRecoveryMult(a))
+--     die   = (average die + bonus x coefScaling / dice) x (1 + ascensionDamageBase x a)
 --   spellAddScale / spellDiceScale: what base and die end up multiplied by, for a spell of cheapSpellRefCost mana
 --   mana:  cost x mult x (1 - 0.125m)
 Formulas.ascensionRefMana   = 330
 Formulas.spellLevelCasts    = 20
-Formulas.ascensionManaEfficiency = 0.9
-Formulas.ascensionDamageBase = 1.02
+Formulas.ascensionManaEfficiency = 1
+Formulas.ascensionDamageBase = 0.015
+Formulas.ascensionRecoveryBase = 0.015
 Formulas.spellRefCost       = 2
 Formulas.spellRefBase       = 2
 Formulas.spellRefScaling    = 1
@@ -195,6 +196,10 @@ Formulas.cheapSpellRefCost  = 30
 Formulas.cheapSpellCostShare = 1/5
 Formulas.cheapSpellFullAscension = 50
 Formulas.spellEnchantTotal  = 0.3
+
+function Formulas.ascensionRecoveryMult(a)
+	return 1 + Formulas.ascensionRecoveryBase*a
+end
 
 function Formulas.spellBaseCost(cost, a)
 	if Formulas.austerity() or cost >= Formulas.cheapSpellRefCost then
@@ -234,9 +239,9 @@ local function ascensionPartMults(a, cost)
 end
 
 -- Austerity: spell damage from Ascension (a) and the trained level of the spell's own school (s):
---   flat part: dmgAdd  x addNorm  x (1 + addPerSkillSq*a^2) x skillBase^a
---   dice top:  diceMax x diceNorm x (1 + dicePerSkill*a) x (1 + dicePerSchool*s) x skillBase^a
--- skillBase equals the 1.015^a recovery slowdown, so per second Ascension only adds
+--   flat part: dmgAdd  x addNorm  x (1 + addPerSkillSq*a^2) x ascensionRecoveryMult(a)
+--   dice top:  diceMax x diceNorm x (1 + dicePerSkill*a) x (1 + dicePerSchool*s) x ascensionRecoveryMult(a)
+-- ascensionRecoveryMult(a) is the recovery slowdown, so per second Ascension only adds
 -- the polynomial part and Ascension-heavy builds keep a steady lead instead of running away.
 -- The two norms keep an even split (a = s) at MAW's damage around Ascension 45
 -- (base +8% at 20 to -10% at 70, dice -16% at 20 to +13% at 70).
@@ -248,7 +253,6 @@ Formulas.ascensionSpell = {
 	dicePerSkill  = 0.02,
 	dicePerSchool = 0.02,
 	addPerSkillSq = 0.015,
-	skillBase     = 1.015,
 	addNorm       = 0.85,
 	diceNorm      = 0.665,
 	boostRefCost  = 30,
@@ -260,7 +264,7 @@ Formulas.ascensionSpell = {
 function Formulas.spellAddAscension(a, cost)
 	if Formulas.austerity() then
 		local A = Formulas.ascensionSpell
-		return (1 + A.addPerSkillSq*a*a)*A.skillBase^a
+		return (1 + A.addPerSkillSq*a*a)*Formulas.ascensionRecoveryMult(a)
 	end
 	return (ascensionPartMults(a, cost))
 end
@@ -268,7 +272,7 @@ end
 function Formulas.spellDiceAscension(a, cost)
 	if Formulas.austerity() then
 		local A = Formulas.ascensionSpell
-		return (1 + A.dicePerSkill*a)*A.skillBase^a
+		return (1 + A.dicePerSkill*a)*Formulas.ascensionRecoveryMult(a)
 	end
 	local _, die = ascensionPartMults(a, cost)
 	return die
@@ -300,7 +304,7 @@ function Formulas.ascendSpellParts(refBase, refDie, a, coefBase, coefScaling, co
 	mult = mult^Formulas.ascensionManaEfficiency
 	local dice = SKILL_ENCHANT_MULT*a
 	local bonus = (mult - 1)*(refBase + dice*diceNorm*refDie)/2
-	local growth = Formulas.ascensionDamageBase^a
+	local growth = 1 + Formulas.ascensionDamageBase * a
 	return (base + bonus*coefBase)*growth, (avgDie + bonus*coefScaling/dice)*growth
 end
 
@@ -322,7 +326,7 @@ end
 -- Base and dice grow separately so that on an ideal spell (base 3k, k per school
 -- point, school = Ascension) the base stays about 1/7 of the damage. Mana puts the
 -- spell's own cost in the exponent: cheap spells stay castable, expensive ones
--- price themselves out. Cast time keeps the normal 1.015^a slowdown.
+-- price themselves out. Cast time keeps the normal ascensionRecoveryMult(a) slowdown.
 --   damage: 0.7 x (dmgAdd x focusBaseScale(a) + school x die x focusDiceScale(a))
 --   heals:  base x focusHealBaseScale(a) + school x scaling x focusHealDiceScale(a)
 --   mana:   (cost^(a/focusCostDiv + focusCostAdd) + a^focusFlatPow/focusFlatDiv
@@ -371,11 +375,11 @@ end
 -- Ascension curves for healing spells (ascendHealingValues) and the
 -- mana cost of damage / control spells (ascendSpellCosts / ascendCCSpellCosts)
 function Formulas.healScalingScale(s)
-	return (1 + 0.02*s)*1.015^s
+	return (1 + 0.02*s)*Formulas.ascensionRecoveryMult(s)
 end
 
 function Formulas.healBaseScale(s)
-	return (1 + 0.01*s^2)*1.015^s
+	return (1 + 0.01*s^2)*Formulas.ascensionRecoveryMult(s)
 end
 
 function Formulas.spellManaScale(s, m)

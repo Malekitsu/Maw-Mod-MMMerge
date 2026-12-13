@@ -498,7 +498,7 @@ local function hitSpeedMult(data, pl, id)
 		weapon = "Ranged"
 	elseif obj.Spell > 0 then
 		if not (table.find(dkClass, pl.Class) or table.find(assassinClass, pl.Class)) then
-			return 1.015^SplitSkill(pl:GetSkill(const.Skills.Learning))
+			return Formulas.ascensionRecoveryMult(SplitSkill(pl:GetSkill(const.Skills.Learning)))
 		end
 		weapon = "Melee"
 	end
@@ -1175,7 +1175,7 @@ local function stage_legendaries(t)
 					dmg=dmg*damageMultiplier[id]["Melee"]
 				else
 					local s,m = SplitSkill(pl:GetSkill(const.Skills.Learning))
-					dmg=dmg*1.015^s
+					dmg=dmg*Formulas.ascensionRecoveryMult(s)
 				end
 			end
 			t.Result=t.Result+dmg

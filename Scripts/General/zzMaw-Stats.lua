@@ -231,7 +231,7 @@ function getSpellDelay(pl,spell)
 			hasteDiv=math.max(1+GetBuffMultiplier(const.Spells.Haste, s, m), hasteDiv)
 		end
 	end
-	local delay=round(oldTable[spell][m]/(1+haste/100)*1.015^ascensionSkill/hasteDiv/enchantMult*soloMult)*armorDelay
+	local delay=round(oldTable[spell][m]/(1+haste/100)*MawCore.Formulas.ascensionRecoveryMult(ascensionSkill)/hasteDiv/enchantMult*soloMult)*armorDelay
 	if table.find(elementalistClass, pl.Class) then
 		delay=delay*1.5
 		local id=pl:GetIndex()
