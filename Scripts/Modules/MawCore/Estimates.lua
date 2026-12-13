@@ -104,14 +104,15 @@ function estimateCasterSkill(lvl)
 	return skillLevelFromPoints((points - capPoints)/SKILLS_TRAINED)
 end
 
-function levelAtSkill(s)
+function levelAtSkill(s, estimate)
+	estimate = estimate or estimateSkill
 	local lo, hi = 1, 2
-	while estimateSkill(hi) <= s do
+	while estimate(hi) <= s do
 		lo, hi = hi, hi*2
 	end
 	while hi - lo > 1 do
 		local mid = math.floor((lo + hi)/2)
-		if estimateSkill(mid) <= s then
+		if estimate(mid) <= s then
 			lo = mid
 		else
 			hi = mid
