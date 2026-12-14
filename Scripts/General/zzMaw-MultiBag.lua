@@ -35,9 +35,31 @@ local function switchBag(pl, bag)
 	changeBag(pl, bag)
 end
 
+local function sendMouseItemToBag(slot)
+	local pl = innBagPlayer()
+	if not pl and Game.CurrentPlayer >= 0 and Game.CurrentPlayer <= Party.High then
+		pl = Party[Game.CurrentPlayer]
+	end
+	if not pl then
+		return
+	end
+	local bags = vars.mawbags and vars.mawbags[pl:GetIndex()]
+	local tab = math.floor((bags and bags.CurrentBag or 1)/100)
+	if placeItemInBag(pl, slot + tab*100, Mouse.Item) then
+		Mouse.Item.Number = 0
+	else
+		pl:ShowFaceAnimation(const.FaceAnimation.CantCarry)
+	end
+end
+
 function events.KeyDown(t)
 	if t.Key==16 then
 		shiftPressed=true
+	end
+	if t.Alt and t.Key >= 49 and t.Key <= 53 and Mouse.Item.Number ~= 0 then
+		sendMouseItemToBag(t.Key - 48)
+		t.Key = 0
+		return
 	end
     local innPl = innBagPlayer()
     if ((Game.CurrentScreen == 7 or Game.CurrentScreen==15) and Game.CurrentCharScreen == 103) or Game.CurrentScreen==13 or innPl then

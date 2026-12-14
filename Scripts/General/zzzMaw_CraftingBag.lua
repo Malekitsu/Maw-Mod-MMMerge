@@ -250,6 +250,21 @@ local function captureItemRecord(it, number)
 	}
 end
 
+local function placeInBag(owner, bagNum, itemRecord)
+	local bags = vars.mawbags and vars.mawbags[owner:GetIndex()]
+	if bagNum == (bags and bags.CurrentBag or 1) then
+		return MawCore.Engine.putInBackpack(owner, itemRecord)
+	end
+	return tryPlaceInStoredBag(owner, bagNum, itemRecord)
+end
+
+function placeItemInBag(owner, bagNum, item)
+	if not itemSizeMap[item.Number] then
+		return false
+	end
+	return placeInBag(owner, bagNum, captureItemRecord(item))
+end
+
 local function craftingContainer()
 	if Party.High == 0 then
 		local pl = Party[0]
@@ -285,16 +300,10 @@ function events.PickObject(t)
 	local owner, bags = craftingContainer()
 	if not owner then return end
 	local ownerId = owner:GetIndex()
-	local activeBag = (vars.mawbags[ownerId] and vars.mawbags[ownerId].CurrentBag) or 1
 
 	local itemRecord = captureItemRecord(mapObj.Item)
 	for _, bagNum in ipairs(bags) do
-		local okPlace, placed
-		if bagNum == activeBag then
-			okPlace, placed = pcall(MawCore.Engine.putInBackpack, owner, itemRecord)
-		else
-			okPlace, placed = pcall(tryPlaceInStoredBag, owner, bagNum, itemRecord)
-		end
+		local okPlace, placed = pcall(placeInBag, owner, bagNum, itemRecord)
 		if okPlace and placed then
 			mapObj.Type = 0
 			mapObj.TypeIndex = 0
