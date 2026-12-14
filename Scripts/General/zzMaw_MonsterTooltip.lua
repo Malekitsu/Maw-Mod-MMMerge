@@ -91,7 +91,15 @@ function events.BuildMonsterInformationBox(t)
 			end
 			--get damage multiplier
 			damage=getMonsterDamage(mon, nil, damageType)*affixMult
-			if monsterSpellMultiplierList[spellId] then
+			--Austerity area and spray spells: their own multiplier, and the selected
+			--character's Perception when the tooltip shows damage taken
+			local aoeBase=MawCore.Formulas.austerity() and MawCore.Formulas.austerityAoeSpellMult(spellId)
+			if aoeBase then
+				damage=damage*aoeBase
+				if not baseDamageValue and Game.CurrentPlayer>=0 then
+					damage=damage*MawCore.Formulas.perceptionAoeMult(Party[Game.CurrentPlayer])
+				end
+			elseif monsterSpellMultiplierList[spellId] then
 				damage=damage*monsterSpellMultiplierList[spellId]
 			end
 			--calculate

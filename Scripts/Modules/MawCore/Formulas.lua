@@ -59,6 +59,43 @@ Formulas.austerityBowAttack = {[0] = 0, 2, 3, 3, 4}
 Formulas.austerityBowRecovery = {[0] = 0, 1, 2, 2, 3}
 Formulas.austerityDoubleArrowMult = 0.75
 
+-- Austerity: monster area and spray spells (Dec 2026). Their damage multiplier replaces the
+-- monsterSpellMultiplierList one (which cut them for hitting several characters), and
+-- Perception reduces what each character takes: x (1 - 0/25/40/50% by mastery) / (1 + 1% per rank).
+Formulas.perceptionAoeReduction = {[0] = 0, 0, 0.25, 0.4, 0.5}
+local aoeSpellMult
+function Formulas.austerityAoeSpellMult(spell)
+	if not aoeSpellMult then
+		local S = const.Spells
+		aoeSpellMult = {
+			[S.Fireball] = 1, [S.DragonBreath] = 1, [S.RockBlast] = 1, [S.SpiritLash] = 1,
+			[S.Sparks] = 1, [S.PoisonSpray] = 1, [S.IceBlast] = 1,
+			[S.MeteorShower] = 0.5, [S.Shrapmetal] = 0.5,
+		}
+	end
+	return aoeSpellMult[spell]
+end
+
+function Formulas.perceptionAoeMult(pl)
+	if not pl then
+		return 1
+	end
+	local s, m = SplitSkill(pl:GetSkill(const.Skills.Perception))
+	if s <= 0 then
+		return 1
+	end
+	return (1 - (Formulas.perceptionAoeReduction[m] or 0))/(1 + 0.01*s)
+end
+
+-- a monster spell's multiplier on this character in Austerity; nil when it isn't an area spell
+function Formulas.austerityMonsterSpellMult(spell, pl)
+	local base = Formulas.austerity() and Formulas.austerityAoeSpellMult(spell)
+	if not base then
+		return nil
+	end
+	return base*Formulas.perceptionAoeMult(pl)
+end
+
 Formulas.trapAllDamageMult = 0.5
 
 -- Retaliation damage per stack, before the monster's resistance: melee power

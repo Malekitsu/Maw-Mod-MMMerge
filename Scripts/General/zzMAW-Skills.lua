@@ -1703,10 +1703,10 @@ function events.GameInitialized2()
 	Game.SkillDesMaster[const.Skills.Learning]= "Mana cost reduced by 37.5%"
 	Game.SkillDesGM[const.Skills.Learning]= "Mana cost reduced by 50%"
 	
-	Game.SkillDesNormal[const.Skills.Perception]= "Reduces traps and lava damage by 10%."
-	Game.SkillDesExpert[const.Skills.Perception]= "Reduces traps and lava damage by 30%."
-	Game.SkillDesMaster[const.Skills.Perception]= "Reduces traps and lava damage by 50%."
-	Game.SkillDesGM[const.Skills.Perception]= "Reduces traps and lava damage by 70%."
+	Game.SkillDesNormal[const.Skills.Perception]= "Reduces traps and lava damage by 10%. Austerity: monster area and spray spells hit you for damage / (1 + 1% per skill point)."
+	Game.SkillDesExpert[const.Skills.Perception]= "Reduces traps and lava damage by 30%. Austerity: monster area and spray spells 25% less, then / (1 + 1% per skill point)."
+	Game.SkillDesMaster[const.Skills.Perception]= "Reduces traps and lava damage by 50%. Austerity: monster area and spray spells 40% less, then / (1 + 1% per skill point)."
+	Game.SkillDesGM[const.Skills.Perception]= "Reduces traps and lava damage by 70%. Austerity: monster area and spray spells 50% less, then / (1 + 1% per skill point)."
 end
 
 --open time at 5 instead of 6
