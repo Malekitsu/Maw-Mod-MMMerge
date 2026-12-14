@@ -16,9 +16,10 @@
 --      Mana held by reserved spells (getReservedManaShare in zzMaw-Spells, Buff Rework
 --      only) takes the same share off the weapon part: 80% of the mana pool reserved =
 --      80% less weapon damage.
---      Area spells take the weapon part divided by 2.5, the divider zzMaw-Spells already
---      uses for enchant damage on aoespells. It is added before res-and-retaliation, so
---      the spell's resistance applies to the whole hit.
+--      Area and shotgun spells pass on the weapon part per hit at the share zzMaw-Spells'
+--      austerityAoeRate gives (the spell's AoE factor, 1/sqrt(shots) per projectile for
+--      shotgun spells), the same share as their enchant damage. It is added before
+--      res-and-retaliation, so the spell's resistance applies to the whole hit.
 --   2. Channeled healing. While the first keyed spell (ExtraQuickSpells slot 1, see
 --      HEAL_SLOT) is a heal (Remove Curse, Heal, Cure Disease, Power Cure), every weapon
 --      hit casts it: heal x min(1, weapon recovery / spell recovery), paying the same
@@ -36,7 +37,7 @@ MawCore.Spellstrike = Spellstrike
 -- the melee weapon instead of the bow
 local MELEE_RANGE = 400
 
--- weapon damage on aoespells is divided by this, like enchant damage
+-- fallback if zzMaw-Spells' austerityAoeRate is missing: weapon damage on aoespells / this
 local AOE_DIVIDER = 2.5
 
 local SHOOT, SHOOT_FIRE, SHOOT_BLASTER = 133, 134, 135
@@ -370,7 +371,10 @@ local function stage_spellWeapon(t)
 	-- maxed masteries divide it, reserved mana takes the same share off it
 	damage = damage/Spellstrike.divisor(pl)
 	damage = damage*(1 - reservedShare(pl))
-	if table.find(aoespells, spell) then
+	-- area and shotgun spells pass on their AoE share per hit (austerityAoeRate, zzMaw-Spells)
+	if austerityAoeRate then
+		damage = damage*austerityAoeRate(spell, data.Object and data.Object.SpellMastery)
+	elseif table.find(aoespells, spell) then
 		damage = damage/AOE_DIVIDER
 	end
 	t.SpellstrikeWeaponFrac = damage/(t.Result + damage)	-- for the hit message
