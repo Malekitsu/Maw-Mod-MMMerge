@@ -971,10 +971,15 @@ function calcPowerVitality(pl, statsMenu)
 	for i=0,Party.High do
 		if Party[i]:GetIndex()==id then
 			local s, m= SplitSkill(Skillz.get(pl, 51))
-			if s>0 and vars.manaShield and vars.manaShield[i] then
+			local share=s>0 and manaShieldShare(i, m) or 0
+			if share>0 then
 				local sp=getMaxMana(pl)
 				local efficiency=round(manaShieldManaEfficiency(false, s)*100)/100
-				local absorb=manaShieldAbsorb[m]
+				local absorb=share
+				--Austerity Grandmaster takes lethal hits whole, so the whole shield counts
+				if vars.AusterityMode and m>=4 then
+					absorb=1
+				end
 				local shield=sp*efficiency
 				if absorb<1 then
 					shield=math.min(shield, fullHP*absorb/(1-absorb))
