@@ -62,8 +62,10 @@ local damageTooltip={
 	[7]=function(s, m)
 		Game.SpellsTxt[7].Description="Drops a Fire Spike on the ground that waits for a creature to get near it before exploding.  Fire Spikes last until you leave the map or they are triggered."
 		Game.SpellsTxt[7].Expert=string.format("Causes 1-%s points of damage per point of skill, 5 spikes maximum",diceMaxTooltip(s, m,7))
-		Game.SpellsTxt[7].Master=string.format("Causes 1-%s points of damage per point of skill, 7 spikes maximum",diceMaxTooltip(s, m,7))
-		Game.SpellsTxt[7].GM=string.format("Causes 1-%s points of damage per point of skill, 9 spikes maximum",diceMaxTooltip(s, m,7))
+		--same damage at every mastery (Austerity rules v3 dropped the old x8/6 and x10/6)
+		local scale={Master=1, GM=1}
+		Game.SpellsTxt[7].Master=string.format("Causes 1-%s points of damage per point of skill, 7 spikes maximum",round(diceMaxTooltip(s, m,7)*scale.Master))
+		Game.SpellsTxt[7].GM=string.format("Causes 1-%s points of damage per point of skill, 9 spikes maximum",round(diceMaxTooltip(s, m,7)*scale.GM))
 	end,
 	----------------------------------------
 	[8]=function(s, m)
@@ -173,8 +175,13 @@ local damageTooltip={
 	end,
 	[111]=function(s, m)
 		Game.SpellsTxt[111].Description=string.format("Lifedrain allows the vampire to damage his or her target and simultaneously heal based on the damage done in the Lifedrain.  This ability does 1-%s points of damage per skill.",diceMaxTooltip(s, m,111))
-		Game.SpellsTxt[111].Master="Faster recovery rate"
-		Game.SpellsTxt[111].GM="Fastest recovery rate"
+		if MawCore.Formulas.austerity() then	--Austerity's table: damage grows with mastery (x5/3 and x7/3, MawSpellDamage)
+			Game.SpellsTxt[111].Master=string.format("Damage 1-%s per point of skill",round(diceMaxTooltip(s, m,111)/3*5))
+			Game.SpellsTxt[111].GM=string.format("Damage 1-%s per point of skill",round(diceMaxTooltip(s, m,111)/3*7))
+		else
+			Game.SpellsTxt[111].Master="Faster recovery rate"
+			Game.SpellsTxt[111].GM="Fastest recovery rate"
+		end
 	end,
 	[123]=function(s, m)
 		Game.SpellsTxt[123].Description="This ability is an upgraded version of the normal Dragon breath weapon attack.  It acts much like a fireball, striking its target and exploding out to hit everything near it, except the explosion does much more damage than most fireballs."

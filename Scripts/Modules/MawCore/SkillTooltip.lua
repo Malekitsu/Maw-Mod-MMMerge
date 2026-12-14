@@ -290,6 +290,44 @@ SkillTooltip.set(const.Skills.Learning, 1, function(pl)
 			Game.SpellsTxt[spell].Name,
 			table.concat(lines, "\n"))
 	end
+	if F.austSpellScales then
+		-- Austerity damage spells (Formulas.austSpellScales, rules v3): shown for the assigned
+		-- spell and its school, or for a balanced spell with the school equal to Ascension
+		local a = s
+		if shamanClass and table.find(shamanClass, pl.Class) then
+			a = SplitSkill(pl:GetSkill(const.Skills.Learning))
+		end
+		local spell = pl.AttackSpell == 0 and pl.QuickSpell or pl.AttackSpell
+		local school, kind = a, "balanced"
+		local boost = 1
+		local onSpell = "a balanced spell, school at your Ascension"
+		if spell and spell >= 1 and spell <= 132 and austeritySpellPowers and austeritySpellPowers[spell] then
+			school = SplitSkill(pl.Skills[12 + math.floor((spell - 1) / 11)])
+			kind = austeritySpellClass and austeritySpellClass[spell] or "balanced"
+			onSpell = Game.SpellsTxt[spell].Name .. " (" .. kind .. " spell, school " .. school .. ")"
+			boost = austerityCheapBoost and austerityCheapBoost(spell, a) or 1
+		end
+		local dmgMult, manaMult = F.austSpellScales(a, school, kind)
+		dmgMult, manaMult = dmgMult*boost, manaMult*boost
+		local split = F.austTypeMult(kind, a, school)
+		local function x(v)
+			return "x" .. (v >= 10 and shortenNumber(round(v), 3) or string.format("%.2f", v))
+		end
+		return string.format("%s\n\nAt Ascension %s with %s:\n- Damage: %s (split modifier %s, cheap-spell boost %s)\n- Mana cost: %s\n- Cast time: %s (damage and mana take the same factor)\n\nBase spells gain from Ascension above their school, up to 3 to 1. Dice spells gain 0.5%% per point of school above Ascension and lose it below. Balanced spells gain from Ascension up to twice their school. Spells cheaper than Incinerate get a boost on damage and mana alike that grows with Ascension (half the gap closed at 40).\n\n- Healing base: %s\n- Healing scaling: %s\n- Control spells mana cost: %s\n- Heal and control cast time: %s\n%s",
+			baseAscStr,
+			StrColor(255, 255, 100, round(a * 10) / 10),
+			onSpell,
+			StrColor(0, 255, 0, x(dmgMult)),
+			x(split),
+			x(boost),
+			StrColor(255, 100, 100, x(manaMult)),
+			StrColor(255, 100, 100, "+" .. pct(F.austSlow(a)) .. "%"),
+			StrColor(0, 255, 0, "+" .. pct(F.healBaseScale(s)) .. "%"),
+			StrColor(0, 255, 0, "+" .. pct(F.healScalingScale(s)) .. "%"),
+			"set by your level, not Ascension",
+			StrColor(255, 100, 100, "+" .. pct(F.ascensionRecoveryMult(a)) .. "%"),
+			focusLine)
+	end
 	return string.format("%s\n\nCurrent bonuses at skill %s:\n- Damage base: %s\n- Damage scaling: %s\n\n- Healing base: %s\n- Healing scaling: %s\n\n- Mana cost: %s\n- Control spells mana cost: %s\n- Cast time: %s\n%s",
 		baseAscStr,
 		StrColor(255, 255, 100, round(s * 10) / 10),

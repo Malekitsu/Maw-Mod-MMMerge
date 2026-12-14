@@ -1287,6 +1287,13 @@ local function stage_aoeDensity(t)
 	if not (data and data.Player) then return end
 	if isCarnageHit(data) or (table.find(aoespells, data.Spell) and not shotgunSpells[data.Spell]) then
 		t.Result = t.Result*GetDensityAoeMult()
+	elseif vars.AusterityMode and data.Object and data.Object.Spell == 18 then
+		-- Austerity: Chain Lightning's extra hits (stage_sparksChain casts each one a mastery
+		-- lower) take the monster density AoE multiplier; the first hit doesn't
+		local _, m = SplitSkill(data.Player.Skills[const.Skills.Air])
+		if data.Object.SpellMastery < m then
+			t.Result = t.Result*GetDensityAoeMult()
+		end
 	end
 end
 
