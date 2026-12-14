@@ -936,12 +936,12 @@ function doSharedLife(amount, spellQueueData)
 	-- Sort from highest to lowest HP
 	table.sort(sortedParty, function(a, b) return a.hp > b.hp end)
 	
-	-- Add players from highest to lowest, stop if total would go below 0
+	-- Add players from highest to lowest, stop if anyone would end below 1 HP
 	local participatingPlayers = {}
 	local totalHP = totHeal
 	for i, entry in ipairs(sortedParty) do
 		local potentialTotal = totalHP + entry.hp
-		if potentialTotal >= 0 then
+		if potentialTotal >= #participatingPlayers + 1 then
 			table.insert(participatingPlayers, entry)
 			totalHP = potentialTotal
 		else

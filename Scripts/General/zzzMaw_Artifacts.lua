@@ -711,8 +711,9 @@ local function sharedLife(char)
 	for k, v in pairs(donors) do
 		local p = Party[k]
 		local taken = math.min(math.max(p.HP - mid, 0), need)
-		p.HP = p.HP - math.floor(taken/2)
-		pool = pool - math.floor(taken/2)
+		local given = math.min(math.floor(taken/2), math.max(p.HP - 1, 0))
+		p.HP = p.HP - given
+		pool = pool - given
 	end
 	char.HP = char.HP + math.ceil(need - pool)
 	if char.HP > 0 and char.Conditions[13] > 0 then
