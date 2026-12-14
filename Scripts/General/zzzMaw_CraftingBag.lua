@@ -141,6 +141,7 @@ function events.GameInitialized2()
 			ColorStd = RGB(255, 210, 0),
 			Screen = 7,
 		}
+		table.insert(bagButtonLabels, craftingBagMarker[i])
 	end
 	MawCore.Scheduler.every("craftingbag/marker", 100, mawTick_CraftingBagMarker)
 end

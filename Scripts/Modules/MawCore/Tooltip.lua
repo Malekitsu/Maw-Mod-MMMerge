@@ -804,14 +804,9 @@ local function tooltipMapLevel(t)
 	end
 end
 
--- was zzMaw-MultiBag.lua, removes bag buttons
+-- was zzMaw-MultiBag.lua, draws the bag buttons under the item box
 local function tooltipMultibagButtons(t)
-	for i=1,5 do
-		multibagButton[i].Active=false
-		RunNextTick(function()
-			multibagButton[i].Active=true
-		end)
-	end
+	drawBagButtonsUnderItemBox()
 end
 
 -- was zzMaw-Spells.lua

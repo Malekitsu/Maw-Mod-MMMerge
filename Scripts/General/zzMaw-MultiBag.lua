@@ -141,6 +141,72 @@ function events.Action(t)
 	end
 end
 
+bagButtonLabels = {}
+
+local function onScreen(element, screen)
+	if type(element.Screen) == "table" then
+		for _, s in pairs(element.Screen) do
+			if s == screen then
+				return true
+			end
+		end
+		return false
+	end
+	return element.Screen == screen
+end
+
+function drawBagButtonsUnderItemBox()
+	if not multibagButton then
+		return
+	end
+	local screen = Game.CurrentScreen
+	local drawn = {}
+	for i = 1, count do
+		local b = multibagButton[i]
+		if b.Active and onScreen(b, screen) and (not b.Cond or b:Cond()) then
+			CustomUI.ShowIcon(b.IUpSrc, b.X, b.Y)
+			drawn[#drawn + 1] = b
+		end
+	end
+	for _, label in ipairs(bagButtonLabels) do
+		if label.Active and label.Text ~= "" and onScreen(label, screen) and (not label.Cond or label:Cond()) then
+			CustomUI.ShowText(label.Text, label.Font, label.X, label.Y, label.Shift, label.Wt, label.Ht, label.Xof, label.Yof, label.CStd, label.CSh, label.AlignLeft)
+			drawn[#drawn + 1] = label
+		end
+	end
+	if #drawn == 0 then
+		return
+	end
+	for _, element in ipairs(drawn) do
+		element.Active = false
+	end
+	RunNextTick(function()
+		for _, element in ipairs(drawn) do
+			element.Active = true
+		end
+	end)
+end
+
+local function setButtonIcon(button, icon)
+	if button.IUpSrc == icon then
+		return
+	end
+	button.IUpSrc = icon
+	if button.IUpPtr ~= 0 then
+		button.IUpPtr = CustomUI.LoadIcon(icon, button.Masked)
+	end
+end
+
+local function showCurrentBag(pl)
+	local bags = vars.mawbags and vars.mawbags[pl:GetIndex()]
+	local current = bags and bags.CurrentBag or 1
+	local slot, tab = (current - 1) % 100 + 1, math.floor((current - 1)/100) + 1
+	for i = 1, 5 do
+		setButtonIcon(multibagButton[i], "SlChar" .. i .. (i == slot and "D" or "U"))
+		setButtonIcon(multibagButton[i + 5], "SlChar" .. i .. (i == tab and "D" or "U"))
+	end
+end
+
 --keep the button pushed effect
 function mawTick_MultibagButtons()
 	if Game.CurrentScreen ~= 7 then
@@ -150,35 +216,8 @@ function mawTick_MultibagButtons()
 	end
 	local innPl = innBagPlayer()
 	if innPl or (Game.CurrentScreen == 7 or Game.CurrentScreen==13) and Game.CurrentPlayer>=0 and Game.CurrentPlayer<=Party.High then
-		local pl=innPl or Party[Game.CurrentPlayer]
-		local id=pl:GetIndex()
-		vars.mawbags=vars.mawbags or {}
-		if not vars.mawbags[id] then
-			currentBag=1
-		else
-			currentBag=vars.mawbags[id].CurrentBag%5
-			if currentBag==0 then
-				currentBag=5
-			end				
-		end
+		showCurrentBag(innPl or Party[Game.CurrentPlayer])
 		for i=1,5 do
-			if i==currentBag then
-				multibagButton[i].IUpSrc="SlChar" .. i .. "D"
-			else
-				multibagButton[i].IUpSrc="SlChar" .. i .. "U"
-			end
-		end
-		--tab
-		local currentTab=1
-		if vars and vars.mawbags and vars.mawbags[id] then
-			currentTab=math.ceil(vars.mawbags[id]["CurrentBag"]/100)
-		end
-		for i=1,5 do
-			if i==currentTab then
-				multibagButton[i+5].IUpSrc="SlChar" .. i .. "D"
-			else
-				multibagButton[i+5].IUpSrc="SlChar" .. i .. "U"
-			end
 			if Party.High==0 and Game.CurrentScreen==7 then
 				multibagButton[i+5].Active=true
 			else
@@ -428,32 +467,15 @@ function changeBag(pl, bag)
 	local currentTab=math.floor(vars.mawbags[id]["CurrentBag"]/100)+1
 	local currentBag=vars.mawbags[id]["CurrentBag"]%100
 
-	--bags
-	if bag<=5 then
-		for i=1,5 do
-			if i==bag then
-				multibagButton[i].IUpSrc="SlChar" .. i .. "D"
-			else
-				multibagButton[i].IUpSrc="SlChar" .. i .. "U"
-			end
-		end
-	end
 	if bag>=100 then
 		bag=currentBag+bag-100
 	else
 		bag=bag+(currentTab-1)*100
 	end
-	--tab
-	newCurrentTab=math.ceil(bag/100)
-	for i=1,5 do
-		if i==newCurrentTab then
-			multibagButton[i+5].IUpSrc="SlChar" .. i .. "D"
-		else
-			multibagButton[i+5].IUpSrc="SlChar" .. i .. "U"
-		end
-	end
 	storeBag(pl)
-	if not loadBag(pl, bag) then
+	local loaded=loadBag(pl, bag)
+	showCurrentBag(pl)
+	if not loaded then
 		return
 	end
 	--store mouse item
