@@ -27,23 +27,96 @@ function MawHoldsBackMastery(pl, skill, mastery)
     return ss~=nil and ss.holdsMasteries(pl) and ss.raisesDivisor(pl, skill, mastery)
 end
 
---Austerity: raising a skill past 3/6/9 grants the next mastery the class allows
+--Austerity: raising a skill past 3/6/9 grants the next mastery the class allows.
+--Every skill already at a mastery (or higher) raises that mastery's requirement for the
+--next one: +1 rank per skill for Expert, +2 for Master, +3 for Grandmaster. It is checked
+--as a sorted set, so the order the skills were raised in does not matter: four Experts
+--need ranks 4, 5, 6 and 7, held as 4/5/6/7 or 7/4/5/6 alike. Every skill counts, utility
+--ones included. Masteries already held are never taken away. Trainers are not affected.
 local masteryRequirement={3,6,9}
+local masteryStackStep={1,2,3}	--Expert, Master, Grandmaster
+local SKILL_IDS=128
+
+--true if a skill at `rank` (the skill `self`, left out of the count) can join the
+--skills that hold mastery `target` or higher
+function MawStackedMasteryAllows(pl, target, rank, self)
+	local base=masteryRequirement[target-1]
+	if not base then
+		return true
+	end
+	local ranks={rank}
+	for id=0,SKILL_IDS-1 do
+		if id~=self then
+			local v=Skillz.get(pl,id)
+			if v and v>0 then
+				local s,m=SplitSkill(v)
+				if m>=target then
+					ranks[#ranks+1]=s
+				end
+			end
+		end
+	end
+	table.sort(ranks)
+	local step=masteryStackStep[target-1]
+	for i=1,#ranks do
+		if ranks[i]<base+1+(i-1)*step then
+			return false
+		end
+	end
+	return true
+end
+
+local function canAutoMaster(pl, skill, rank, m)
+	return masteryRequirement[m] and rank>masteryRequirement[m] and Skillz.MasteryLimit(pl,skill)>m
+		and not MawHoldsBackMastery(pl, skill, m+1)
+		and MawStackedMasteryAllows(pl, m+1, rank, skill)
+end
+
+--raising one skill can make room for another (A at Expert 4, B at 4 waiting: A to 5
+--lets B in), and a skill held back may now be several masteries behind, so after a
+--raise every skill is checked again, highest rank first
+local function recheckAutoMasteries(index)
+	local pl=Party[index]
+	if not pl or not vars.AusterityMode then
+		return
+	end
+	local granted=true
+	while granted do
+		granted=false
+		local list={}
+		for id=0,SKILL_IDS-1 do
+			local v=Skillz.get(pl,id)
+			if v and v>0 then
+				local s,m=SplitSkill(v)
+				list[#list+1]={id=id, s=s, m=m}
+			end
+		end
+		table.sort(list, function(a, b) return a.s>b.s end)
+		for _, e in ipairs(list) do
+			if canAutoMaster(pl, e.id, e.s, e.m) then
+				Skillz.set(pl,e.id,JoinSkill(e.s, e.m+1))
+				granted=true
+			end
+		end
+	end
+end
+
 function events.Action(t)
     if t.Action==121 and vars.AusterityMode then
         local skill=t.Param
-        local pl=Party[Game.CurrentPlayer]
+        local index=Game.CurrentPlayer
+        local pl=Party[index]
         local s,m=SplitSkill(Skillz.get(pl,skill))
         local currentSkill=s
         if pl.SkillPoints>s then
             currentSkill=currentSkill+1
         end
-        if masteryRequirement[m] and currentSkill>masteryRequirement[m] and Skillz.MasteryLimit(pl,skill)>m then
-            if MawHoldsBackMastery(pl, skill, m+1) then
-                return
-            end
+        if canAutoMaster(pl, skill, currentSkill, m) then
             Skillz.set(pl,skill,JoinSkill(s, m+1))
         end
+        RunNextTick(function()
+            recheckAutoMasteries(index)
+        end)
     end
 end
 
