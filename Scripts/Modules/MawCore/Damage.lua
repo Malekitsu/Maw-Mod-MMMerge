@@ -486,6 +486,19 @@ local function isCarnageHit(data)
 	return data and data.Object and data.Object.Spell == 133 and data.Object.Item and data.Object.Item.Bonus2 == 3
 end
 
+-- Austerity: from Bow Master on, each of the two arrows does 25% less (weapon and enchants)
+local function austerityArrowMult(pl, data)
+	if not (vars.AusterityMode and pl and data and data.Object) then
+		return 1
+	end
+	local spell = data.Object.Spell
+	if spell ~= 133 and spell ~= 134 then
+		return 1
+	end
+	local _, m = SplitSkill(pl:GetSkill(const.Skills.Bow))
+	return m >= const.Master and MawCore.Formulas.austerityDoubleArrowMult or 1
+end
+
 local function hitSpeedMult(data, pl, id)
 	if not data then
 		return 1
@@ -586,7 +599,7 @@ local function stage_weaponRecompute(t)
     maxDamage    = pl:GetRangedDamageMax()
     damage       = rollDice(baseDamage, maxDamage)
 
-    dmgMult = damageMultiplier[idx]["Ranged"]
+    dmgMult = (damageMultiplier[idx]["Ranged"] or 1)*austerityArrowMult(data.Player, data)
     if table.find(assassinClass, pl.Class) and assassinationDamage then
       assassinationDamage(pl, t.Monster, data.Object)
     end
@@ -1136,6 +1149,9 @@ local function stage_legendaries(t)
 				enchantDamage=enchantDamage+dmg
 			end
 		end 
+		local arrowMult=austerityArrowMult(pl, data)
+		fireAuraDamage=fireAuraDamage*arrowMult
+		enchantDamage=enchantDamage*arrowMult
 	end
 	if isCarnageHit(data) then
 		local mult=carnageHitMult(t)
