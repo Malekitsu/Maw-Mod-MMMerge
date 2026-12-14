@@ -582,6 +582,9 @@ const.Rarity={
 	Celestial=8,
 }
 
+AUSTERITY_CELESTIAL_DROPS = false	--Austerity: let Celestial items drop too
+AUSTERITY_LEGENDARY_LEVEL = 350	--Austerity: legendaries drop once the party is past this level
+
 rarityUpgradeChance = {
 	[const.Rarity.Celestial]  = 0.002,
 	[const.Rarity.Legendary]  = 0.03,
@@ -779,7 +782,7 @@ function GetRarityMultiplier(lootTier, bossLoot, lootMultiplier)
 	return mult
 end
 
-function RollItemRarity(lootTier, bossLoot, noLegendary, lootMultiplier, isShop)
+function RollItemRarity(lootTier, bossLoot, noLegendary, lootMultiplier, isShop, noCelestial)
 	local mult=GetRarityMultiplier(lootTier, bossLoot, lootMultiplier)
 	local result=const.Rarity.Epic
 	for rarity=const.Rarity.Celestial, const.Rarity.Ancient, -1 do
@@ -788,6 +791,8 @@ function RollItemRarity(lootTier, bossLoot, noLegendary, lootMultiplier, isShop)
 			local borrow=shopRarityRedirect[rarity]
 			base=borrow and rarityUpgradeChance[borrow] or 0
 		elseif noLegendary and rarity>=const.Rarity.Legendary then
+			base=0
+		elseif noCelestial and rarity>=const.Rarity.Celestial then
 			base=0
 		end
 		if base>0 then
@@ -812,6 +817,7 @@ function RollItemRarity(lootTier, bossLoot, noLegendary, lootMultiplier, isShop)
 	for rarity, field in pairs(rarityPityField) do
 		local blocked=(isShop and not shopRarityRedirect[rarity])
 			or (noLegendary and rarity>=const.Rarity.Legendary)
+			or (noCelestial and rarity>=const.Rarity.Celestial)
 		if rarity>result and not blocked then
 			vars[field]=(vars[field] or 0)+mult
 		end
@@ -1233,9 +1239,12 @@ function events.ItemGenerated(t)
 				break
 			end
 		end
-		local noLegendary=vars.AusterityMode or isShop
+		--Austerity drops legendaries too once the party (total level) is past
+		--AUSTERITY_LEGENDARY_LEVEL; Celestial stays off there unless AUSTERITY_CELESTIAL_DROPS
+		local noLegendary=isShop or (vars.AusterityMode and getTotalLevel()<=AUSTERITY_LEGENDARY_LEVEL)
+		local noCelestial=vars.AusterityMode and not AUSTERITY_CELESTIAL_DROPS
 		if rarity==const.Rarity.Epic then
-			rarity=RollItemRarity(lootTier, drop.boss, noLegendary, drop.multiplier, isShop)
+			rarity=RollItemRarity(lootTier, drop.boss, noLegendary, drop.multiplier, isShop, noCelestial)
 		end
 		if drop.omnipotent then
 			rarity=const.Rarity.Celestial
