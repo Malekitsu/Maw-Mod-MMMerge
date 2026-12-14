@@ -2030,7 +2030,11 @@ local function pstage_damageRecompute(t)
 	--modify spell damage as it's not handled in maw-monsters
 	if data and data.Monster and data.Object and data.Object.Spell<100 and data.Object.Spell>0 then
 		local damage=getMonsterDamage(mon, nil, t.DamageKind)
-		if monsterSpellMultiplierList[data.Object.Spell] then
+		--Austerity area and spray spells: their own multiplier, reduced by Perception
+		local aoeMult=MawCore.Formulas.austerityMonsterSpellMult(data.Object.Spell, t.Player)
+		if aoeMult then
+			damage=damage*aoeMult
+		elseif monsterSpellMultiplierList[data.Object.Spell] then
 			damage=damage*monsterSpellMultiplierList[data.Object.Spell]
 		end
 		t.Damage=damage
