@@ -334,6 +334,7 @@ Scripts/Modules/MawCore/Spellstrike.lua
 Scripts/Modules/MawCore/Sync.lua
 Scripts/Modules/MawCore/Tooltip.lua
 Scripts/Modules/MawCore/TrainerHint.lua
+Scripts/Modules/MawCore/WeatherFX.lua
 Scripts/Modules/MawCoreMain.lua
 Scripts/Modules/Multiplayer/Hooks.lua
 Scripts/Modules/Multiplayer/Lobby servers.txt
