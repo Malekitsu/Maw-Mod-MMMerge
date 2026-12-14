@@ -1703,6 +1703,51 @@ function events.GameInitialized2()
 	end
 end
 
+--spells that need a monster target: with no target in the cast, the engine takes the closest
+--monster in view (mm8.exe 0x42dc0f, 5120 range) or the one under the mouse; when there is none,
+--it still spent the mana but set no recovery, so a held quick-cast key drained the mana in a
+--blink. Now such a cast fails ("No target"), takes the spell's normal recovery like any other
+--action, and spends no mana. Casts that find a target are unchanged.
+monsterTargetSpells={
+	[const.Spells.Implosion]=true,
+}
+local FIND_CLOSEST_TARGET, SPELL_TARGETING = 0x42dc0f, 0x51d8f0
+local UNDEAD_ONLY_SPELLS = {[48]=true, [79]=true, [94]=true}	--the engine's own undead-only search
+
+local function liveMonster(id)
+	if not id or id<0 or id>Map.Monsters.High then
+		return false
+	end
+	local mon=Map.Monsters[id]
+	local ai=const.AIState
+	return mon.HP>0 and mon.AIState~=ai.Dead and mon.AIState~=ai.Removed
+end
+
+local function castHasTarget(t)
+	local monsterKind=const.ObjectRefKind.Monster
+	if t.TargetKind~=const.ObjectRefKind.Nothing then
+		return t.TargetKind==monsterKind and liveMonster(t.TargetId)
+	end
+	local pid=mem.call(FIND_CLOSEST_TARGET, 1, SPELL_TARGETING, 0x1400, 1, UNDEAD_ONLY_SPELLS[t.SpellId] and 1 or 0)
+	if pid%8==monsterKind and liveMonster(math.floor(pid/8)) then
+		return true
+	end
+	local mouse=Mouse:GetTarget()
+	return mouse~=nil and mouse.Kind==monsterKind and liveMonster(mouse.Index)
+end
+
+function events.PlayerCastSpell(t)
+	if t.Handled or t.RemoteData or not monsterTargetSpells[t.SpellId] then
+		return
+	end
+	if castHasTarget(t) then
+		return
+	end
+	t.Handled=true
+	Game.ShowStatusText("No target for " .. Game.SpellsTxt[t.SpellId].Name)
+	t.Player:SetRecoveryDelay(getSpellDelay(t.Player, t.SpellId))
+end
+
 --entry 2: the vanilla quick-cast keys -- Action 25, Param 0 = QuickSpell,
 --Param 1 = AttackSpell (same decode as the auto-target-heal handler)
 function events.Action(t)
