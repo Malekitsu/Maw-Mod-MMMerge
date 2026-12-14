@@ -341,7 +341,9 @@ end
 Formulas.austSpell = {
 	k = 0.82, manaK = 0.35, growth = 1.035, manaGrowth = 1.05, breakRank = 60, slowPerRank = 0.01,
 	baseCap = 3, baseExp = 0.5, balancedCap = 2, balancedExp = 0.5, dicePerRank = 0.005,
-	boostRefCost = 30, boostRefDelay = 90, boostCostExp = 0.55, boostRate = 0.025,
+	boostRefCost = 30, boostRefDelay = 90, boostCostExp = 0.55, boostRate = 0.10,
+	overloadAscDiv = 2, overloadCostAscDiv = 5, overloadExpBase = 0.5, overloadCostDiv = 100,
+	overloadExpFloor = 0.2, overloadFlat = 1,
 }
 
 local function austCurve(rate, a)
@@ -377,7 +379,7 @@ end
 -- rule "damage per recovery x sqrt(damage per mana) is worth the same":
 --   R = (boostRefCost/cost)^0.55 x (boostRefDelay/delay)^0.5, at least 1
 -- Ascension closes the gap: B = R/((R - 1)/(1 + boostRate x a) + 1). The gap left is halved at
--- Ascension 40 and never quite closes. Spells at 30 mana or more get no boost.
+-- Ascension 10 and never quite closes. Spells at 30 mana or more get no boost.
 function Formulas.austCheapBoost(a, cost, delay)
 	local P = Formulas.austSpell
 	if not cost or cost <= 0 then
@@ -388,6 +390,31 @@ function Formulas.austCheapBoost(a, cost, delay)
 		return 1
 	end
 	return R/((R - 1)/(1 + P.boostRate*math.max(a or 0, 0)) + 1)
+end
+
+-- Overload (focused Ascension: trained Ascension above trained Meditation) on the rules v3 curve:
+-- the normal v3 cast (split modifier and cheap-spell boost included) with
+--   damage    x D^e, D = 1 + Ascension/overloadAscDiv,
+--             e = max(overloadExpFloor, overloadExpBase - GM cost/overloadCostDiv)
+--   mana cost x C, C = 1 + Ascension/overloadCostAscDiv, less overloadFlat x C mana, never below
+--             the normal cost (austOverloadCost)
+-- Damage grows faster than cost, so cheap spells come out well ahead of a normal cast (more burst
+-- and, while regen keeps up, more sustained damage) and 25-30 mana spells a little behind.
+-- Cast time and enchants are those of the normal cast. Heals and the other spells keep the
+-- focus curves further down. Returns the damage and the cost multiplier.
+function Formulas.austOverload(a, cost)
+	local P = Formulas.austSpell
+	a = math.max(a or 0, 0)
+	local D = 1 + a/P.overloadAscDiv
+	local e = math.max(P.overloadExpFloor, P.overloadExpBase - (cost or 0)/P.overloadCostDiv)
+	return D^e, 1 + a/P.overloadCostAscDiv
+end
+
+-- overload mana cost from a spell's normal cost (before Personality): x C, less overloadFlat x C
+-- mana (a flat discount that matters for cheap spells at low Ascension), never below the normal cost
+function Formulas.austOverloadCost(normal, a)
+	local _, A = Formulas.austOverload(a)
+	return math.max(normal, (normal - Formulas.austSpell.overloadFlat)*A)
 end
 
 -- multipliers for the table row's damage (base and average die) and for its mana cost

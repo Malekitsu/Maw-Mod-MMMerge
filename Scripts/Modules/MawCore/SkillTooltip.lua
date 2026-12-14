@@ -241,12 +241,16 @@ SkillTooltip.set(const.Skills.Learning, 1, function(pl)
 		local a = SplitSkill(pl.Skills[const.Skills.Learning])
 		local med = SplitSkill(pl.Skills[const.Skills.Meditation])
 		if isAscensionFocused(pl) then
-			return string.format("%s\n\n%s (trained Ascension %s is above Meditation %s)\n\nCurrent bonuses at skill %s:\n- Damage base: %s\n- Damage scaling: %s\n\n- Healing base: %s\n- Healing scaling: %s\n\n- Mana cost grows with the spell's own cost:\n  a 2 mana spell costs %s, a 10 mana spell %s, a 30 mana spell %s\n- Cast time: %s\n",
+			local d4, costX = F.austOverload(s, 4)
+			local d25, d60 = F.austOverload(s, 25), F.austOverload(s, 60)
+			return string.format("%s\n\n%s (trained Ascension %s is above Meditation %s)\n\nAt skill %s:\n- Damage spells: mana cost %s (C = 1 + Ascension/5) less C mana, never below the normal cost; damage %s for a 4 mana spell, %s for 25 mana, %s for 60 mana and up (the dearer the spell, the less it gains); normal cast time\n\n- Healing base: %s\n- Healing scaling: %s\n\n- Other spells' mana cost grows with the spell's own cost:\n  a 2 mana spell costs %s, a 10 mana spell %s, a 30 mana spell %s\n- Heal and other cast time: %s\n",
 				baseAscStr,
 				StrColor(255, 170, 0, "Focused casting: ON"), a, med,
 				StrColor(255, 255, 100, round(s * 10) / 10),
-				StrColor(0, 255, 0, "+" .. pct(F.focusBaseScale(s)) .. "%"),
-				StrColor(0, 255, 0, "+" .. pct(F.focusDiceScale(s)) .. "%"),
+				StrColor(255, 100, 100, string.format("x%.2f", costX)),
+				StrColor(0, 255, 0, string.format("x%.2f", d4)),
+				StrColor(0, 255, 0, string.format("x%.2f", d25)),
+				StrColor(0, 255, 0, string.format("x%.2f", d60)),
 				StrColor(0, 255, 0, "+" .. pct(F.focusHealBaseScale(s)) .. "%"),
 				StrColor(0, 255, 0, "+" .. pct(F.focusHealDiceScale(s)) .. "%"),
 				StrColor(255, 100, 100, shortenNumber(math.ceil(F.focusMana(2, s, m)), 3)),
@@ -313,7 +317,7 @@ SkillTooltip.set(const.Skills.Learning, 1, function(pl)
 		local function x(v)
 			return "x" .. (v >= 10 and shortenNumber(round(v), 3) or string.format("%.2f", v))
 		end
-		return string.format("%s\n\nAt Ascension %s with %s:\n- Damage: %s (split modifier %s, cheap-spell boost %s)\n- Mana cost: %s\n- Cast time: %s (damage and mana take the same factor)\n\nBase spells gain from Ascension above their school, up to 3 to 1. Dice spells gain 0.5%% per point of school above Ascension and lose it below. Balanced spells gain from Ascension up to twice their school. Spells cheaper than Incinerate get a boost on damage and mana alike that grows with Ascension (half the gap closed at 40).\n\n- Healing base: %s\n- Healing scaling: %s\n- Control spells mana cost: %s\n- Heal and control cast time: %s\n%s",
+		return string.format("%s\n\nAt Ascension %s with %s:\n- Damage: %s (split modifier %s, cheap-spell boost %s)\n- Mana cost: %s\n- Cast time: %s (damage and mana take the same factor)\n\nBase spells gain from Ascension above their school, up to 3 to 1. Dice spells gain 0.5%% per point of school above Ascension and lose it below. Balanced spells gain from Ascension up to twice their school. Spells cheaper than Incinerate get a boost on damage and mana alike that grows with Ascension (half the gap closed at 10).\n\n- Healing base: %s\n- Healing scaling: %s\n- Control spells mana cost: %s\n- Heal and control cast time: %s\n%s",
 			baseAscStr,
 			StrColor(255, 255, 100, round(a * 10) / 10),
 			onSpell,
