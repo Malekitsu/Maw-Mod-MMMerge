@@ -361,6 +361,8 @@ local function austCurve(rate, a)
 	return rate^b*(1 + (rate - 1)*(a - b))
 end
 
+Formulas.austCurve = austCurve	--growth to rank a: rate^a up to breakRank, then linear
+
 function Formulas.austSlow(a)
 	return 1 + Formulas.austSpell.slowPerRank*math.max(a or 0, 0)
 end
