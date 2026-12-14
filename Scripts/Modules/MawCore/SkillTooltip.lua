@@ -203,6 +203,21 @@ SkillTooltip.set(28, 1, function(pl)
 	return string.format("%s\n\nIncreases spell points based on SP per level and mastery\n\nCurrent SP Regeneration: %s\nNext Level Bonus: %s SP Regen\n", baseMedStr, StrColor(60, 60, 255, spRegen), StrColor(60, 60, 255, "+" .. spRegen2))
 end, "meditation SP regen")
 
+-- Austerity rules v3: the per-rank rule and what the next rank adds (Formulas.austSpell),
+-- shown under the Ascension heading
+local function austRankRule(a)
+	local F = MawCore.Formulas
+	local P = F.austSpell
+	local d = (P.growth - 1)*100
+	local mn = (P.manaGrowth - 1)*100
+	local nd = F.austCurve(P.growth, a + 1)/F.austCurve(P.growth, a) - 1
+	local nm = F.austCurve(P.manaGrowth, a + 1)/F.austCurve(P.manaGrowth, a) - 1
+	return string.format("\n\nEach Ascension rank: +%g%% damage and +%g%% mana per second, compounding up to rank %d; past it each rank adds %g%% and %g%% of the rank %d value. Casts get %g%% slower per rank, and damage and mana per cast %g%% higher to match.\nYour next rank: %s damage, %s mana per second.",
+		d, mn, P.breakRank, d, mn, P.breakRank, P.slowPerRank*100, P.slowPerRank*100,
+		StrColor(0, 255, 0, string.format("+%.1f%%", nd*100)),
+		StrColor(255, 100, 100, string.format("+%.1f%%", nm*100)))
+end
+
 SkillTooltip.set(const.Skills.Learning, 1, function(pl)
 	-- same effective skill/mastery the spell recalc uses (Elementalists and
 	-- Shamans average their schools); fall back to the raw skill
@@ -318,7 +333,7 @@ SkillTooltip.set(const.Skills.Learning, 1, function(pl)
 			return "x" .. (v >= 10 and shortenNumber(round(v), 3) or string.format("%.2f", v))
 		end
 		return string.format("%s\n\nAt Ascension %s with %s:\n- Damage: %s (split modifier %s, cheap-spell boost %s)\n- Mana cost: %s\n- Cast time: %s (damage and mana take the same factor)\n\nBase spells gain from Ascension above their school, up to 3 to 1. Dice spells gain 0.5%% per point of school above Ascension and lose it below. Balanced spells gain from Ascension up to twice their school. Spells cheaper than Incinerate get a boost on damage and mana alike that grows with Ascension (half the gap closed at 10).\n\n- Healing base: %s\n- Healing scaling: %s\n- Control spells mana cost: %s\n- Heal and control cast time: %s\n%s",
-			baseAscStr,
+			baseAscStr .. austRankRule(a),
 			StrColor(255, 255, 100, round(a * 10) / 10),
 			onSpell,
 			StrColor(0, 255, 0, x(dmgMult)),
