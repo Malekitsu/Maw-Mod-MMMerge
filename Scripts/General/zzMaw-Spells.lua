@@ -2448,7 +2448,8 @@ local function oldAusterityCurve(pl)
 end
 
 --Austerity rules v3 apply to this caster and spell: damage spells (not Mass Distortion), not the
---old-curve classes, not focused Ascension. zzMaw-Stats getSpellDelay uses it for the 1% slowdown.
+--old-curve classes. Overload (focused Ascension) casts them too, with its own damage and cost
+--factors (Formulas.austOverload). zzMaw-Stats getSpellDelay uses it for the 1% slowdown.
 function austerityNewSpellCurve(pl, spell)
 	if not (pl and MawCore.Formulas.austerity()) then
 		return false
@@ -2458,9 +2459,6 @@ function austerityNewSpellCurve(pl, spell)
 		return false
 	end
 	if oldAusterityCurve(pl) then
-		return false
-	end
-	if isFocusSpell(spell) and isAscensionFocused(pl) then
 		return false
 	end
 	return true
@@ -2511,7 +2509,11 @@ function ascendSpellDamage(skill, mastery, spell, index, school, castMastery)
 	--focused Ascension: base and dice get their own curves, no cheap-spell boost.
 	--The low end of the die stays put and the top takes all the scaling, so the
 	--average roll gets the full multiplier and the "1-X" spell texts stay true.
-	if isFocusSpell(spell) and isAscensionFocused(spellOwner(index)) then
+	--Overload on a spell with an Austerity row takes the rules v3 cast below, times its own
+	--damage factor (Formulas.austOverload); the focus curves are left for spells without one.
+	local overload=isFocusSpell(spell) and isAscensionFocused(spellOwner(index))
+	local austRow=F.austerity() and austeritySpellPowers and austeritySpellPowers[spellAlias[spell] or spell]
+	if overload and not austRow then
 		local diceMult=F.focusDiceScale(skill)*F.spellDamageMult
 		diceMax=round((diceMin+diceMax)*diceMult-diceMin)
 		diceMin=round(diceMin)
@@ -2547,6 +2549,7 @@ function ascendSpellDamage(skill, mastery, spell, index, school, castMastery)
 			damageAdd=byMastery(row.dmgAdd, cm)*empowerMult
 		end
 		local mult=F.austSpellScales(skill, school, austeritySpellClass[id])*austerityCheapBoost(spell, skill)
+			*(overload and F.austOverload(skill, row and row.cost and row.cost[4]) or 1)
 		damageAdd=damageAdd*mult
 		diceMax=(diceMin+diceMax)*mult-diceMin
 		diceMin, diceMax, damageAdd = round(diceMin), round(diceMax), round(damageAdd)
@@ -2818,14 +2821,20 @@ local function austeritySpellCosts(pl, a, elementalist, id, personalityReduction
 		a=SplitSkill(pl:GetSkill(const.Skills.Learning))
 		shamanMult=F.shamanSpellCostMult(F.shamanSchoolSum(pl))
 	end
+	--overload (focused Ascension): the normal cost x A less A mana, never below the normal cost
+	--(Formulas.austOverloadCost)
+	local overload=isAscensionFocused(pl)
 	for _, num in ipairs(onlyList(spells, only)) do
 		local _, manaMult=F.austSpellScales(a)
 		local mult=manaMult*austerityCheapBoost(num, a)*shamanMult
+		local overloaded=overload and isFocusSpell(num)
 		for i=1,4 do
 			local cost=spellCost[num][masteryName[i]]
 			local points
 			if elementalist then
 				points=math.ceil((cost+vars.eleStacks[id])*mult*(1+vars.eleStacks[id]*0.075)*personalityReduction)
+			elseif overloaded then
+				points=math.ceil(F.austOverloadCost(cost*mult, a)*personalityReduction)
 			else
 				points=math.ceil(cost*mult*personalityReduction)
 			end
@@ -3043,7 +3052,9 @@ local function ascendFocusCosts(pl, s, m, personalityReduction, only)
 	end
 	for id=first,last do
 		local reserved=rework and ((buffSpell and buffSpell[id]) or (utilitySpell and utilitySpell[id]))
-		if isFocusSpell(id) and not (healingSpells and healingSpells[id]) and not reserved then
+		--damage spells with an Austerity row are priced in austeritySpellCosts (overload factor)
+		if isFocusSpell(id) and not (healingSpells and healingSpells[id]) and not reserved
+				and not (austeritySpellPowers and austeritySpellPowers[id]) then
 			for v=1,4 do
 				local base=spellCost[id][masteryName[v]]
 				if base and base>0 then
@@ -3346,8 +3357,17 @@ function mawBuffCast(pl, index, spellId)
 		if spellId==const.Spells.Immolation and isAscensionFocused(pl) then
 			local s, m=SplitSkill(pl:GetSkill(const.Skills.Learning))
 			local _, fireM=SplitSkill(pl:GetSkill(const.Skills.Fire))
-			local base=spellPowers[spellId].cost[math.max(fireM, 1)]
-			local castCost=math.ceil(MawCore.Formulas.focusMana(base, s, m)*getPersonalityManaCostReduction(pl))
+			local castCost
+			if austeritySpellPowers and austeritySpellPowers[spellId] then
+				--overload on the rules v3 curve: the normal cost times its factor (austeritySpellCosts)
+				local F=MawCore.Formulas
+				local base=spellCost[spellId][masteryName[math.max(fireM, 1)]]
+				local _, manaMult=F.austSpellScales(s)
+				castCost=math.ceil(F.austOverloadCost(base*manaMult*austerityCheapBoost(spellId, s), s)*getPersonalityManaCostReduction(pl))
+			else
+				local base=spellPowers[spellId].cost[math.max(fireM, 1)]
+				castCost=math.ceil(MawCore.Formulas.focusMana(base, s, m)*getPersonalityManaCostReduction(pl))
+			end
 			if castCost>pl:GetFullSP() then
 				Game.ShowStatusText(string.format("Immolation would cost %s mana, more than your maximum", castCost))
 				return
