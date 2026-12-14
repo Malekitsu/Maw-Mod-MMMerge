@@ -6,7 +6,7 @@ local CurrentEffect	= 0
 local SkyStates = {}
 
 local function ResetWeather()
-	CustomUI.ShowSFTAnim()
+	MawCore.WeatherFX.hide()
 end
 
 local function GetWeatherState()
@@ -54,7 +54,7 @@ local function SetWeather(WeatherState, Effect)
 	local Continent = TownPortalControls.GetCurrentSwitch()
 	local WeatherState = WeatherState or GetWeatherState()
 
-	CustomUI.ShowSFTAnim() -- remove weather effect
+	MawCore.WeatherFX.hide() -- remove weather effect
 
 	if Game.IsD3D then
 		if WeatherState > math.floor(#SkyStates[Continent]/3) then
@@ -164,24 +164,35 @@ local function FadeWeatherEffect(Period, StartStep, TargetStep)
 
 	FadeTimer = function()
 		if not Game.ShowWeatherEffects then
-			CustomUI.ShowSFTAnim()
+			MawCore.WeatherFX.hide()
 			RemoveTimer(FadeTimer)
 			return
 		end
 
 		if CurTransp ~= TargetTransp then
 			CurTransp = CurTransp + StepTransp
-			CustomUI.ShowSFTAnim{Transparency = CurTransp}
+			MawCore.WeatherFX.setOpacity(CurTransp/100)
 		else
 			RemoveTimer(FadeTimer)
 			if TargetTransp == 0 then
-				CustomUI.ShowSFTAnim()
+				MawCore.WeatherFX.hide()
 			end
 		end
 	end
 
 	Timer(FadeTimer, Period)
 
+end
+
+local function EffectIntensity()
+	local Continent = TownPortalControls.GetCurrentSwitch()
+	local States = #SkyStates[Continent]
+	local First = math.floor(States/2)
+	local State = mapvars.LastWeatherState
+	if not State or State <= First then
+		return 0.5
+	end
+	return math.min((State - First)/(States - First), 1)
 end
 
 function events.GameInitialized2()
@@ -209,13 +220,10 @@ function events.GameInitialized2()
 		elseif Game.ShowWeatherEffects then
 			if d.ecx == 0 then
 				FadeWeatherEffect(const.Minute/32, 0, Game.SnowOpacity or 70)
-				CustomUI.ShowSFTAnim{SFTGroupName = "Snow",	Transparency = 0, Period = 55,
-					Width = 831, Height = 420, X = -193, Y = -20,
-					Start = 23339, End = 23388}
+				MawCore.WeatherFX.show("Snow", 0, EffectIntensity())
 			elseif d.ecx == 2 then
 				FadeWeatherEffect(const.Minute/32, 0, Game.RainOpacity or 50)
-				CustomUI.ShowSFTAnim{SFTGroupName = "Rain",	Transparency = 0, Period = 55,
-					Width = 831, Height = 420, X = -193, Y = -20}
+				MawCore.WeatherFX.show("Rain", 0, EffectIntensity())
 			end
 		end
 	end)
@@ -236,7 +244,7 @@ function events.GameInitialized2()
 		RemoveTimer(WTimer)
 	end
 	mem.autohook2(0x4287ed, function(d)
-		if CustomUI.SFTAnimActive() then
+		if MawCore.WeatherFX.active() then
 			Timer(WTimer, const.Minute)
 		end
 	end)

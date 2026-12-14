@@ -44,6 +44,7 @@ Load order inside the core is the `MawCore.ModuleOrder` list in
 | `MonsterAttackSpeed.lua` | per-monster attack speed multiplier (`mapvars.MawAttackSpeed`, set via `MawSetMonsterAttackSpeed(mon, mult)`): scales the engine's own progress on `CurrentActionStep` during attack states (animation and hit timing together) and divides the recovery set at each attack start; synced with `mawmapvarsend` |
 | `Damage.lua` | both damage pipelines (`DAMAGE_PIPELINE.md`): `CalcDamageToMonster` (30 stages) and `CalcDamageToPlayer` (8 stages), all legacy handlers as named stages; registered per playthrough by `Scripts/Global/zzzzzMaw_Damage.lua` |
 | `MeleeSchool.lua` | Austerity: the Melee school. Each class line gets the one of Water/Spirit/Dark Magic none of its promotions can learn, shown as "Melee" while selected; four weapon abilities (Hamstring, Lunge, Multishot, Whirlwind) unlocked by mastery, cast through four slots of that school, caught first in `PlayerCastSpell`; stages `melee-school` (after `weapon-recompute`) and `melee-exposed` (player pipeline); Whirlwind hits through `Engine.hitMonsterFromPlayer` |
+| `WeatherFX.lua` | rain and snow as world-space particles drawn in `PostRender` with the engine's depth formula, so terrain, models and sprites hide them; `General/Weather.lua` decides when (`show`/`setOpacity`/`hide`); camera and D3D calls go through `Engine.readOutdoorView`/`Engine.drawBlendedTLTriangles` |
 | `Scheduler.lua` | one `events.Tick`; named tasks at real-time intervals (game-time stays with MMExtension's `Timer`/`RefillTimer`) |
 | `ItemFields.lua` | the item struct registry — the save format, with its two hazards documented |
 | `Tooltip.lua` | item tooltips — ONE `BuildItemInformationBox` handler running 13 named ordered sections, whose bodies (moved verbatim from the legacy files) live in this file |
@@ -80,4 +81,5 @@ print(MawCore.SkillTooltip.describe())
 print(MawCore.TrainerHint.describe())
 print(MawCore.Engine.describe())
 print(MawCore.ItemFields.describe())
+print(MawCore.WeatherFX.describe())
 ```

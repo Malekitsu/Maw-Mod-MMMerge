@@ -147,6 +147,22 @@ Engine.Addr = {
 	DrowningTimerSkip   = 0x49274D,
 	LavaTimerCheck      = 0x49276D,
 	LavaTimerSkip       = 0x492806,
+	OutdoorCameraX      = 0x519438,	-- outdoor camera: set each frame by 0x47978A, read by the sprite projection 0x47A948-0x47ABE3; view rect = clip bounds of 0x4239DC; disassembled 2026-12-14
+	OutdoorCameraY      = 0x51943C,
+	OutdoorCameraZ      = 0x519440,
+	OutdoorCameraPitch  = 0x51944C,
+	OutdoorViewMul      = 0x6F300C,
+	OutdoorSinYaw       = 0x6F3014,
+	OutdoorCosYaw       = 0x6F3018,
+	OutdoorSinPitch     = 0x6F301C,
+	OutdoorCosPitch     = 0x6F3020,
+	ViewRect            = 0xFFDE9C,
+	ViewCenterX         = 0xFFDEB4,
+	ViewCenterY         = 0xFFDEB8,
+	DepthScale          = 0x4E8898,
+	D3DDevice           = 0x38,
+	DirectDraw4         = 0x20,	-- engine texture creation 0x49BA2F: CreateSurface on [renderer+0x20], then QueryInterface with the IID at 0x4EB9C0 (bytes = IID_IDirect3DTexture2), disassembled 2026-12-14
+	D3DTexture2IID      = 0x4EB9C0,
 }
 
 -- Ledger of every binary patch MawCore applies. Nothing in the core may
@@ -667,6 +683,191 @@ function Engine.restorePlayerBuffs(snapshot)
 			mem.copy(pl.SpellBuffs["?ptr"], saved)
 		end
 	end
+end
+
+function Engine.readOutdoorView(view)
+	local A, i4 = Engine.Addr, mem.i4
+	view.camX, view.camY, view.camZ = i4[A.OutdoorCameraX], i4[A.OutdoorCameraY], i4[A.OutdoorCameraZ]
+	view.sinYaw, view.cosYaw = i4[A.OutdoorSinYaw]/0x10000, i4[A.OutdoorCosYaw]/0x10000
+	if i4[A.OutdoorCameraPitch] == 0 then
+		view.sinPitch, view.cosPitch = 0, 1
+	else
+		view.sinPitch, view.cosPitch = i4[A.OutdoorSinPitch]/0x10000, i4[A.OutdoorCosPitch]/0x10000
+	end
+	view.viewMul = i4[A.OutdoorViewMul]
+	view.centerX, view.centerY = i4[A.ViewCenterX], i4[A.ViewCenterY]
+	view.depthScale = mem.r4[A.DepthScale]
+	local po = Game.PatchOptions
+	if po.Present"RenderRectLeft" then
+		view.left, view.top, view.right, view.bottom = po.RenderRectLeft, po.RenderRectTop, po.RenderRectRight, po.RenderRectBottom
+	else
+		local r = A.ViewRect
+		view.left, view.top, view.right, view.bottom = i4[r], i4[r + 4], i4[r + 8], i4[r + 12]
+	end
+	return view
+end
+
+local ffi = require("ffi")
+pcall(ffi.cdef, "typedef struct { float x, y, z, rhw; uint32_t color, specular; float u, v; } MawTLVertex;")
+pcall(ffi.cdef, [[typedef struct {
+	uint32_t size, flags, height, width;
+	int32_t pitch;
+	uint32_t backBufferCount, mipMapCount, alphaBitDepth, reserved, surface;
+	uint32_t colorKeys[8];
+	uint32_t pfSize, pfFlags, pfFourCC, pfBitCount, pfRMask, pfGMask, pfBMask, pfAMask;
+	uint32_t caps, caps2, caps3, caps4, textureStage;
+} MawDDSurfaceDesc2;]])
+
+function Engine.newTLVertices(count)
+	return ffi.new("MawTLVertex[?]", count)
+end
+
+local COM = {QueryInterface = 0x00, Release = 0x08}
+local D3DMethod = {GetRenderState = 0x54, SetRenderState = 0x58, DrawPrimitive = 0x70,
+	GetTexture = 0x94, SetTexture = 0x98, GetTextureStageState = 0x9C, SetTextureStageState = 0xA0}
+local DDMethod = {CreateSurface = 0x18}
+local SurfaceMethod = {Lock = 0x64, Unlock = 0x80}
+local RS = {ZEnable = 7, ShadeMode = 9, ZWriteEnable = 14, AlphaTestEnable = 15, SrcBlend = 19, DestBlend = 20,
+	CullMode = 22, ZFunc = 23, AlphaBlendEnable = 27, FogEnable = 28, ColorKeyEnable = 41}
+local TSS = {ColorOp = 1, ColorArg1 = 2, ColorArg2 = 3, AlphaOp = 4, AlphaArg1 = 5,
+	AddressU = 13, AddressV = 14, MagFilter = 16, MinFilter = 17}
+local GOURAUD, CULL_NONE, CMP_LESSEQUAL = 2, 1, 4
+local BLEND_ONE, BLEND_SRCALPHA, BLEND_INVSRCALPHA = 2, 5, 6
+local OP_SELECTARG1, OP_MODULATE, ARG_DIFFUSE, ARG_TEXTURE = 2, 4, 0, 2
+local ADDRESS_CLAMP, FILTER_LINEAR = 3, 2
+local TRIANGLE_LIST, TL_VERTEX_FVF, DRAW_CLIPPED_UNLIT = 4, 0x1C4, 0x18
+local MAX_PRIMITIVE_VERTICES = 0xFFFF
+local DDSD_TEXTURE, DDPF_RGB, DDSCAPS_TEXTURE, DDSCAPS2_TEXTUREMANAGE, DDLOCK_WAIT = 0x1007, 0x40, 0x1000, 0x10, 0x1
+
+local function renderStates(srcBlend, destBlend)
+	return {
+		{RS.ZEnable, 1}, {RS.ZWriteEnable, 0}, {RS.ZFunc, CMP_LESSEQUAL}, {RS.AlphaTestEnable, 0},
+		{RS.AlphaBlendEnable, 1}, {RS.SrcBlend, srcBlend}, {RS.DestBlend, destBlend},
+		{RS.ShadeMode, GOURAUD}, {RS.CullMode, CULL_NONE}, {RS.FogEnable, 0}, {RS.ColorKeyEnable, 0},
+	}
+end
+local blendedRenderStates = renderStates(BLEND_SRCALPHA, BLEND_INVSRCALPHA)
+local additiveRenderStates = renderStates(BLEND_ONE, BLEND_ONE)
+local untexturedStageStates = {
+	{TSS.ColorOp, OP_SELECTARG1}, {TSS.ColorArg1, ARG_DIFFUSE}, {TSS.AlphaOp, OP_SELECTARG1}, {TSS.AlphaArg1, ARG_DIFFUSE},
+}
+local texturedStageStates = {
+	{TSS.ColorOp, OP_MODULATE}, {TSS.ColorArg1, ARG_TEXTURE}, {TSS.ColorArg2, ARG_DIFFUSE},
+	{TSS.AlphaOp, OP_SELECTARG1}, {TSS.AlphaArg1, ARG_DIFFUSE},
+	{TSS.AddressU, ADDRESS_CLAMP}, {TSS.AddressV, ADDRESS_CLAMP}, {TSS.MagFilter, FILTER_LINEAR}, {TSS.MinFilter, FILTER_LINEAR},
+}
+local outValue = ffi.new("uint32_t[1]")
+local outPtr = tonumber(ffi.cast("uintptr_t", outValue))
+local savedRenderStates, savedStageStates = {}, {}
+
+local function comCall(object, method, ...)
+	return mem.call(mem.u4[mem.u4[object] + method], 0, object, ...)
+end
+
+local function d3dObjects()
+	local renderer = Game.RendererD3D
+	if not renderer or renderer == 0 then
+		return
+	end
+	return renderer, mem.u4[renderer + Engine.Addr.D3DDevice], mem.u4[renderer + Engine.Addr.DirectDraw4]
+end
+
+function Engine.createGrayTexture(width, height, fill)
+	local renderer, device, ddraw = d3dObjects()
+	if not renderer or device == 0 or ddraw == 0 then
+		return
+	end
+	local descSize = ffi.sizeof("MawDDSurfaceDesc2")
+	local descs = ffi.new("MawDDSurfaceDesc2[2]")
+	local desc, lock = descs[0], descs[1]
+	desc.size, desc.flags, desc.width, desc.height = descSize, DDSD_TEXTURE, width, height
+	desc.pfSize, desc.pfFlags, desc.pfBitCount = 32, DDPF_RGB, 16
+	desc.pfRMask, desc.pfGMask, desc.pfBMask = 0xF800, 0x7E0, 0x1F
+	desc.caps, desc.caps2 = DDSCAPS_TEXTURE, DDSCAPS2_TEXTUREMANAGE
+	local descPtr = tonumber(ffi.cast("uintptr_t", descs))
+	if comCall(ddraw, DDMethod.CreateSurface, descPtr, outPtr, 0) ~= 0 then
+		return
+	end
+	local surface = outValue[0]
+	lock.size = descSize
+	if comCall(surface, SurfaceMethod.Lock, 0, descPtr + descSize, DDLOCK_WAIT, 0) ~= 0 then
+		comCall(surface, COM.Release)
+		return
+	end
+	for y = 0, height - 1 do
+		local row = ffi.cast("uint16_t*", lock.surface + y*lock.pitch)
+		for x = 0, width - 1 do
+			local level = math.floor(math.min(math.max(fill(x, y), 0), 1)*31 + 0.5)
+			row[x] = level*0x800 + (level*2 + math.floor(level/31))*0x20 + level
+		end
+	end
+	comCall(surface, SurfaceMethod.Unlock, 0)
+	if comCall(surface, COM.QueryInterface, Engine.Addr.D3DTexture2IID, outPtr) ~= 0 then
+		comCall(surface, COM.Release)
+		return
+	end
+	return {texture = outValue[0], surface = surface, renderer = renderer, device = device}
+end
+
+function Engine.textureAlive(handle)
+	if not handle then
+		return false
+	end
+	local renderer, device = d3dObjects()
+	return renderer == handle.renderer and device == handle.device
+end
+
+local function drawTriangles(vertices, vertexCount, renderList, stageList, texture)
+	local renderer, device = d3dObjects()
+	if vertexCount < 3 or not renderer or device == 0 then
+		return 0
+	end
+	for i, s in ipairs(renderList) do
+		comCall(device, D3DMethod.GetRenderState, s[1], outPtr)
+		savedRenderStates[i] = outValue[0]
+		comCall(device, D3DMethod.SetRenderState, s[1], s[2])
+	end
+	for i, s in ipairs(stageList) do
+		comCall(device, D3DMethod.GetTextureStageState, 0, s[1], outPtr)
+		savedStageStates[i] = outValue[0]
+		comCall(device, D3DMethod.SetTextureStageState, 0, s[1], s[2])
+	end
+	local savedTexture
+	if texture then
+		comCall(device, D3DMethod.GetTexture, 0, outPtr)
+		savedTexture = outValue[0]
+		comCall(device, D3DMethod.SetTexture, 0, texture.texture)
+	end
+	local result = 0
+	local base, stride = tonumber(ffi.cast("uintptr_t", vertices)), ffi.sizeof("MawTLVertex")
+	for first = 0, vertexCount - 1, MAX_PRIMITIVE_VERTICES do
+		local hr = comCall(device, D3DMethod.DrawPrimitive, TRIANGLE_LIST, TL_VERTEX_FVF,
+			base + first*stride, math.min(vertexCount - first, MAX_PRIMITIVE_VERTICES), DRAW_CLIPPED_UNLIT)
+		if hr ~= 0 then
+			result = hr
+		end
+	end
+	if texture then
+		comCall(device, D3DMethod.SetTexture, 0, savedTexture)
+		if savedTexture ~= 0 then
+			comCall(savedTexture, COM.Release)
+		end
+	end
+	for i, s in ipairs(stageList) do
+		comCall(device, D3DMethod.SetTextureStageState, 0, s[1], savedStageStates[i])
+	end
+	for i, s in ipairs(renderList) do
+		comCall(device, D3DMethod.SetRenderState, s[1], savedRenderStates[i])
+	end
+	return result
+end
+
+function Engine.drawBlendedTLTriangles(vertices, vertexCount)
+	return drawTriangles(vertices, vertexCount, blendedRenderStates, untexturedStageStates)
+end
+
+function Engine.drawAdditiveTLTriangles(vertices, vertexCount, texture)
+	return drawTriangles(vertices, vertexCount, additiveRenderStates, texturedStageStates, texture)
 end
 
 function Engine.describe()
