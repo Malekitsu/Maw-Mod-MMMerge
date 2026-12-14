@@ -194,6 +194,14 @@ skillCap={
 	[53]=50,	--Retaliation
 }
 
+--the cap that applies now: Austerity has no Mana Shield cap (efficiency keeps growing, 1 + 0.1 per rank)
+function skillCapFor(skill)
+	if skill==51 and vars and vars.AusterityMode then
+		return nil
+	end
+	return skillCap[skill]
+end
+
 skillEffectCap={
 	buff=50,	--caster skill a buff counts, whatever the school (getBuffSkill)
 	dayBuff=75,	--Day of the Gods, Day of Protection, Hour of Power
@@ -225,7 +233,7 @@ end
 
 function events.GameInitialized2()
 	function events.GetSkill(t)
-		local cap=skillCap[t.Skill]
+		local cap=skillCapFor(t.Skill)
 		if not cap then
 			return
 		end
@@ -334,7 +342,7 @@ local function restoreMasteries(pl, skill)
 end
 
 local function applyCap(pl, t)
-	local cap=skillCap[t.Param]
+	local cap=skillCapFor(t.Param)
 	if not cap then
 		return
 	end
@@ -2289,12 +2297,30 @@ function events.KeyDown(t)
 	if t.Key==const.Keys.M then
 		if Game.CurrentCharScreen==101 and Game.CurrentScreen==7 then
 			vars.manaShield=vars.manaShield or {}
-			if vars.manaShield[Game.CurrentPlayer] then
-				vars.manaShield[Game.CurrentPlayer]=false
-				Game.ShowStatusText("Mana Shield Disabled")
+			local slot=Game.CurrentPlayer
+			local s, m=SplitSkill(Skillz.get(Party[slot], 51))
+			if s<=0 or not vars.AusterityMode then
+				--no skill yet, or outside Austerity: plain on/off as before
+				if vars.manaShield[slot] then
+					vars.manaShield[slot]=false
+					Game.ShowStatusText("Mana Shield Disabled")
+				else
+					vars.manaShield[slot]=true
+					Game.ShowStatusText("Mana Shield Enabled")
+				end
 			else
-				vars.manaShield[Game.CurrentPlayer]=true
-				Game.ShowStatusText("Mana Shield Enabled")
+				--cycle 0%, 25%, 50%... up to the most the mastery allows; the top step is stored
+				--as true so it follows the mastery when it goes up
+				local nxt=manaShieldNextShare(slot, m)
+				local max=manaShieldMaxShare(m)
+				if nxt<=0 then
+					vars.manaShield[slot]=false
+					Game.ShowStatusText("Mana Shield Disabled")
+				else
+					vars.manaShield[slot]=(nxt>=max-0.001) or nxt
+					local lethal=(vars.AusterityMode and m>=4) and " + lethal hits" or ""
+					Game.ShowStatusText("Mana Shield absorbs " .. round(nxt*100) .. "%" .. lethal .. " (max " .. round(max*100) .. "%)")
+				end
 			end
 		end
 	end
@@ -2469,7 +2495,7 @@ function events.GameInitialized2()
 	Skillz.setDesc(manaSkill, 2, "Absorb up to 25% damage")
 	Skillz.setDesc(manaSkill, 3, "Absorb up to 50% damage")
 	Skillz.setDesc(manaSkill, 4, "Absorb up to 75% damage")
-	Skillz.setDesc(manaSkill, 5, "All damage is absorbed by mana")
+	Skillz.setDesc(manaSkill, 5, "All damage is absorbed by mana (Austerity: 75%, and all of a hit that would take you to 0 HP or below)")
 	Skillz.learn_at(manaSkill, 3) --alchemy shop
 end
 

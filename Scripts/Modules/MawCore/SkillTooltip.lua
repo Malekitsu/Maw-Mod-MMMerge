@@ -366,6 +366,19 @@ local function toggleState(name)
 	return StrColor(255, 0, 0, "\nCurrently disabled\n")
 end
 
+--mana shield setting tail: off, or the share absorbed and the most the mastery allows
+local function manaShieldState(pl)
+	toggleState("manaShield") --inits the vars table
+	local _, m = SplitSkill(Skillz.get(pl, 51))
+	local share = manaShieldShare(Game.CurrentPlayer, m)
+	if share <= 0 then
+		return StrColor(255, 0, 0, "\nCurrently disabled\n")
+	end
+	local lethal = (vars.AusterityMode and m >= 4) and ", plus all of a lethal hit" or ""
+	return StrColor(0, 255, 0, "\nCurrently absorbs " .. round(share*100) .. "%" .. lethal
+		.. " (max " .. round(manaShieldMaxShare(m)*100) .. "%)\n")
+end
+
 SkillTooltip.set(50, 1, function(pl)
 	local s = SplitSkill(Skillz.get(pl, 50))
 	local chance = math.min(10 + s, 10 + skillCap[50])
@@ -387,9 +400,15 @@ SkillTooltip.set(51, 1, function(pl)
 	local efficiency = round(manaShieldManaEfficiency(false, s) * 100) / 100
 	return "Mana shield consume mana to reduce damage when an hit would take you below a certain threshold.\n\nIf available, Expert, Master and Grandmaster is learned at skill "
 		.. (vars.insanityMode and "8-20-32" or "6-12-20")
-		.. ".\n\nMastery increase its mana efficience, which stops growing past skill "
-		.. skillCap[51] .. ".\n" .. "Current Damage reduction per Mana: " .. StrColor(178, 255, 255, efficiency) .. "\n\nPress M to enable/disable"
-		.. toggleState("manaShield")
+		.. (vars.AusterityMode
+			and (".\n\nEach point of mana absorbs 1 damage plus 0.1 per skill rank, with no cap"
+				.. ".\nGrandmaster absorbs 75% of each hit, and all of a hit that would take you to 0 HP or below.\n")
+			or (".\n\nMastery increase its mana efficience, which stops growing past skill " .. skillCap[51] .. ".\n"))
+		.. "Current Damage reduction per Mana: " .. StrColor(178, 255, 255, efficiency)
+		.. (vars.AusterityMode
+			and ("\n\nPress M to cycle the share absorbed in 25% steps, from off up to the most your mastery allows"
+				.. manaShieldState(pl))
+			or ("\n\nPress M to enable/disable" .. toggleState("manaShield")))
 end, "mana shield efficiency + toggle state")
 
 SkillTooltip.set(53, 1, function(pl)
