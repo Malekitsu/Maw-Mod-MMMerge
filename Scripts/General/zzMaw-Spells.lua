@@ -2601,6 +2601,45 @@ spellbonusdamage[39] = {["low"]=40, ["high"]=80}
 
 aoespells = {6, 8, 9, 10, 15, 22, 24, 32, 41, 43, 84, 93, 97, 98, 99, 123, 201}
 
+--Austerity: share of spellstrike weapon damage and of spell enchant damage an area spell
+--passes on per hit: the spell's AoE factor from the rules v3 rows (per hit, relative to a
+--single-target spell). Shotgun spells pass 1/sqrt(shots) per projectile, so a full volley
+--into one target passes sqrt(shots). Other area spells keep the old 1/2.5.
+AUSTERITY_AOE_RATE = {
+	[6] = 0.67,		--Fireball
+	[9] = 0.04,		--Meteor Shower, per meteor
+	[10] = 0.2,		--Inferno
+	[22] = 0.04,	--Starburst, per star
+	[41] = 0.67,	--Rock Blast
+	[43] = 0.06,	--Death Blossom, per shard
+	[84] = 0.19,	--Prismatic Light
+	[97] = 0.83,	--Dragon Breath
+	[98] = 0.04,	--Armageddon
+	[99] = 0.06,	--Souldrinker
+	[201] = 0.06,	--Souldrinker (class version)
+}
+AUSTERITY_SHOTGUN_SHOTS = {
+	[15] = {3, 5, 7, 9},	--Sparks
+	[24] = {1, 3, 5, 7},	--Poison Spray
+	[32] = {7, 7, 7, 7},	--Ice Blast shards
+	[93] = {3, 5, 7, 9},	--Shrapmetal
+}
+AUSTERITY_AOE_RATE_DEFAULT = 1/2.5	--Immolation, 123
+
+function austerityAoeRate(spell, mastery)
+	local shots=AUSTERITY_SHOTGUN_SHOTS[spell]
+	if shots then
+		return 1/math.sqrt(shots[math.max(1, math.min(mastery or 4, 4))])
+	end
+	if AUSTERITY_AOE_RATE[spell] then
+		return AUSTERITY_AOE_RATE[spell]
+	end
+	if table.find(aoespells, spell) then
+		return AUSTERITY_AOE_RATE_DEFAULT
+	end
+	return 1
+end
+
 function GetSpellEnchantMult(spell, ascensionSkill, castMastery, pl)
 	local power=spellPowers[spell]
 	if not power then
@@ -2612,7 +2651,7 @@ function GetSpellEnchantMult(spell, ascensionSkill, castMastery, pl)
 		if pl and austerityNewSpellCurve and austerityNewSpellCurve(pl, spell) then
 			slow=MawCore.Formulas.austSlow(ascensionSkill)
 		end
-		return slow/(table.find(aoespells, spell) and 2.5 or 1)
+		return slow*austerityAoeRate(spell, castMastery)
 	end
 	local coefBase, coefScaling=GetSpellMasteryRow(spell, castMastery)
 	return (coefBase+coefScaling)/2
