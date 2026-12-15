@@ -538,6 +538,19 @@ function Formulas.spellManaScale(s, m)
 	return (1 + s*0.125)*1.04^s*(1 - 0.125*m)
 end
 
+--Austerity heals: past Ascension 50 the cost grows 3.5% per rank instead of spellManaScale's
+--own ~5-6%, so chain-cast heals (Power Cure) keep about 5-7% of max HP per second late
+Formulas.austHealCostKnee = 50
+Formulas.austHealCostGrowth = 0.035
+
+function Formulas.healManaScale(s, m)
+	local knee = Formulas.austHealCostKnee
+	if Formulas.austerity() and s > knee then
+		return Formulas.spellManaScale(knee, m)*(1 + Formulas.austHealCostGrowth)^(s - knee)
+	end
+	return Formulas.spellManaScale(s, m)
+end
+
 function Formulas.damageManaScale(a, m)
 	if Formulas.austerity() then
 		return Formulas.spellManaScale(a, m)
