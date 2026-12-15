@@ -2082,7 +2082,7 @@ function events.GameInitialized2()
 	spellPowers =
 		{
 			[2] = {coefBase = 1.5, coefScaling = 0.5, cost = {2, 2, 2, 2}, delay = {100, 95, 90, 85}, },--fire bolt
-			[6] = {coefBase = 0, coefScaling = 0.8, cost = {8, 8, 8, 8}, delay = {120, 110, 100, 90}, },--fireball
+			[6] = {coefBase = 0, coefScaling = 1.2, cost = {8, 8, 8, 8}, delay = {120, 110, 100, 90}, },--fireball
 			[7] = {coefBase = 1, coefScaling = 1, cost = {10, 10, 10, 10}, delay = {100, 100, 100, 100}, },--fire spike
 			[8] = {coefBase = 0, coefScaling = 2, cost = {15, 15, 15, 15}, delay = {120, 120, 120, 120}, },--immolation
 			[9] = {coefBase = 0.1, coefScaling = 0.05, cost = {40, 40, 40, 40}, delay = {200, 200, 200, 180}, },--meteor shower
@@ -2098,7 +2098,7 @@ function events.GameInitialized2()
 			[32] = {coefBase = 0.5, coefScaling = 0.5, cost = {25, 25, 25, 25}, delay = {80, 80, 80, 80}, },--ice blast
 			[37] = {coefBase = 1.3, coefScaling = 0.7, cost = {4, 4, 4, 4}, delay = {110, 100, 90, 80}, },--deadly swarm
 			[39] = {coefBase = 0, coefScaling = 2, cost = {8, 8, 8, 8}, delay = {100, 100, 90, 80}, },--blades
-			[41] = {coefBase = 0.4, coefScaling = 0.4, cost = {15, 15, 15, 15}, delay = {110, 100, 90, 80}, },--rock blast
+			[41] = {coefBase = 0.6, coefScaling = 0.6, cost = {15, 15, 15, 15}, delay = {110, 100, 90, 80}, },--rock blast
 			[43] = {coefBase = 0.15, coefScaling = 0.10, cost = {50, 50, 50, 50}, delay = {180, 180, 180, 160}, },--death blossom
 			[44] = {coefBase = 1, coefScaling = 1, cost = {30, 30, 30, 30}, delay = {90, 90, 90, 90}, },--mass distorsion
 			[52] = {coefBase = 0.6, coefScaling = 0.2, cost = {15, 15, 15, 15}, delay = {100, 100, 100, 100}, },--spirit lash
@@ -2112,7 +2112,7 @@ function events.GameInitialized2()
 			[87] = {coefBase = 1, coefScaling = 1, cost = {50, 50, 50, 50}, delay = {150, 150, 150, 135}, },--sunray
 			[90] = {coefBase = 1.25, coefScaling = 0.75, cost = {15, 15, 15, 15}, delay = {120, 110, 100, 90}, },--toxic cloud
 			[93] = {coefBase = 0, coefScaling = {1, 0.7, 0.6, 0.55}, cost = {30, 30, 30, 30}, delay = {90, 90, 90, 90}, },--shrapmetal
-			[97] = {coefBase = 0, coefScaling = 0.8, cost = {50, 50, 50, 50}, delay = {120, 120, 120, 120}, },--dragon breath
+			[97] = {coefBase = 0, coefScaling = 1.2, cost = {50, 50, 50, 50}, delay = {120, 120, 120, 120}, },--dragon breath
 			[98] = {coefBase = 0.1, coefScaling = 0.02, cost = {55, 55, 55, 55}, delay = {250, 250, 250, 250}, },--armageddon
 			[99] = {coefBase = 0.4, coefScaling = 0.2, cost = {60, 60, 60, 60}, delay = {300, 300, 300, 300}, },--souldrinker
 			[201] = {},--souldrinker, needed for LEECH FIX
