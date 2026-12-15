@@ -307,7 +307,7 @@ local function healFor(pl, spell)
 		cost = math.ceil(round(fCost*getPersonalityManaCostReduction(pl)))
 	else
 		scaling, flat = ascendHealingValues(as, base.Base[m], base.Scaling[m])
-		cost = math.ceil(round(base.Cost[m]*MawCore.Formulas.spellManaScale(as, am)
+		cost = math.ceil(round(base.Cost[m]*MawCore.Formulas.healManaScale(as, am)
 			*getPersonalityManaCostReduction(pl)))
 	end
 	local heal = (flat + scaling*s)*getHealSpellMultiPlier(pl)
