@@ -582,6 +582,9 @@ const.Rarity={
 	Celestial=8,
 }
 
+AUSTERITY_CELESTIAL_DROPS = false	--Austerity: let Celestial items drop too
+AUSTERITY_LEGENDARY_LEVEL = 350	--Austerity: legendaries drop once the party is past this level
+
 rarityUpgradeChance = {
 	[const.Rarity.Celestial]  = 0.002,
 	[const.Rarity.Legendary]  = 0.03,
@@ -650,6 +653,19 @@ function GetEnchantBands(lootTier, difficulty)
 		widths[r]=w/total*100
 	end
 	return widths, 100
+end
+
+--Austerity shop renew: widen the Uncommon..Epic bands by mult (Common keeps its width)
+function BoostEnchantBands(bands, mult)
+	local out, total = {}, 0
+	for r, w in pairs(bands) do
+		if r>=const.Rarity.Uncommon then
+			w=w*mult
+		end
+		out[r]=w
+		total=total+w
+	end
+	return out, total
 end
 
 rarityBandMult={
@@ -779,8 +795,11 @@ function GetRarityMultiplier(lootTier, bossLoot, lootMultiplier)
 	return mult
 end
 
-function RollItemRarity(lootTier, bossLoot, noLegendary, lootMultiplier, isShop)
+function RollItemRarity(lootTier, bossLoot, noLegendary, lootMultiplier, isShop, noCelestial)
 	local mult=GetRarityMultiplier(lootTier, bossLoot, lootMultiplier)
+	if isShop and MawShopRenewBoost then	--Austerity shop renew (refreshItems)
+		mult=mult*MawShopRenewBoost
+	end
 	local result=const.Rarity.Epic
 	for rarity=const.Rarity.Celestial, const.Rarity.Ancient, -1 do
 		local base=rarityUpgradeChance[rarity]
@@ -788,6 +807,8 @@ function RollItemRarity(lootTier, bossLoot, noLegendary, lootMultiplier, isShop)
 			local borrow=shopRarityRedirect[rarity]
 			base=borrow and rarityUpgradeChance[borrow] or 0
 		elseif noLegendary and rarity>=const.Rarity.Legendary then
+			base=0
+		elseif noCelestial and rarity>=const.Rarity.Celestial then
 			base=0
 		end
 		if base>0 then
@@ -812,6 +833,7 @@ function RollItemRarity(lootTier, bossLoot, noLegendary, lootMultiplier, isShop)
 	for rarity, field in pairs(rarityPityField) do
 		local blocked=(isShop and not shopRarityRedirect[rarity])
 			or (noLegendary and rarity>=const.Rarity.Legendary)
+			or (noCelestial and rarity>=const.Rarity.Celestial)
 		if rarity>result and not blocked then
 			vars[field]=(vars[field] or 0)+mult
 		end
@@ -1184,6 +1206,9 @@ function events.ItemGenerated(t)
 		local dropLevel
 		if isShop then
 			dropLevel=getTotalLevel()*SHOP_LEVEL_SHARE
+			if MawShopRenewBoost then	--Austerity shop renew (refreshItems)
+				dropLevel=dropLevel*MawShopRenewBoost
+			end
 		else
 			dropLevel=drop.monsterLevel or MawMapDropLevel()
 		end
@@ -1219,6 +1244,9 @@ function events.ItemGenerated(t)
 		end
 		--one roll walks the normalised band widths, best first
 		local bands, bandTotal=GetEnchantBands(lootTier)
+		if isShop and MawShopRenewBoost then	--Austerity shop renew: Uncommon..Epic odds x boost
+			bands, bandTotal=BoostEnchantBands(bands, MawShopRenewBoost)
+		end
 		local roll=math.random()
 		if drop.boss then
 			roll=roll/BOSS_ROLL_DIVISOR --this makes higher tier bosses to always drop an epic
@@ -1233,9 +1261,12 @@ function events.ItemGenerated(t)
 				break
 			end
 		end
-		local noLegendary=vars.AusterityMode or isShop
+		--Austerity drops legendaries too once the party (total level) is past
+		--AUSTERITY_LEGENDARY_LEVEL; Celestial stays off there unless AUSTERITY_CELESTIAL_DROPS
+		local noLegendary=isShop or (vars.AusterityMode and getTotalLevel()<=AUSTERITY_LEGENDARY_LEVEL)
+		local noCelestial=vars.AusterityMode and not AUSTERITY_CELESTIAL_DROPS
 		if rarity==const.Rarity.Epic then
-			rarity=RollItemRarity(lootTier, drop.boss, noLegendary, drop.multiplier, isShop)
+			rarity=RollItemRarity(lootTier, drop.boss, noLegendary, drop.multiplier, isShop, noCelestial)
 		end
 		if drop.omnipotent then
 			rarity=const.Rarity.Celestial
@@ -2056,7 +2087,8 @@ function getItemValue(it, lootFilter)
 		if HasLegendaryAffix(it) then
 			value=value*2.5
 		end
-		if Game.HouseScreen==2 or Game.HouseScreen==95 then
+		--Austerity prices buying from the item's normal value (zzzzzzMaw_ShopPrices.lua)
+		if (Game.HouseScreen==2 or Game.HouseScreen==95) and not vars.AusterityMode then
 			count=0
 			if it.Bonus>0 then
 				count=count+1
@@ -2077,6 +2109,10 @@ function getItemValue(it, lootFilter)
 			end
 		else
 			value=value*0.4
+			--Austerity: the loot filter pays what a shop pays with no Merchant
+			if lootFilter and vars.AusterityMode then
+				value=value^(MawShopPrices and MawShopPrices.SELL_POWER or 0.85)
+			end
 		end	
 		if value>200000  then
 			value=round(value/1000)*1000
@@ -3250,7 +3286,12 @@ local function addSlotAttackRows(pl, tab)
 			local s,m = SplitSkill(pl:GetSkill(skill))
 
 			if skillAttack[skill] and skillAttack[skill][m] then
-				local bonus=skillAttack[skill][m]*s
+				local row=skillAttack[skill]
+				--Austerity bow: its own attack row (Formulas.austerityBowAttack)
+				if skill==const.Skills.Bow and vars.AusterityMode then
+					row=MawCore.Formulas.austerityBowAttack
+				end
+				local bonus=row[m]*s
 				if i~=2 then
 					meleeAttack=math.max(meleeAttack, bonus)
 				else
@@ -4036,9 +4077,15 @@ function events.KeyDown(t)
 end
 
 shopArmors={31,32,33,34,5}
+--Austerity: each paid renew multiplies the shop's item level and its Uncommon..Epic and
+--Ancient/Primordial odds by this, compounding; the count is per shop and resets when the
+--shop restocks on its own (ShopItemsGenerated). The renew price is divided by the
+--party's Merchant factor (zzzzzzMaw_ShopPrices.lua).
+SHOP_RENEW_STEP = 1.2
 function refreshItems()
 	id=Game:GetCurrentHouse()
 	if id==nil or id>=110 then return end
+	local house=id
 	if isRedone then
 		if id>35 then
 			id=id+2
@@ -4063,6 +4110,9 @@ function refreshItems()
 	strength=math.min(strength,5)
 	partyLevel1=GetTier(partyLevel)
 	cost=(partyLevel1+strength)^2*250
+	if vars.AusterityMode and MawShopPrices then
+		cost=math.max(1, round(cost/MawShopPrices.merchantFactor()))
+	end
 	if cost>Party.Gold then
 		return
 	else
@@ -4072,28 +4122,49 @@ function refreshItems()
 	if not vars.shopType[id] then
 		mawStoreShop()
 	end
+	local boost
+	if vars.AusterityMode then
+		vars.shopRenews=vars.shopRenews or {}
+		local n=(vars.shopRenews[house] or 0)+1
+		vars.shopRenews[house]=n
+		boost=SHOP_RENEW_STEP^n
+	end
 	
-	for i=0,11 do
-		if math.random(1,18)<currentLevel%18 then
-			strength=math.min(strength+1,5)
-		end
-		if h[i].Number~=0 then
-			itemType= h[i]:T().EquipStat
-			if itemType==3 or itemType==4 then
-				it=math.random(1,#shopArmors)
-				h[i]:Randomize(strength, shopArmors[it])
-			else
-				rnd=math.random(1,#vars.shopType[id])
-				h[i]:Randomize(strength, vars.shopType[id][rnd])
+	MawShopRenewBoost=boost
+	local ok, err=pcall(function()
+		for i=0,11 do
+			if math.random(1,18)<currentLevel%18 then
+				strength=math.min(strength+1,5)
 			end
-			h[i].Identified = true
-			Game.GuildItemIconPtr[i] = Game.IconsLod:LoadBitmapPtr(h[i]:T().Picture)
+			if h[i].Number~=0 then
+				itemType= h[i]:T().EquipStat
+				if itemType==3 or itemType==4 then
+					it=math.random(1,#shopArmors)
+					h[i]:Randomize(strength, shopArmors[it])
+				else
+					rnd=math.random(1,#vars.shopType[id])
+					h[i]:Randomize(strength, vars.shopType[id][rnd])
+				end
+				h[i].Identified = true
+				Game.GuildItemIconPtr[i] = Game.IconsLod:LoadBitmapPtr(h[i]:T().Picture)
+			end
 		end
+	end)
+	MawShopRenewBoost=nil
+	if not ok then
+		error(err, 0)
+	end
+	if boost then
+		Game.ShowStatusText(string.format("Shop renewed for %d gold: item level and rarity odds x%.2f", cost, boost))
 	end
 end
 
 --get house info and fix broken prices
 function events.ShopItemsGenerated(t)
+	--a restock on its own ends the Austerity renew boost for this shop
+	if vars.shopRenews then
+		vars.shopRenews[t.House]=nil
+	end
 	mawStoreShop()
 end
 

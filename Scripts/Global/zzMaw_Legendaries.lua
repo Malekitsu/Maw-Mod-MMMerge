@@ -61,6 +61,36 @@ end
 -- Define thresholds and damage multipliers based on skill level
 manaShieldAbsorb = {0.25, 0.5, 0.75, 1, [0]=0}
 
+--the most a mastery lets the shield absorb (Austerity Grandmaster: 75%, plus lethal hits whole)
+function manaShieldMaxShare(m)
+	if vars and vars.AusterityMode and m>=4 then
+		return manaShieldAbsorb[3]
+	end
+	return manaShieldAbsorb[m] or 0
+end
+
+--the share a party slot absorbs now. vars.manaShield[slot]: true = the most the mastery
+--allows (the old "enabled"), false = off, a number = the share picked with M, capped by mastery
+function manaShieldShare(slot, m)
+	local set=vars and vars.manaShield and vars.manaShield[slot]
+	local max=manaShieldMaxShare(m)
+	if set==true then
+		return max
+	elseif type(set)=="number" then
+		return math.min(set, max)
+	end
+	return 0
+end
+
+--M on the skills page: next setting up in 25% steps, wrapping from the most allowed to off
+function manaShieldNextShare(slot, m)
+	local nxt=manaShieldShare(slot, m)+0.25
+	if nxt>manaShieldMaxShare(m)+0.001 then
+		return 0
+	end
+	return nxt
+end
+
 function calcManaShield(pl, damage)
 	-- Get the player and their skill levels
 	local s, m = SplitSkill(Skillz.get(pl, 51))
@@ -74,14 +104,23 @@ function calcManaShield(pl, damage)
 	end
 
 	-- Check if the Mana Shield is active for this player
-	if s > 0 and vars.manaShield and vars.manaShield[slot] then
+	local share = s > 0 and manaShieldShare(slot, m) or 0
+	if share > 0 then
 		local currentHP = pl.HP
 		local totalHP = pl:GetFullHP()
 		local mana = pl.SP
 
 		-- Calculate mana efficiency based on skill and mastery levels
 		local manaEfficiency = manaShieldManaEfficiency(false, s)
-		local absorbDamage=damage*manaShieldAbsorb[m]
+		local absorbShare=share
+		--Austerity Grandmaster: at most 75%, so heals have something to work on,
+		--but a hit that would take you to 0 HP or below is absorbed whole
+		if vars.AusterityMode and m>=4 then
+			if currentHP-damage*(1-absorbShare)<=0 then
+				absorbShare=1
+			end
+		end
+		local absorbDamage=damage*absorbShare
 		local manaCost = round(absorbDamage/manaEfficiency)
 		absorbDamage = math.min(absorbDamage,(mana*manaEfficiency))
 		damage = round(damage - absorbDamage)
@@ -93,6 +132,10 @@ end
 function manaShieldManaEfficiency(pl, skill)
 	if pl then
 		skill=SplitSkill(Skillz.get(pl, 51))
+	end
+	--Austerity: 1 damage per mana plus 0.1 per rank, no cap
+	if vars and vars.AusterityMode then
+		return 1 + 0.1*skill
 	end
 	--the cap is the skillCap row in zzMAW-Skills, so training and efficiency stop together
 	skill = math.min(skill, skillCap[51])

@@ -52,6 +52,50 @@ Formulas.soloCoverDamageTaken = 0.5
 
 Formulas.carnageDamageMult = 0.4
 
+-- Austerity bow (Dec 2026): attack and recovery per Bow skill point by mastery (other modes
+-- keep the skillAttack / skillRecovery rows in zzMAW-Skills), and from Master on each of the
+-- two arrows does 25% less, weapon and enchants alike.
+Formulas.austerityBowAttack = {[0] = 0, 2, 3, 3, 4}
+Formulas.austerityBowRecovery = {[0] = 0, 1, 2, 2, 3}
+Formulas.austerityDoubleArrowMult = 0.75
+
+-- Austerity: monster area and spray spells (Dec 2026). Their damage multiplier replaces the
+-- monsterSpellMultiplierList one (which cut them for hitting several characters), and
+-- Perception reduces what each character takes: x (1 - 0/25/40/50% by mastery) / (1 + 1% per rank).
+Formulas.perceptionAoeReduction = {[0] = 0, 0, 0.25, 0.4, 0.5}
+local aoeSpellMult
+function Formulas.austerityAoeSpellMult(spell)
+	if not aoeSpellMult then
+		local S = const.Spells
+		aoeSpellMult = {
+			[S.Fireball] = 1, [S.DragonBreath] = 1, [S.RockBlast] = 1, [S.SpiritLash] = 1,
+			[S.Sparks] = 1, [S.PoisonSpray] = 1, [S.IceBlast] = 1,
+			[S.MeteorShower] = 0.5, [S.Shrapmetal] = 0.5,
+		}
+	end
+	return aoeSpellMult[spell]
+end
+
+function Formulas.perceptionAoeMult(pl)
+	if not pl then
+		return 1
+	end
+	local s, m = SplitSkill(pl:GetSkill(const.Skills.Perception))
+	if s <= 0 then
+		return 1
+	end
+	return (1 - (Formulas.perceptionAoeReduction[m] or 0))/(1 + 0.01*s)
+end
+
+-- a monster spell's multiplier on this character in Austerity; nil when it isn't an area spell
+function Formulas.austerityMonsterSpellMult(spell, pl)
+	local base = Formulas.austerity() and Formulas.austerityAoeSpellMult(spell)
+	if not base then
+		return nil
+	end
+	return base*Formulas.perceptionAoeMult(pl)
+end
+
 Formulas.trapAllDamageMult = 0.5
 
 -- Retaliation damage per stack, before the monster's resistance: melee power
@@ -319,6 +363,114 @@ function Formulas.spellCheapBoost(a, cost)
 		return 1
 	end
 	return R/((R - 1)/(1 + A.boostRate*a) + 1)
+end
+
+-- Austerity spell curve (Dec 2026, rules v3). a = Ascension, s = trained level of the spell's own
+-- school. Dice are still rolled once per point of school (items included), as in the old game.
+--   growth G(a) = growth^a up to breakRank, then growth^breakRank x (1 + (growth - 1) x (a - breakRank))
+--   mana   M(a) = manaGrowth^a, same break
+--   slow        = 1 + slowPerRank x a: recovery, damage and mana all take it, so per second it is
+--                 neutral and only makes casts bigger and slower (zzMaw-Stats getSpellDelay)
+--   damage = table row x k x G(a) x slow x type modifier x B (the base and the average die alike;
+--            the low end of the die stays put and the top takes the scaling)
+--   mana   = table cost x manaK x M(a) x slow x B (no mastery term, no school term)
+--   B      = cheap-spell boost (austCheapBoost), the same on damage and mana
+--   type modifier (austeritySpellClass in zzMaw-Spells.lua):
+--     base spells      min(baseCap, a/s)^baseExp          below 1 when the school is higher
+--     dice spells      1 + dicePerRank x (s - a)          below 1 when Ascension is higher
+--     balanced spells  max(1, min(balancedCap, a/s))^balancedExp
+-- k and manaK put an even build's Incinerate (29 + 1d18) at about 2/3 of the melee model's damage
+-- per recovery, chain-casting it on about half of Meditation regen. Heals, control spells, focused
+-- Ascension and the old-curve classes (dragons, Death Knights, Assassins) keep their own curves.
+Formulas.austSpell = {
+	k = 0.82, manaK = 0.35, growth = 1.035, manaGrowth = 1.05, breakRank = 60, slowPerRank = 0.01,
+	baseCap = 3, baseExp = 0.5, balancedCap = 2, balancedExp = 0.5, dicePerRank = 0.005,
+	boostRefCost = 30, boostRefDelay = 90, boostCostExp = 0.55, boostRate = 0.10,
+	overloadAscDiv = 2, overloadCostAscDiv = 5, overloadExpBase = 0.5, overloadCostDiv = 100,
+	overloadExpFloor = 0.2, overloadFlat = 1,
+}
+
+local function austCurve(rate, a)
+	local b = Formulas.austSpell.breakRank
+	if a <= b then
+		return rate^a
+	end
+	return rate^b*(1 + (rate - 1)*(a - b))
+end
+
+Formulas.austCurve = austCurve	--growth to rank a: rate^a up to breakRank, then linear
+
+function Formulas.austSlow(a)
+	return 1 + Formulas.austSpell.slowPerRank*math.max(a or 0, 0)
+end
+
+-- the split modifier on damage for a spell of class kind ("base", "dice", "balanced")
+function Formulas.austTypeMult(kind, a, s)
+	local P = Formulas.austSpell
+	a = math.max(a or 0, 1)	--at least one rank, so a base spell never rounds to nothing
+	s = math.max(s or a, 0)
+	if kind == "base" then
+		return math.min(P.baseCap, s > 0 and a/s or P.baseCap)^P.baseExp
+	elseif kind == "dice" then
+		return math.max(0, 1 + P.dicePerRank*(s - a))
+	elseif kind == "balanced" then
+		return math.max(1, math.min(P.balancedCap, s > 0 and a/s or P.balancedCap))^P.balancedExp
+	end
+	return 1
+end
+
+-- Cheap-spell boost: damage AND mana cost x B, so a cheap spell keeps its damage per mana and
+-- gains damage per recovery. R is how far the spell's GM cost and recovery sit below the
+-- reference spell (Incinerate: 30 mana, recovery 90) on the table's cost^0.7 curve, by the trade
+-- rule "damage per recovery x sqrt(damage per mana) is worth the same":
+--   R = (boostRefCost/cost)^0.55 x (boostRefDelay/delay)^0.5, at least 1
+-- Ascension closes the gap: B = R/((R - 1)/(1 + boostRate x a) + 1). The gap left is halved at
+-- Ascension 10 and never quite closes. Spells at 30 mana or more get no boost.
+function Formulas.austCheapBoost(a, cost, delay)
+	local P = Formulas.austSpell
+	if not cost or cost <= 0 then
+		return 1
+	end
+	local R = (P.boostRefCost/cost)^P.boostCostExp*(P.boostRefDelay/(delay or P.boostRefDelay))^0.5
+	if R <= 1 then
+		return 1
+	end
+	return R/((R - 1)/(1 + P.boostRate*math.max(a or 0, 0)) + 1)
+end
+
+-- Overload (focused Ascension: trained Ascension above trained Meditation) on the rules v3 curve:
+-- the normal v3 cast (split modifier and cheap-spell boost included) with
+--   damage    x D^e, D = 1 + Ascension/overloadAscDiv,
+--             e = max(overloadExpFloor, overloadExpBase - GM cost/overloadCostDiv)
+--   mana cost x C, C = 1 + Ascension/overloadCostAscDiv, less overloadFlat x C mana, never below
+--             the normal cost (austOverloadCost)
+-- Damage grows faster than cost, so cheap spells come out well ahead of a normal cast (more burst
+-- and, while regen keeps up, more sustained damage) and 25-30 mana spells a little behind.
+-- Cast time and enchants are those of the normal cast. Heals and the other spells keep the
+-- focus curves further down. Returns the damage and the cost multiplier.
+function Formulas.austOverload(a, cost)
+	local P = Formulas.austSpell
+	a = math.max(a or 0, 0)
+	local D = 1 + a/P.overloadAscDiv
+	local e = math.max(P.overloadExpFloor, P.overloadExpBase - (cost or 0)/P.overloadCostDiv)
+	return D^e, 1 + a/P.overloadCostAscDiv
+end
+
+-- overload mana cost from a spell's normal cost (before Personality): x C, less overloadFlat x C
+-- mana (a flat discount that matters for cheap spells at low Ascension), never below the normal cost
+function Formulas.austOverloadCost(normal, a)
+	local _, A = Formulas.austOverload(a)
+	return math.max(normal, (normal - Formulas.austSpell.overloadFlat)*A)
+end
+
+-- multipliers for the table row's damage (base and average die) and for its mana cost
+-- (before Personality and the cheap-spell boost)
+function Formulas.austSpellScales(a, s, kind)
+	local P = Formulas.austSpell
+	a = math.max(a or 0, 0)
+	local slow = Formulas.austSlow(a)
+	return P.k*austCurve(P.growth, a)*slow*Formulas.austTypeMult(kind, a, s),
+		P.manaK*austCurve(P.manaGrowth, a)*slow
 end
 
 -- Focused Ascension: a character whose TRAINED Ascension is above their TRAINED

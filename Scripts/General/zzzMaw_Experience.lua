@@ -153,6 +153,18 @@ end
 ----------------------------------------------------
 --Kill experience
 ----------------------------------------------------
+--Level gap factor on monster experience: the HP of this monster over the HP of a
+--monster at the player's level. Austerity squares it past level 350, both ways
+--(less for monsters below you, more for monsters above, capped per kill as before).
+--The monster tooltip (zzMaw_MonsterTooltip) shows experience through this too.
+AUSTERITY_XP_SQUARE_LEVEL = 350
+function MawExpLevelFactor(healthRateo, playerLevel)
+	if vars and vars.AusterityMode and playerLevel>AUSTERITY_XP_SQUARE_LEVEL then
+		return healthRateo^2
+	end
+	return healthRateo
+end
+
 function events.MonsterKillExp(t)
 
 	--online handled in maw-multiplayer file
@@ -205,7 +217,7 @@ function events.MonsterKillExp(t)
 	for i=0, Party.High do
 		if Party[i].Dead==0 and Party[i].Eradicated==0 then
 			local playerLevel=math.min(calcLevel(Party[i].Experience),partyLvl)
-			local healthRateo=monHealth/getMonsterHealth(false,playerLevel)
+			local healthRateo=MawExpLevelFactor(monHealth/getMonsterHealth(false,playerLevel), playerLevel)
 			local mult=healthRateo --*damageRateo
 						
 			local experienceAwarded=experience*healthRateo

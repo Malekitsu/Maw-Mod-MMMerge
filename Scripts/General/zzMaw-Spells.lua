@@ -1703,6 +1703,51 @@ function events.GameInitialized2()
 	end
 end
 
+--spells that need a monster target: with no target in the cast, the engine takes the closest
+--monster in view (mm8.exe 0x42dc0f, 5120 range) or the one under the mouse; when there is none,
+--it still spent the mana but set no recovery, so a held quick-cast key drained the mana in a
+--blink. Now such a cast fails ("No target"), takes the spell's normal recovery like any other
+--action, and spends no mana. Casts that find a target are unchanged.
+monsterTargetSpells={
+	[const.Spells.Implosion]=true,
+}
+local FIND_CLOSEST_TARGET, SPELL_TARGETING = 0x42dc0f, 0x51d8f0
+local UNDEAD_ONLY_SPELLS = {[48]=true, [79]=true, [94]=true}	--the engine's own undead-only search
+
+local function liveMonster(id)
+	if not id or id<0 or id>Map.Monsters.High then
+		return false
+	end
+	local mon=Map.Monsters[id]
+	local ai=const.AIState
+	return mon.HP>0 and mon.AIState~=ai.Dead and mon.AIState~=ai.Removed
+end
+
+local function castHasTarget(t)
+	local monsterKind=const.ObjectRefKind.Monster
+	if t.TargetKind~=const.ObjectRefKind.Nothing then
+		return t.TargetKind==monsterKind and liveMonster(t.TargetId)
+	end
+	local pid=mem.call(FIND_CLOSEST_TARGET, 1, SPELL_TARGETING, 0x1400, 1, UNDEAD_ONLY_SPELLS[t.SpellId] and 1 or 0)
+	if pid%8==monsterKind and liveMonster(math.floor(pid/8)) then
+		return true
+	end
+	local mouse=Mouse:GetTarget()
+	return mouse~=nil and mouse.Kind==monsterKind and liveMonster(mouse.Index)
+end
+
+function events.PlayerCastSpell(t)
+	if t.Handled or t.RemoteData or not monsterTargetSpells[t.SpellId] then
+		return
+	end
+	if castHasTarget(t) then
+		return
+	end
+	t.Handled=true
+	Game.ShowStatusText("No target for " .. Game.SpellsTxt[t.SpellId].Name)
+	t.Player:SetRecoveryDelay(getSpellDelay(t.Player, t.SpellId))
+end
+
 --entry 2: the vanilla quick-cast keys -- Action 25, Param 0 = QuickSpell,
 --Param 1 = AttackSpell (same decode as the auto-target-heal handler)
 function events.Action(t)
@@ -2121,27 +2166,117 @@ function events.GameInitialized2()
 			[200] = {},--lifedrain, needed for LEECH FIX
 			[123] = {coefBase = 0.8, coefScaling = 0.8, cost = {25, 40, 50, 60}, delay = {100, 100, 90, 90}, },--special scaling, calculate in zzClasses
 		}
+	--Austerity keeps the old table's mana costs and recovery; its base and dice are the Dec 2026
+	--rules v3 rows (Formulas.austSpellScales): v = cost^0.7 x GM recovery/100 x a per-spell factor,
+	--base = 3v, die 1-(2v-1), with a few rows set by hand. dmgAdd/diceMax may be per-mastery lists.
+	--Every other mode uses the coefficient table above. Which one is live is decided per save,
+	--so applySpellPowers() runs again on every map load.
+	austeritySpellPowers =
+		{
+			[2] = {dmgAdd = 4, diceMin = 1, diceMax = 2, cost = {2, 2, 2, 2}, delay = {110, 110, 100, 90}, },--fire bolt
+			[6] = {dmgAdd = 7, diceMin = 1, diceMax = 4, cost = {8, 8, 8, 8}, delay = {100, 100, 90, 80}, },--fireball
+			[7] = {dmgAdd = 15, diceMin = 1, diceMax = 9, cost = {10, 10, 10, 10}, delay = {100, 100, 100, 100}, },--fire spike (same at every mastery; mastery allows more spikes)
+			[8] = {dmgAdd = 42, diceMin = 1, diceMax = 27, cost = {15, 15, 15, 15}, delay = {120, 120, 120, 120}, },--immolation
+			[9] = {dmgAdd = 3, diceMin = 1, diceMax = 1, cost = {40, 40, 40, 40}, delay = {200, 200, 200, 180}, },--meteor shower
+			[10] = {dmgAdd = 9, diceMin = 1, diceMax = 5, cost = {50, 50, 50, 50}, delay = {100, 100, 100, 90}, },--inferno
+			[11] = {dmgAdd = 29, diceMin = 1, diceMax = 18, cost = {30, 30, 30, 30}, delay = {90, 90, 90, 90}, },--incinerate
+			[15] = {dmgAdd = {5, 6, 5, 5}, diceMin = 1, diceMax = {2, 3, 2, 2}, cost = {4, 8, 10, 12}, delay = {110, 100, 90, 80}, },--sparks (per spark; 3/5/7/9 sparks)
+			[18] = {dmgAdd = 15, diceMin = 1, diceMax = 9, cost = {10, 10, 15, 20}, delay = {100, 100, 100, 100}, },--chain lightning (chained hits take the monster density AoE multiplier)
+			[20] = {dmgAdd = 22, diceMin = 1, diceMax = 14, cost = {20, 20, 20, 20}, delay = {100, 100, 100, 90}, },--implosion
+			[22] = {dmgAdd = 3, diceMin = 1, diceMax = 1, cost = {60, 60, 60, 60}, delay = {140, 140, 140, 140}, },--starburst
+			[24] = {dmgAdd = 4, diceMin = 1, diceMax = 2, cost = {2, 4, 6, 8}, delay = {110, 100, 90, 70}, },--poison spray (per shot; 1/3/5/7 shots)
+			[26] = {dmgAdd = 6, diceMin = 1, diceMax = 3, cost = {4, 4, 4, 4}, delay = {110, 100, 90, 80}, },--ice bolt
+			[29] = {dmgAdd = 12, diceMin = 1, diceMax = 7, cost = {10, 10, 10, 10}, delay = {100, 100, 90, 80}, },--acid burst
+			[32] = {dmgAdd = 6, diceMin = 1, diceMax = 6, cost = {25, 25, 25, 25}, delay = {80, 80, 80, 80}, },--ice blast (old row)
+			[37] = {dmgAdd = 6, diceMin = 1, diceMax = 3, cost = {4, 4, 4, 4}, delay = {110, 100, 90, 80}, },--deadly swarm
+			[39] = {dmgAdd = 10, diceMin = 1, diceMax = 6, cost = {8, 8, 8, 8}, delay = {100, 100, 90, 80}, },--blades
+			[41] = {dmgAdd = 11, diceMin = 1, diceMax = 6, cost = {15, 15, 15, 15}, delay = {90, 90, 90, 80}, },--rock blast
+			[43] = {dmgAdd = 4, diceMin = 1, diceMax = 2, cost = {50, 50, 50, 50}, delay = {180, 180, 180, 160}, },--death blossom
+			[44] = {dmgAdd = 15, diceMin = 0.5, diceMax = 0.5, cost = {30, 30, 30, 30}, delay = {90, 90, 90, 90}, },--mass distorsion (% of HP, MawSpellDamage)
+			[52] = {dmgAdd = 30, diceMin = 1, diceMax = 19, cost = {15, 15, 15, 15}, delay = {100, 100, 100, 100}, },--spirit lash
+			[59] = {dmgAdd = 11, diceMin = 1, diceMax = 6, cost = {4, 4, 4, 4}, delay = {120, 110, 100, 90}, },--mind blast
+			[65] = {dmgAdd = 43, diceMin = 1, diceMax = 28, cost = {25, 25, 25, 25}, delay = {110, 110, 110, 100}, },--psychic shock
+			[70] = {dmgAdd = 4, diceMin = 1, diceMax = 4, cost = {4, 4, 4, 4}, delay = {110, 100, 90, 80}, },--harm (old row)
+			[76] = {dmgAdd = 20, diceMin = 1, diceMax = 10, cost = {25, 25, 25, 25}, delay = {110, 110, 110, 100}, },--flying fist (old row)
+			[78] = {dmgAdd = 7, diceMin = 1, diceMax = 4, cost = {5, 5, 5, 5}, delay = {110, 100, 90, 80}, },--light bolt
+			[79] = {dmgAdd = 64, diceMin = 1, diceMax = 42, cost = {50, 50, 50, 50}, delay = {120, 110, 100, 90}, },--destroy undead
+			[84] = {dmgAdd = 11, diceMin = 1, diceMax = 7, cost = {70, 70, 70, 70}, delay = {135, 135, 120, 100}, },--prismatic light
+			[87] = {dmgAdd = 63, diceMin = 1, diceMax = 41, cost = {50, 50, 50, 50}, delay = {150, 150, 150, 135}, },--sunray
+			[90] = {dmgAdd = 14, diceMin = 1, diceMax = 9, cost = {15, 15, 15, 15}, delay = {120, 110, 100, 90}, },--toxic cloud
+			[93] = {dmgAdd = 10, diceMin = 1, diceMax = 6, cost = {10, 20, 30, 40}, delay = {90, 90, 80, 70}, },--shrapmetal (per fragment; 3/5/7/9 fragments)
+			[97] = {dmgAdd = 33, diceMin = 1, diceMax = 22, cost = {50, 50, 50, 50}, delay = {120, 120, 120, 100}, },--dragon breath
+			[98] = {dmgAdd = 5, diceMin = 1, diceMax = 2, cost = {55, 55, 55, 55}, delay = {250, 250, 250, 250}, },--armageddon
+			[99] = {dmgAdd = 10, diceMin = 1, diceMax = 5, cost = {60, 60, 60, 60}, delay = {300, 300, 300, 300}, },--souldrinker
+			[201] = {dmgAdd = 10, diceMin = 1, diceMax = 5, },--souldrinker, needed for LEECH FIX
+			[103] = {dmgAdd = 42, diceMin = 1, diceMax = 27, cost = {20, 20, 20, 20}, delay = {120, 120, 120, 120}, },--darkfire bolt
+			[111] = {dmgAdd = {10, 10, 27, 50}, diceMin = 1, diceMax = {6, 6, 17, 32}, cost = {5, 5, 10, 15}, delay = {100, 100, 100, 100}, },--lifedrain (per mastery)
+			[200] = {dmgAdd = {10, 10, 27, 50}, diceMin = 1, diceMax = {6, 6, 17, 32}, },--lifedrain, needed for LEECH FIX
+			[123] = {dmgAdd = 0, diceMin = 1, diceMax = 25, cost = {25, 40, 50, 60}, delay = {100, 100, 90, 90}, },--special scaling, calculate in zzClasses
+		}
+	applySpellPowers()
+end
+
+--Austerity rules v3: which split modifier each damage spell takes (Formulas.austTypeMult).
+--From the old table's shape: base at least 3 average dice is "base", under 1 is "dice".
+austeritySpellClass={
+	[2]="base", [10]="base", [20]="base", [22]="base", [59]="base", [76]="base", [78]="base",
+	[84]="base", [90]="base", [98]="base", [99]="base", [201]="base", [103]="base", [44]="base",
+	[6]="dice", [7]="dice", [8]="dice", [15]="dice", [29]="dice", [93]="dice", [97]="dice",
+	[111]="dice", [200]="dice",
+	[9]="balanced", [11]="balanced", [18]="balanced", [24]="balanced", [26]="balanced",
+	[32]="balanced", [37]="balanced", [39]="balanced", [41]="balanced", [43]="balanced",
+	[52]="balanced", [65]="balanced", [70]="balanced", [79]="balanced", [87]="balanced",
+}
+
+local appliedAusterity
+--entries without numbers of their own: they borrow the spell they copy (the leech fix)
+local leechSource={[200]=111, [201]=99}
+--puts the live table in place: base, dice, mana cost and recovery of every damage spell
+function applySpellPowers()
 	local F=MawCore.Formulas
+	local austerity=F.austerity()
 	for id, power in pairs(spellPowers) do
-		if power.cost then
-			for v=1,4 do
-				spellCost[id][masteryName[v]]=power.cost[v]
-				Game.Spells[id]["SpellPoints" .. masteryName[v]]=power.cost[v]
-			end
+		local old=austerity and austeritySpellPowers[id]
+		local src=old or power
+		if old then
+			--per-mastery rows: the table keeps the GM numbers, ascendSpellDamage picks the cast mastery
+			power.diceMin, power.diceMax, power.dmgAdd=byMastery(old.diceMin, 4), byMastery(old.diceMax, 4), byMastery(old.dmgAdd, 4)
+		elseif power.cost then
 			power.diceMin=1
 			local avgDie
 			power.dmgAdd, avgDie=F.spellTableDamage(power.cost[4], byMastery(power.coefBase, 4), byMastery(power.coefScaling, 4))
 			power.diceMax=2*avgDie-power.diceMin
 		end
-		if power.delay then
+		if src.cost then
+			for v=1,4 do
+				spellCost[id][masteryName[v]]=src.cost[v]
+				Game.Spells[id]["SpellPoints" .. masteryName[v]]=src.cost[v]
+			end
+		end
+		if src.delay then
 			oldTable[id]=oldTable[id] or {}
 			for v=1,4 do
-				Game.Spells[id]["Delay" .. masteryName[v]]=power.delay[v]
-				oldTable[id][v]=power.delay[v]
+				Game.Spells[id]["Delay" .. masteryName[v]]=src.delay[v]
+				oldTable[id][v]=src.delay[v]
 			end
 		end
 	end
+	for copy, source in pairs(leechSource) do
+		local to, from=spellPowers[copy], spellPowers[source]
+		to.dmgAdd, to.diceMin, to.diceMax=from.dmgAdd, from.diceMin, from.diceMax
+	end
+	appliedAusterity=austerity
 end
+
+local function syncSpellPowers()
+	if spellPowers and MawCore.Formulas.austerity()~=appliedAusterity then
+		applySpellPowers()
+		ascension()	--the new base costs, ascended for the selected character
+	end
+end
+--a loaded save; a new Austerity game sets its mode in BeforeNewGameAutosave (MenuExtraSettings)
+events.LoadMap=syncSpellPowers
+events.BeforeNewGameAutosave=syncSpellPowers
 
 --calculate spell Damage
 function events.CalcSpellDamage(t)
@@ -2206,6 +2341,8 @@ function MawSpellDamage(t, data, noCritTag)
 		end
 	end
 	
+	--(Austerity: Fire Spike is the same at every mastery, Lifedrain's mastery steps are in its rows)
+	
 	--int/crit/enchant scaling
 	if data and data.Player and (data.Player.Class==10 or data.Player.Class==11 or table.find(dkClass, data.Player.Class)) then return end
 	local hitCritMult
@@ -2234,7 +2371,7 @@ function MawSpellDamage(t, data, noCritTag)
 			if it then
 				local dmg1=calcEnchantDamage(data.Player, it, 0, true, true, "damage", hitCritMult)
 				local dmg2=calcFireAuraDamage(data.Player, it, 0, false, true, "damage", hitCritMult)
-				damage=(dmg1+dmg2)*GetSpellEnchantMult(t.Spell, ascensionSkill, t.Mastery)
+				damage=(dmg1+dmg2)*GetSpellEnchantMult(t.Spell, ascensionSkill, t.Mastery, data.Player)
 				t.Result = t.Result+damage
 			end
 		end
@@ -2349,6 +2486,58 @@ function isFocusSpell(spell)
 	return id>=1 and id<=99 and not focusExcludedSpells[id]
 end
 
+--classes whose spells don't run on Ascension (their own costs or damage): Austerity keeps
+--them on the previous curve
+local function oldAusterityCurve(pl)
+	return pl and (pl.Class==10 or pl.Class==11 or table.find(dkClass, pl.Class) or table.find(assassinClass, pl.Class))
+end
+
+--Austerity rules v3 apply to this caster and spell: damage spells (not Mass Distortion), not the
+--old-curve classes. Overload (focused Ascension) casts them too, with its own damage and cost
+--factors (Formulas.austOverload). zzMaw-Stats getSpellDelay uses it for the 1% slowdown.
+function austerityNewSpellCurve(pl, spell)
+	if not (pl and MawCore.Formulas.austerity()) then
+		return false
+	end
+	local id=spellAlias[spell] or spell
+	if id==44 or not (austeritySpellPowers and austeritySpellPowers[id]) then
+		return false
+	end
+	if oldAusterityCurve(pl) then
+		return false
+	end
+	return true
+end
+
+--Austerity rules v3 cheap-spell boost (Formulas.austCheapBoost) for Ascension a, from the GM cost
+--and recovery in the spell's Austerity row (the leech copies use their source spell's row).
+--Damage and mana cost take it alike.
+function austerityCheapBoost(spell, a)
+	local id=spellAlias[spell] or spell
+	local row=austeritySpellPowers and austeritySpellPowers[id]
+	if not (row and row.cost) then
+		return 1
+	end
+	return MawCore.Formulas.austCheapBoost(a, row.cost[4], row.delay and row.delay[4])
+end
+
+--the mastery whose row a per-mastery Austerity spell uses: the cast's, else the owner's school
+--mastery (tooltips), else GM
+local function austRowMastery(spell, castMastery, index)
+	if castMastery and castMastery>=1 then
+		return math.min(castMastery, 4)
+	end
+	local id=spellAlias[spell] or spell
+	local pl=spellOwner(index)
+	if pl and id>=1 and id<=99 then
+		local _, m=SplitSkill(pl.Skills[12+math.floor((id-1)/11)])
+		if m>=1 then
+			return math.min(m, 4)
+		end
+	end
+	return 4
+end
+
 function ascendSpellDamage(skill, mastery, spell, index, school, castMastery)
 	--empower spell buff
 	local empowerMult=1
@@ -2365,7 +2554,11 @@ function ascendSpellDamage(skill, mastery, spell, index, school, castMastery)
 	--focused Ascension: base and dice get their own curves, no cheap-spell boost.
 	--The low end of the die stays put and the top takes all the scaling, so the
 	--average roll gets the full multiplier and the "1-X" spell texts stay true.
-	if isFocusSpell(spell) and isAscensionFocused(spellOwner(index)) then
+	--Overload on a spell with an Austerity row takes the rules v3 cast below, times its own
+	--damage factor (Formulas.austOverload); the focus curves are left for spells without one.
+	local overload=isFocusSpell(spell) and isAscensionFocused(spellOwner(index))
+	local austRow=F.austerity() and austeritySpellPowers and austeritySpellPowers[spellAlias[spell] or spell]
+	if overload and not austRow then
 		local diceMult=F.focusDiceScale(skill)*F.spellDamageMult
 		diceMax=round((diceMin+diceMax)*diceMult-diceMin)
 		diceMin=round(diceMin)
@@ -2387,6 +2580,27 @@ function ascendSpellDamage(skill, mastery, spell, index, school, castMastery)
 	if school==nil then
 		school=trainedSchoolSkill(spell, index)
 	end
+	if not oldAusterityCurve(spellOwner(index)) then
+		--Austerity rules v3 (Formulas.austSpellScales): the row times one multiplier from Ascension,
+		--the 1% slowdown, the spell's split modifier and the cheap-spell boost (its mana cost takes
+		--the same boost in austeritySpellCosts). The low end of the die stays put and the top takes
+		--the scaling, so the average roll gets the full multiplier.
+		local id=spellAlias[spell] or spell
+		local row=austeritySpellPowers and austeritySpellPowers[id]
+		if row and (type(row.dmgAdd)=="table" or type(row.diceMax)=="table") then
+			local cm=austRowMastery(spell, castMastery, index)
+			diceMin=byMastery(row.diceMin, cm)*empowerMult
+			diceMax=byMastery(row.diceMax, cm)*empowerMult
+			damageAdd=byMastery(row.dmgAdd, cm)*empowerMult
+		end
+		local mult=F.austSpellScales(skill, school, austeritySpellClass[id])*austerityCheapBoost(spell, skill)
+			*(overload and F.austOverload(skill, row and row.cost and row.cost[4]) or 1)
+		damageAdd=damageAdd*mult
+		diceMax=(diceMin+diceMax)*mult-diceMin
+		diceMin, diceMax, damageAdd = round(diceMin), round(diceMax), round(damageAdd)
+		return diceMin, math.max(diceMax, diceMin), damageAdd
+	end
+	--dragons, Death Knights and Assassins: the previous Austerity curve
 	diceMax=diceMax*F.spellDiceScale(skill, school)*F.spellDamageMult
 	damageAdd=damageAdd*F.spellAddScale(skill)*F.spellDamageMult
 	
@@ -2435,13 +2649,57 @@ spellbonusdamage[39] = {["low"]=40, ["high"]=80}
 
 aoespells = {6, 8, 9, 10, 15, 22, 24, 32, 41, 43, 84, 93, 97, 98, 99, 123, 201}
 
-function GetSpellEnchantMult(spell, ascensionSkill, castMastery)
+--Austerity: share of spellstrike weapon damage and of spell enchant damage an area spell
+--passes on per hit: the spell's AoE factor from the rules v3 rows (per hit, relative to a
+--single-target spell). Shotgun spells pass 1/sqrt(shots) per projectile, so a full volley
+--into one target passes sqrt(shots). Other area spells keep the old 1/2.5.
+AUSTERITY_AOE_RATE = {
+	[6] = 0.67,		--Fireball
+	[9] = 0.04,		--Meteor Shower, per meteor
+	[10] = 0.2,		--Inferno
+	[22] = 0.04,	--Starburst, per star
+	[41] = 0.67,	--Rock Blast
+	[43] = 0.06,	--Death Blossom, per shard
+	[84] = 0.19,	--Prismatic Light
+	[97] = 0.83,	--Dragon Breath
+	[98] = 0.04,	--Armageddon
+	[99] = 0.06,	--Souldrinker
+	[201] = 0.06,	--Souldrinker (class version)
+}
+AUSTERITY_SHOTGUN_SHOTS = {
+	[15] = {3, 5, 7, 9},	--Sparks
+	[24] = {1, 3, 5, 7},	--Poison Spray
+	[32] = {7, 7, 7, 7},	--Ice Blast shards
+	[93] = {3, 5, 7, 9},	--Shrapmetal
+}
+AUSTERITY_AOE_RATE_DEFAULT = 1/2.5	--Immolation, 123
+
+function austerityAoeRate(spell, mastery)
+	local shots=AUSTERITY_SHOTGUN_SHOTS[spell]
+	if shots then
+		return 1/math.sqrt(shots[math.max(1, math.min(mastery or 4, 4))])
+	end
+	if AUSTERITY_AOE_RATE[spell] then
+		return AUSTERITY_AOE_RATE[spell]
+	end
+	if table.find(aoespells, spell) then
+		return AUSTERITY_AOE_RATE_DEFAULT
+	end
+	return 1
+end
+
+function GetSpellEnchantMult(spell, ascensionSkill, castMastery, pl)
 	local power=spellPowers[spell]
 	if not power then
 		return 0
 	end
 	if vars.AusterityMode then
-		return MawCore.Formulas.ascensionRecoveryMult(ascensionSkill)/(table.find(aoespells, spell) and 2.5 or 1)
+		--enchants follow the spell's own cast-time slowdown (1% per rank on the rules v3 curve)
+		local slow=MawCore.Formulas.ascensionRecoveryMult(ascensionSkill)
+		if pl and austerityNewSpellCurve and austerityNewSpellCurve(pl, spell) then
+			slow=MawCore.Formulas.austSlow(ascensionSkill)
+		end
+		return slow*austerityAoeRate(spell, castMastery)
 	end
 	local coefBase, coefScaling=GetSpellMasteryRow(spell, castMastery)
 	return (coefBase+coefScaling)/2
@@ -2636,8 +2894,49 @@ function GetAscensionBaseCost(pl, cost, s)
 	return raised
 end
 
+--Austerity: every damage spell priced by Formulas.austSpellScales (Ascension and the 1% slowdown;
+--the school doesn't change the price), times the cheap-spell boost its damage gets. Austerity Shamans use the Ascension skill itself
+--(Novice at most) and keep their school-sum cost on top; Elementalists use their school average
+--as Ascension and keep their stacks.
+local function austeritySpellCosts(pl, a, elementalist, id, personalityReduction, only)
+	local F=MawCore.Formulas
+	local shamanMult=1
+	if table.find(shamanClass, pl.Class) then
+		a=SplitSkill(pl:GetSkill(const.Skills.Learning))
+		shamanMult=F.shamanSpellCostMult(F.shamanSchoolSum(pl))
+	end
+	--overload (focused Ascension): the normal cost x A less A mana, never below the normal cost
+	--(Formulas.austOverloadCost)
+	local overload=isAscensionFocused(pl)
+	for _, num in ipairs(onlyList(spells, only)) do
+		local _, manaMult=F.austSpellScales(a)
+		local mult=manaMult*austerityCheapBoost(num, a)*shamanMult
+		local overloaded=overload and isFocusSpell(num)
+		for i=1,4 do
+			local cost=spellCost[num][masteryName[i]]
+			local points
+			if elementalist then
+				points=math.ceil((cost+vars.eleStacks[id])*mult*(1+vars.eleStacks[id]*0.075)*personalityReduction)
+			elseif overloaded then
+				points=math.ceil(F.austOverloadCost(cost*mult, a)*personalityReduction)
+			else
+				points=math.ceil(cost*mult*personalityReduction)
+			end
+			Game.Spells[num]["SpellPoints" .. masteryName[i]]=math.min(math.max(points, 1), 65000)
+		end
+		if num==44 then	--trained Earth^2.1/15, no items: the player sets the price
+			local earth=SplitSkill(pl.Skills[const.Skills.Earth])
+			Game.Spells[num]["SpellPointsGM"]=math.min(math.max(math.ceil(earth^2.1/15 * personalityReduction), 1), 65000)
+		end
+	end
+end
+
 --Mana cost of every damage spell.
 local function ascendSpellCosts(pl, s, m, elementalist, id, personalityReduction, only)
+	if MawCore.Formulas.austerity() and not oldAusterityCurve(pl) then
+		austeritySpellCosts(pl, s, elementalist, id, personalityReduction, only)
+		return
+	end
 	--Austerity Shaman: damage spells use the Ascension skill itself (Novice at most), so they pay
 	--its mana cost like any caster, and on top of it a cost that grows like their school bonus
 	local costMult=GetAscensionCostMults(pl, s, m)
@@ -2837,7 +3136,9 @@ local function ascendFocusCosts(pl, s, m, personalityReduction, only)
 	end
 	for id=first,last do
 		local reserved=rework and ((buffSpell and buffSpell[id]) or (utilitySpell and utilitySpell[id]))
-		if isFocusSpell(id) and not (healingSpells and healingSpells[id]) and not reserved then
+		--damage spells with an Austerity row are priced in austeritySpellCosts (overload factor)
+		if isFocusSpell(id) and not (healingSpells and healingSpells[id]) and not reserved
+				and not (austeritySpellPowers and austeritySpellPowers[id]) then
 			for v=1,4 do
 				local base=spellCost[id][masteryName[v]]
 				if base and base>0 then
@@ -3140,8 +3441,17 @@ function mawBuffCast(pl, index, spellId)
 		if spellId==const.Spells.Immolation and isAscensionFocused(pl) then
 			local s, m=SplitSkill(pl:GetSkill(const.Skills.Learning))
 			local _, fireM=SplitSkill(pl:GetSkill(const.Skills.Fire))
-			local base=spellPowers[spellId].cost[math.max(fireM, 1)]
-			local castCost=math.ceil(MawCore.Formulas.focusMana(base, s, m)*getPersonalityManaCostReduction(pl))
+			local castCost
+			if austeritySpellPowers and austeritySpellPowers[spellId] then
+				--overload on the rules v3 curve: the normal cost times its factor (austeritySpellCosts)
+				local F=MawCore.Formulas
+				local base=spellCost[spellId][masteryName[math.max(fireM, 1)]]
+				local _, manaMult=F.austSpellScales(s)
+				castCost=math.ceil(F.austOverloadCost(base*manaMult*austerityCheapBoost(spellId, s), s)*getPersonalityManaCostReduction(pl))
+			else
+				local base=spellPowers[spellId].cost[math.max(fireM, 1)]
+				castCost=math.ceil(MawCore.Formulas.focusMana(base, s, m)*getPersonalityManaCostReduction(pl))
+			end
 			if castCost>pl:GetFullSP() then
 				Game.ShowStatusText(string.format("Immolation would cost %s mana, more than your maximum", castCost))
 				return

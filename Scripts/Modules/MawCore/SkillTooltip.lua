@@ -203,6 +203,21 @@ SkillTooltip.set(28, 1, function(pl)
 	return string.format("%s\n\nIncreases spell points based on SP per level and mastery\n\nCurrent SP Regeneration: %s\nNext Level Bonus: %s SP Regen\n", baseMedStr, StrColor(60, 60, 255, spRegen), StrColor(60, 60, 255, "+" .. spRegen2))
 end, "meditation SP regen")
 
+-- Austerity rules v3: the per-rank rule and what the next rank adds (Formulas.austSpell),
+-- shown under the Ascension heading
+local function austRankRule(a)
+	local F = MawCore.Formulas
+	local P = F.austSpell
+	local d = (P.growth - 1)*100
+	local mn = (P.manaGrowth - 1)*100
+	local nd = F.austCurve(P.growth, a + 1)/F.austCurve(P.growth, a) - 1
+	local nm = F.austCurve(P.manaGrowth, a + 1)/F.austCurve(P.manaGrowth, a) - 1
+	return string.format("\n\nEach Ascension rank: +%g%% damage and +%g%% mana per second, compounding up to rank %d; past it each rank adds %g%% and %g%% of the rank %d value. Casts get %g%% slower per rank, and damage and mana per cast %g%% higher to match.\nYour next rank: %s damage, %s mana per second.",
+		d, mn, P.breakRank, d, mn, P.breakRank, P.slowPerRank*100, P.slowPerRank*100,
+		StrColor(0, 255, 0, string.format("+%.1f%%", nd*100)),
+		StrColor(255, 100, 100, string.format("+%.1f%%", nm*100)))
+end
+
 SkillTooltip.set(const.Skills.Learning, 1, function(pl)
 	-- same effective skill/mastery the spell recalc uses (Elementalists and
 	-- Shamans average their schools); fall back to the raw skill
@@ -241,12 +256,16 @@ SkillTooltip.set(const.Skills.Learning, 1, function(pl)
 		local a = SplitSkill(pl.Skills[const.Skills.Learning])
 		local med = SplitSkill(pl.Skills[const.Skills.Meditation])
 		if isAscensionFocused(pl) then
-			return string.format("%s\n\n%s (trained Ascension %s is above Meditation %s)\n\nCurrent bonuses at skill %s:\n- Damage base: %s\n- Damage scaling: %s\n\n- Healing base: %s\n- Healing scaling: %s\n\n- Mana cost grows with the spell's own cost:\n  a 2 mana spell costs %s, a 10 mana spell %s, a 30 mana spell %s\n- Cast time: %s\n",
+			local d4, costX = F.austOverload(s, 4)
+			local d25, d60 = F.austOverload(s, 25), F.austOverload(s, 60)
+			return string.format("%s\n\n%s (trained Ascension %s is above Meditation %s)\n\nAt skill %s:\n- Damage spells: mana cost %s (C = 1 + Ascension/5) less C mana, never below the normal cost; damage %s for a 4 mana spell, %s for 25 mana, %s for 60 mana and up (the dearer the spell, the less it gains); normal cast time\n\n- Healing base: %s\n- Healing scaling: %s\n\n- Other spells' mana cost grows with the spell's own cost:\n  a 2 mana spell costs %s, a 10 mana spell %s, a 30 mana spell %s\n- Heal and other cast time: %s\n",
 				baseAscStr,
 				StrColor(255, 170, 0, "Focused casting: ON"), a, med,
 				StrColor(255, 255, 100, round(s * 10) / 10),
-				StrColor(0, 255, 0, "+" .. pct(F.focusBaseScale(s)) .. "%"),
-				StrColor(0, 255, 0, "+" .. pct(F.focusDiceScale(s)) .. "%"),
+				StrColor(255, 100, 100, string.format("x%.2f", costX)),
+				StrColor(0, 255, 0, string.format("x%.2f", d4)),
+				StrColor(0, 255, 0, string.format("x%.2f", d25)),
+				StrColor(0, 255, 0, string.format("x%.2f", d60)),
 				StrColor(0, 255, 0, "+" .. pct(F.focusHealBaseScale(s)) .. "%"),
 				StrColor(0, 255, 0, "+" .. pct(F.focusHealDiceScale(s)) .. "%"),
 				StrColor(255, 100, 100, shortenNumber(math.ceil(F.focusMana(2, s, m)), 3)),
@@ -289,6 +308,44 @@ SkillTooltip.set(const.Skills.Learning, 1, function(pl)
 			StrColor(255, 255, 100, round(s * 10) / 10),
 			Game.SpellsTxt[spell].Name,
 			table.concat(lines, "\n"))
+	end
+	if F.austSpellScales then
+		-- Austerity damage spells (Formulas.austSpellScales, rules v3): shown for the assigned
+		-- spell and its school, or for a balanced spell with the school equal to Ascension
+		local a = s
+		if shamanClass and table.find(shamanClass, pl.Class) then
+			a = SplitSkill(pl:GetSkill(const.Skills.Learning))
+		end
+		local spell = pl.AttackSpell == 0 and pl.QuickSpell or pl.AttackSpell
+		local school, kind = a, "balanced"
+		local boost = 1
+		local onSpell = "a balanced spell, school at your Ascension"
+		if spell and spell >= 1 and spell <= 132 and austeritySpellPowers and austeritySpellPowers[spell] then
+			school = SplitSkill(pl.Skills[12 + math.floor((spell - 1) / 11)])
+			kind = austeritySpellClass and austeritySpellClass[spell] or "balanced"
+			onSpell = Game.SpellsTxt[spell].Name .. " (" .. kind .. " spell, school " .. school .. ")"
+			boost = austerityCheapBoost and austerityCheapBoost(spell, a) or 1
+		end
+		local dmgMult, manaMult = F.austSpellScales(a, school, kind)
+		dmgMult, manaMult = dmgMult*boost, manaMult*boost
+		local split = F.austTypeMult(kind, a, school)
+		local function x(v)
+			return "x" .. (v >= 10 and shortenNumber(round(v), 3) or string.format("%.2f", v))
+		end
+		return string.format("%s\n\nAt Ascension %s with %s:\n- Damage: %s (split modifier %s, cheap-spell boost %s)\n- Mana cost: %s\n- Cast time: %s (damage and mana take the same factor)\n\nBase spells gain from Ascension above their school, up to 3 to 1. Dice spells gain 0.5%% per point of school above Ascension and lose it below. Balanced spells gain from Ascension up to twice their school. Spells cheaper than Incinerate get a boost on damage and mana alike that grows with Ascension (half the gap closed at 10).\n\n- Healing base: %s\n- Healing scaling: %s\n- Control spells mana cost: %s\n- Heal and control cast time: %s\n%s",
+			baseAscStr .. austRankRule(a),
+			StrColor(255, 255, 100, round(a * 10) / 10),
+			onSpell,
+			StrColor(0, 255, 0, x(dmgMult)),
+			x(split),
+			x(boost),
+			StrColor(255, 100, 100, x(manaMult)),
+			StrColor(255, 100, 100, "+" .. pct(F.austSlow(a)) .. "%"),
+			StrColor(0, 255, 0, "+" .. pct(F.healBaseScale(s)) .. "%"),
+			StrColor(0, 255, 0, "+" .. pct(F.healScalingScale(s)) .. "%"),
+			"set by your level, not Ascension",
+			StrColor(255, 100, 100, "+" .. pct(F.ascensionRecoveryMult(a)) .. "%"),
+			focusLine)
 	end
 	return string.format("%s\n\nCurrent bonuses at skill %s:\n- Damage base: %s\n- Damage scaling: %s\n\n- Healing base: %s\n- Healing scaling: %s\n\n- Mana cost: %s\n- Control spells mana cost: %s\n- Cast time: %s\n%s",
 		baseAscStr,
@@ -366,6 +423,19 @@ local function toggleState(name)
 	return StrColor(255, 0, 0, "\nCurrently disabled\n")
 end
 
+--mana shield setting tail: off, or the share absorbed and the most the mastery allows
+local function manaShieldState(pl)
+	toggleState("manaShield") --inits the vars table
+	local _, m = SplitSkill(Skillz.get(pl, 51))
+	local share = manaShieldShare(Game.CurrentPlayer, m)
+	if share <= 0 then
+		return StrColor(255, 0, 0, "\nCurrently disabled\n")
+	end
+	local lethal = (vars.AusterityMode and m >= 4) and ", plus all of a lethal hit" or ""
+	return StrColor(0, 255, 0, "\nCurrently absorbs " .. round(share*100) .. "%" .. lethal
+		.. " (max " .. round(manaShieldMaxShare(m)*100) .. "%)\n")
+end
+
 SkillTooltip.set(50, 1, function(pl)
 	local s = SplitSkill(Skillz.get(pl, 50))
 	local chance = math.min(10 + s, 10 + skillCap[50])
@@ -387,9 +457,15 @@ SkillTooltip.set(51, 1, function(pl)
 	local efficiency = round(manaShieldManaEfficiency(false, s) * 100) / 100
 	return "Mana shield consume mana to reduce damage when an hit would take you below a certain threshold.\n\nIf available, Expert, Master and Grandmaster is learned at skill "
 		.. (vars.insanityMode and "8-20-32" or "6-12-20")
-		.. ".\n\nMastery increase its mana efficience, which stops growing past skill "
-		.. skillCap[51] .. ".\n" .. "Current Damage reduction per Mana: " .. StrColor(178, 255, 255, efficiency) .. "\n\nPress M to enable/disable"
-		.. toggleState("manaShield")
+		.. (vars.AusterityMode
+			and (".\n\nEach point of mana absorbs 1 damage plus 0.1 per skill rank, with no cap"
+				.. ".\nGrandmaster absorbs 75% of each hit, and all of a hit that would take you to 0 HP or below.\n")
+			or (".\n\nMastery increase its mana efficience, which stops growing past skill " .. skillCap[51] .. ".\n"))
+		.. "Current Damage reduction per Mana: " .. StrColor(178, 255, 255, efficiency)
+		.. (vars.AusterityMode
+			and ("\n\nPress M to cycle the share absorbed in 25% steps, from off up to the most your mastery allows"
+				.. manaShieldState(pl))
+			or ("\n\nPress M to enable/disable" .. toggleState("manaShield")))
 end, "mana shield efficiency + toggle state")
 
 SkillTooltip.set(53, 1, function(pl)

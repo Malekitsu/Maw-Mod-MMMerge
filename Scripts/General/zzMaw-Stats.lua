@@ -231,7 +231,13 @@ function getSpellDelay(pl,spell)
 			hasteDiv=math.max(1+GetBuffMultiplier(const.Spells.Haste, s, m), hasteDiv)
 		end
 	end
-	local delay=round(oldTable[spell][m]/(1+haste/100)*MawCore.Formulas.ascensionRecoveryMult(ascensionSkill)/hasteDiv/enchantMult*soloMult)*armorDelay
+	--Austerity rules v3 damage spells: 1% slower per Ascension rank (their damage and mana take the
+	--same factor, Formulas.austSlow); everything else keeps ascensionRecoveryMult
+	local slow=MawCore.Formulas.ascensionRecoveryMult(ascensionSkill)
+	if austerityNewSpellCurve and austerityNewSpellCurve(pl, spell) then
+		slow=MawCore.Formulas.austSlow(ascensionSkill)
+	end
+	local delay=round(oldTable[spell][m]/(1+haste/100)*slow/hasteDiv/enchantMult*soloMult)*armorDelay
 	if table.find(elementalistClass, pl.Class) then
 		delay=delay*1.5
 		local id=pl:GetIndex()
@@ -915,6 +921,9 @@ function calcPowerVitality(pl, statsMenu)
 	end
 	local s,m=SplitSkill(pl.Skills[const.Skills.Bow])
 	local arrows=m>=3 and 2 or 1
+	if m>=3 and vars.AusterityMode then	--Austerity: each of the two arrows does 25% less
+		arrows=2*MawCore.Formulas.austerityDoubleArrowMult
+	end
 	local DPS2=round((dmg*(1+math.min(critChance,1)*(critMult-1))*damageMultiplier[pl:GetIndex()]["Ranged"]+enchantDamage)*arrows/(delay/100)*hitChance*math.max(critChance,1))
 	if spellPowers[spellIndex] or (healingSpells and healingSpells[spellIndex]) then 
 		--calculate damage
@@ -950,7 +959,7 @@ function calcPowerVitality(pl, statsMenu)
 				enchantDamage=enchantDamage+dmg+dmg2
 			end
 		end
-		enchantDamage=enchantDamage*GetSpellEnchantMult(spellIndex, ascensionSkill, mastery)
+		enchantDamage=enchantDamage*GetSpellEnchantMult(spellIndex, ascensionSkill, mastery, pl)
 		haste=math.floor(pl:GetSpeed()/10)/100+1
 		delay=getSpellDelay(pl,spellIndex) or 100
 		DPS3=round((power*(1+math.min(critChance,1)*(critDamage-1))+enchantDamage)/(delay/100)*math.max(critChance,1))			
@@ -962,10 +971,15 @@ function calcPowerVitality(pl, statsMenu)
 	for i=0,Party.High do
 		if Party[i]:GetIndex()==id then
 			local s, m= SplitSkill(Skillz.get(pl, 51))
-			if s>0 and vars.manaShield and vars.manaShield[i] then
+			local share=s>0 and manaShieldShare(i, m) or 0
+			if share>0 then
 				local sp=getMaxMana(pl)
 				local efficiency=round(manaShieldManaEfficiency(false, s)*100)/100
-				local absorb=manaShieldAbsorb[m]
+				local absorb=share
+				--Austerity Grandmaster takes lethal hits whole, so the whole shield counts
+				if vars.AusterityMode and m>=4 then
+					absorb=1
+				end
 				local shield=sp*efficiency
 				if absorb<1 then
 					shield=math.min(shield, fullHP*absorb/(1-absorb))

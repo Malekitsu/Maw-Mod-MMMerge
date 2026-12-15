@@ -27,23 +27,96 @@ function MawHoldsBackMastery(pl, skill, mastery)
     return ss~=nil and ss.holdsMasteries(pl) and ss.raisesDivisor(pl, skill, mastery)
 end
 
---Austerity: raising a skill past 3/6/9 grants the next mastery the class allows
+--Austerity: raising a skill past 3/6/9 grants the next mastery the class allows.
+--Every skill already at a mastery (or higher) raises that mastery's requirement for the
+--next one: +1 rank per skill for Expert, +2 for Master, +3 for Grandmaster. It is checked
+--as a sorted set, so the order the skills were raised in does not matter: four Experts
+--need ranks 4, 5, 6 and 7, held as 4/5/6/7 or 7/4/5/6 alike. Every skill counts, utility
+--ones included. Masteries already held are never taken away. Trainers are not affected.
 local masteryRequirement={3,6,9}
+local masteryStackStep={1,2,3}	--Expert, Master, Grandmaster
+local SKILL_IDS=128
+
+--true if a skill at `rank` (the skill `self`, left out of the count) can join the
+--skills that hold mastery `target` or higher
+function MawStackedMasteryAllows(pl, target, rank, self)
+	local base=masteryRequirement[target-1]
+	if not base then
+		return true
+	end
+	local ranks={rank}
+	for id=0,SKILL_IDS-1 do
+		if id~=self then
+			local v=Skillz.get(pl,id)
+			if v and v>0 then
+				local s,m=SplitSkill(v)
+				if m>=target then
+					ranks[#ranks+1]=s
+				end
+			end
+		end
+	end
+	table.sort(ranks)
+	local step=masteryStackStep[target-1]
+	for i=1,#ranks do
+		if ranks[i]<base+1+(i-1)*step then
+			return false
+		end
+	end
+	return true
+end
+
+local function canAutoMaster(pl, skill, rank, m)
+	return masteryRequirement[m] and rank>masteryRequirement[m] and Skillz.MasteryLimit(pl,skill)>m
+		and not MawHoldsBackMastery(pl, skill, m+1)
+		and MawStackedMasteryAllows(pl, m+1, rank, skill)
+end
+
+--raising one skill can make room for another (A at Expert 4, B at 4 waiting: A to 5
+--lets B in), and a skill held back may now be several masteries behind, so after a
+--raise every skill is checked again, highest rank first
+local function recheckAutoMasteries(index)
+	local pl=Party[index]
+	if not pl or not vars.AusterityMode then
+		return
+	end
+	local granted=true
+	while granted do
+		granted=false
+		local list={}
+		for id=0,SKILL_IDS-1 do
+			local v=Skillz.get(pl,id)
+			if v and v>0 then
+				local s,m=SplitSkill(v)
+				list[#list+1]={id=id, s=s, m=m}
+			end
+		end
+		table.sort(list, function(a, b) return a.s>b.s end)
+		for _, e in ipairs(list) do
+			if canAutoMaster(pl, e.id, e.s, e.m) then
+				Skillz.set(pl,e.id,JoinSkill(e.s, e.m+1))
+				granted=true
+			end
+		end
+	end
+end
+
 function events.Action(t)
     if t.Action==121 and vars.AusterityMode then
         local skill=t.Param
-        local pl=Party[Game.CurrentPlayer]
+        local index=Game.CurrentPlayer
+        local pl=Party[index]
         local s,m=SplitSkill(Skillz.get(pl,skill))
         local currentSkill=s
         if pl.SkillPoints>s then
             currentSkill=currentSkill+1
         end
-        if masteryRequirement[m] and currentSkill>masteryRequirement[m] and Skillz.MasteryLimit(pl,skill)>m then
-            if MawHoldsBackMastery(pl, skill, m+1) then
-                return
-            end
+        if canAutoMaster(pl, skill, currentSkill, m) then
             Skillz.set(pl,skill,JoinSkill(s, m+1))
         end
+        RunNextTick(function()
+            recheckAutoMasteries(index)
+        end)
     end
 end
 
@@ -194,6 +267,14 @@ skillCap={
 	[53]=50,	--Retaliation
 }
 
+--the cap that applies now: Austerity has no Mana Shield cap (efficiency keeps growing, 1 + 0.1 per rank)
+function skillCapFor(skill)
+	if skill==51 and vars and vars.AusterityMode then
+		return nil
+	end
+	return skillCap[skill]
+end
+
 skillEffectCap={
 	buff=50,	--caster skill a buff counts, whatever the school (getBuffSkill)
 	dayBuff=75,	--Day of the Gods, Day of Protection, Hour of Power
@@ -225,7 +306,7 @@ end
 
 function events.GameInitialized2()
 	function events.GetSkill(t)
-		local cap=skillCap[t.Skill]
+		local cap=skillCapFor(t.Skill)
 		if not cap then
 			return
 		end
@@ -334,7 +415,7 @@ local function restoreMasteries(pl, skill)
 end
 
 local function applyCap(pl, t)
-	local cap=skillCap[t.Param]
+	local cap=skillCapFor(t.Param)
 	if not cap then
 		return
 	end
@@ -491,7 +572,12 @@ function events.GetAttackDelay(t)
 			end
 			local s,m = SplitSkill(t.Player:GetSkill(skill))
 			if skillRecovery[skill] and skillRecovery[skill][m] then
-				bonusSpeed=skillRecovery[skill][m]*s
+				local row=skillRecovery[skill]
+				--Austerity bow: its own recovery row (Formulas.austerityBowRecovery)
+				if skill==const.Skills.Bow and vars.AusterityMode then
+					row=MawCore.Formulas.austerityBowRecovery
+				end
+				bonusSpeed=row[m]*s
 			end
 			if it.Bonus2==41 or it.Bonus2==59 then
 				swiftnessMultiplier=swiftnessMultiplier+0.3
@@ -795,7 +881,7 @@ function events.GameInitialized2()
 	Skillz.setDesc(2,1,Skillz.getDesc(2,1) .. "\nThis skill increases the damage gained from weapon, armsmaster, and special abilities by " .. skillDamage[2] .. "% per skill point, never less than 1 damage per point, when equipping a dagger.\nCrit chance will get lower as monsters grow stronger, up to level 600.")
 	Skillz.setDesc(3,1,Skillz.getDesc(3,1) .. "\nThis skill increases the damage gained from weapon, armsmaster, and special abilities by " .. skillDamage[3] .. "% per skill point, never less than 1 damage per point, when equipping an axe.\n")
 	Skillz.setDesc(4,1,Skillz.getDesc(4,1) .. "\nThis skill increases the damage gained from weapon, armsmaster, and special abilities by " .. skillDamage[4] .. "% per skill point, never less than 1 damage per point, when equipping a spear.\n\nSpear skill raises AC by X% per skill point, counting an extra +10 effective skill.\n")
-	Skillz.setDesc(5,1,Skillz.getDesc(5,1) .. "\nThis skill increases the damage gained from weapon +1 per skill point in the bow skill, by " .. skillDamage[5] .. "% per skill point, never less than 1 damage per point, when equipping a bow.\n")
+	Skillz.setDesc(5,1,Skillz.getDesc(5,1) .. "\nThis skill increases the damage gained from weapon +1 per skill point in the bow skill, by " .. skillDamage[5] .. "% per skill point, never less than 1 damage per point, when equipping a bow.\n\nAusterity: attack +2/3/3/4 and recovery 1/2/2/3% per skill point at Novice/Expert/Master/Grandmaster; from Master the two arrows deal 25% less each.\n")
 	Skillz.setDesc(6,1,Skillz.getDesc(6,1) .. "\nThis skill increases the damage gained from weapon, armsmaster, and special abilities by " .. skillDamage[6] .. "% per skill point, never less than 1 damage per point, when equipping a mace.\n")
 	Skillz.setDesc(7,1,Skillz.getDesc(7,1) .. "\nThis skill increases the damage gained from weapon by " .. skillDamage[7] .. "% per skill point, never less than 1 damage per point, when equipping a blaster.\n")
 	Skillz.setDesc(33,1,Skillz.getDesc(33,1) .. "\nUnarmed combat deals " .. skillDamage[33] .. " extra damage per skill point.\n")
@@ -923,7 +1009,7 @@ function events.GameInitialized2()
 	--adjust tooltips with special effects
 	Game.SkillDesGM[const.Skills.Axe]=string.format("%s increases critical strike damage by %g%% per skill point",
 		Game.SkillDesGM[const.Skills.Axe], AXE_CRIT_DAMAGE_PER_SKILL*100)
-	Game.SkillDesMaster[const.Skills.Bow]=string.format("%s 2 arrows",Game.SkillDesMaster[const.Skills.Bow])
+	Game.SkillDesMaster[const.Skills.Bow]=string.format("%s 2 arrows (Austerity: 25%% less damage each)",Game.SkillDesMaster[const.Skills.Bow])
 	Game.SkillDesGM[const.Skills.Bow]=string.format("%s shoots fire arrows, dealing highest between fire and physical damage",Game.SkillDesGM[const.Skills.Bow])
 	Game.SkillDesExpert[const.Skills.Dagger]=string.format("%s can dual wield",Game.SkillDesExpert[const.Skills.Dagger])
 	Game.SkillDesMaster[const.Skills.Dagger]=string.format("%s +5%% crit chance +1%% per skill per dagger; the per-skill part is divided by 1+monster level/200 (max 4)",Game.SkillDesMaster[const.Skills.Dagger])
@@ -1617,10 +1703,10 @@ function events.GameInitialized2()
 	Game.SkillDesMaster[const.Skills.Learning]= "Mana cost reduced by 37.5%"
 	Game.SkillDesGM[const.Skills.Learning]= "Mana cost reduced by 50%"
 	
-	Game.SkillDesNormal[const.Skills.Perception]= "Reduces traps and lava damage by 10%."
-	Game.SkillDesExpert[const.Skills.Perception]= "Reduces traps and lava damage by 30%."
-	Game.SkillDesMaster[const.Skills.Perception]= "Reduces traps and lava damage by 50%."
-	Game.SkillDesGM[const.Skills.Perception]= "Reduces traps and lava damage by 70%."
+	Game.SkillDesNormal[const.Skills.Perception]= "Reduces traps and lava damage by 10%. Austerity: monster area and spray spells hit you for damage / (1 + 1% per skill point)."
+	Game.SkillDesExpert[const.Skills.Perception]= "Reduces traps and lava damage by 30%. Austerity: monster area and spray spells 25% less, then / (1 + 1% per skill point)."
+	Game.SkillDesMaster[const.Skills.Perception]= "Reduces traps and lava damage by 50%. Austerity: monster area and spray spells 40% less, then / (1 + 1% per skill point)."
+	Game.SkillDesGM[const.Skills.Perception]= "Reduces traps and lava damage by 70%. Austerity: monster area and spray spells 50% less, then / (1 + 1% per skill point)."
 end
 
 --open time at 5 instead of 6
@@ -2289,12 +2375,30 @@ function events.KeyDown(t)
 	if t.Key==const.Keys.M then
 		if Game.CurrentCharScreen==101 and Game.CurrentScreen==7 then
 			vars.manaShield=vars.manaShield or {}
-			if vars.manaShield[Game.CurrentPlayer] then
-				vars.manaShield[Game.CurrentPlayer]=false
-				Game.ShowStatusText("Mana Shield Disabled")
+			local slot=Game.CurrentPlayer
+			local s, m=SplitSkill(Skillz.get(Party[slot], 51))
+			if s<=0 or not vars.AusterityMode then
+				--no skill yet, or outside Austerity: plain on/off as before
+				if vars.manaShield[slot] then
+					vars.manaShield[slot]=false
+					Game.ShowStatusText("Mana Shield Disabled")
+				else
+					vars.manaShield[slot]=true
+					Game.ShowStatusText("Mana Shield Enabled")
+				end
 			else
-				vars.manaShield[Game.CurrentPlayer]=true
-				Game.ShowStatusText("Mana Shield Enabled")
+				--cycle 0%, 25%, 50%... up to the most the mastery allows; the top step is stored
+				--as true so it follows the mastery when it goes up
+				local nxt=manaShieldNextShare(slot, m)
+				local max=manaShieldMaxShare(m)
+				if nxt<=0 then
+					vars.manaShield[slot]=false
+					Game.ShowStatusText("Mana Shield Disabled")
+				else
+					vars.manaShield[slot]=(nxt>=max-0.001) or nxt
+					local lethal=(vars.AusterityMode and m>=4) and " + lethal hits" or ""
+					Game.ShowStatusText("Mana Shield absorbs " .. round(nxt*100) .. "%" .. lethal .. " (max " .. round(max*100) .. "%)")
+				end
 			end
 		end
 	end
@@ -2469,7 +2573,7 @@ function events.GameInitialized2()
 	Skillz.setDesc(manaSkill, 2, "Absorb up to 25% damage")
 	Skillz.setDesc(manaSkill, 3, "Absorb up to 50% damage")
 	Skillz.setDesc(manaSkill, 4, "Absorb up to 75% damage")
-	Skillz.setDesc(manaSkill, 5, "All damage is absorbed by mana")
+	Skillz.setDesc(manaSkill, 5, "All damage is absorbed by mana (Austerity: 75%, and all of a hit that would take you to 0 HP or below)")
 	Skillz.learn_at(manaSkill, 3) --alchemy shop
 end
 
