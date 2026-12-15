@@ -454,12 +454,13 @@ end, "cover chance + toggle state")
 
 SkillTooltip.set(51, 1, function(pl)
 	local s = SplitSkill(Skillz.get(pl, 51))
-	local efficiency = round(manaShieldManaEfficiency(false, s) * 100) / 100
+	local efficiency = round(manaShieldManaEfficiency(false, s)/(MawLowPartyDivisor and MawLowPartyDivisor() or 1) * 100) / 100
 	return "Mana shield consume mana to reduce damage when an hit would take you below a certain threshold.\n\nIf available, Expert, Master and Grandmaster is learned at skill "
 		.. (vars.insanityMode and "8-20-32" or "6-12-20")
 		.. (vars.AusterityMode
 			and (".\n\nEach point of mana absorbs 1 damage plus 0.1 per skill rank, with no cap"
-				.. ".\nGrandmaster absorbs 75% of each hit, and all of a hit that would take you to 0 HP or below.\n")
+				.. ".\nGrandmaster absorbs 75% of each hit, and all of a hit that would take you to 0 HP or below."
+				.. "\nIn a party of one it absorbs half as much per mana; in a party of two, 1/1.5 as much.\n")
 			or (".\n\nMastery increase its mana efficience, which stops growing past skill " .. skillCap[51] .. ".\n"))
 		.. "Current Damage reduction per Mana: " .. StrColor(178, 255, 255, efficiency)
 		.. (vars.AusterityMode
@@ -564,8 +565,9 @@ local function registerClassBuilders()
 			if not (vars and vars.AusterityMode) then
 				return MawSchoolDescBase[14] .. shamanAsc() .. "Reduce all damage taken by " .. shamanWaterFlat(pl) .. "(calculated after resistances)\n"
 			end
-			return MawSchoolDescBase[14] .. shamanAsc() .. "Reduce all damage taken by " .. shamanWaterFlat(pl) .. " (calculated after resistances, never below " .. round((1-Formulas.flatClassCap())*100) .. "% of the hit). That is "
-				.. Formulas.shamanAusterity.waterPct*100 .. "% of an average hit at your level at rank " .. shamanRef(pl) .. ", growing with your rank^1.25.\n"
+			return MawSchoolDescBase[14] .. shamanAsc() .. "Reduce all damage taken by " .. shamanWaterFlat(pl) .. " (calculated after resistances and before Air, never below " .. round((1-Formulas.flatClassCap())*100) .. "% of the hit). That is "
+				.. Formulas.shamanAusterity.waterPct*100 .. "% of an average hit at your level at rank " .. shamanRef(pl) .. ", growing with your rank^1.25."
+				.. " Halved in a party of one, divided by 1.5 in a party of two.\n"
 		end},
 		[15]={[1]=function(pl)
 			if not (vars and vars.AusterityMode) then
