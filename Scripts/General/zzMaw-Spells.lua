@@ -2878,7 +2878,7 @@ GetAscensionLevel=ascensionLevel
 
 function GetAscensionCostMults(pl, s, m)
 	local F=MawCore.Formulas
-	local spellMult, ccMult, healMult=F.damageManaScale(s, m), F.ccManaScale(s, m), F.spellManaScale(s, m)
+	local spellMult, ccMult, healMult=F.damageManaScale(s, m), F.ccManaScale(s, m), F.healManaScale(s, m)
 	if table.find(shamanClass, pl.Class) and not F.austerity() then
 		return F.shamanAscensionCost(spellMult), F.shamanAscensionCost(ccMult), F.shamanAscensionCost(healMult)
 	end

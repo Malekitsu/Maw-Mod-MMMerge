@@ -538,6 +538,19 @@ function Formulas.spellManaScale(s, m)
 	return (1 + s*0.125)*1.04^s*(1 - 0.125*m)
 end
 
+--Austerity heals: past Ascension 50 the cost grows 3.5% per rank instead of spellManaScale's
+--own ~5-6%, so chain-cast heals (Power Cure) keep about 5-7% of max HP per second late
+Formulas.austHealCostKnee = 50
+Formulas.austHealCostGrowth = 0.035
+
+function Formulas.healManaScale(s, m)
+	local knee = Formulas.austHealCostKnee
+	if Formulas.austerity() and s > knee then
+		return Formulas.spellManaScale(knee, m)*(1 + Formulas.austHealCostGrowth)^(s - knee)
+	end
+	return Formulas.spellManaScale(s, m)
+end
+
 function Formulas.damageManaScale(a, m)
 	if Formulas.austerity() then
 		return Formulas.spellManaScale(a, m)
@@ -633,7 +646,7 @@ Formulas.shamanAusterity = {
 	spiritPct = 1, spiritExp = 1.25,	-- + 1% x Spirit^1.25 melee damage
 	waterPct = 0.40, waterExp = 1.25, waterRef = 0.64,	-- 40% of an average hit at rank 0.64 x expected skill, x (rank/that)^1.25
 	airExp = 1.25, airDiv = 120,		-- damage / (1 + Air^1.25/120)
-	mindExp = 1.5, mindDiv = 0.75,		-- Mind^1.5 / 0.75 SP per melee hit
+	mindExp = 1.5, mindDiv = 2,		-- Mind^1.5 / 2 SP per melee hit (about a Sorcerer's regen while hitting with 20-30% of his points in Mind)
 	bodyExp = 1.75, bodyDiv = 100,		-- sqrt(full HP) x Body^1.75 / 100 x (0.5 + mastery/2) HP per melee hit
 	spellDiv = 130, spellCostExp = 1.75,	-- damage spells x (1 + school total/130), cost x that^1.75
 	healDiv = 260,				-- heals x (1 + school total/260), cost x the same
