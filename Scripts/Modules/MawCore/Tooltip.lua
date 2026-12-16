@@ -546,7 +546,7 @@ local function tooltipStatCompare(t)
 			local maxHP=vars.currentHPPool and vars.currentHPPool[i]
 			local maxSP=vars.currentManaPool and vars.currentManaPool[i]
 			local playerIndex=pl:GetIndex()
-			local oldDPS1, oldDPS2, oldDPS3, oldVitality=calcPowerVitality(pl)
+			local oldDPS1, oldDPS2, oldDPS3, oldVitality, _, oldTaken, oldWorst=calcPowerVitality(pl)
 			--substitute item
 			local slot=slotMap[equipStat]
 			local itemBackup={}
@@ -593,7 +593,7 @@ local function tooltipStatCompare(t)
 			mawRefresh(playerIndex)
 			mawRefresh(playerIndex)
 			
-			local newDPS1, newDPS2, newDPS3, newVitality=calcPowerVitality(pl)
+			local newDPS1, newDPS2, newDPS3, newVitality, _, newTaken, newWorst=calcPowerVitality(pl)
 			local increaseDPSPercent=round(math.max(newDPS1, newDPS2, newDPS3)/math.max(oldDPS1, oldDPS2, oldDPS3)*10000-10000)/100
 			local increaseVitalityPercent=round(newVitality/oldVitality*10000-10000)/100
 			if increaseDPSPercent<0 then
@@ -601,7 +601,25 @@ local function tooltipStatCompare(t)
 			elseif increaseDPSPercent>0 then
 				t.Description = t.Description .. "\n\n" .. "Power: " .. StrColor(0,255,0,"+" .. increaseDPSPercent .. "%")
 			end
-			if increaseVitalityPercent<0 then
+			if vars.AusterityMode then
+				--Austerity: vitality / average mitigation / lowest mitigation, the last two as
+				--old damage taken / new damage taken - 1 (taken 50% -> 40% shows +25%)
+				local function pct(x)
+					x=round(x*10000)/100
+					if x<0 then
+						return StrColor(255,0,0, x .. "%")
+					elseif x>0 then
+						return StrColor(0,255,0, "+" .. x .. "%")
+					end
+					return "0%"
+				end
+				local avgMit=oldTaken/newTaken-1
+				local lowMit=oldWorst/newWorst-1
+				if increaseVitalityPercent~=0 or round(avgMit*10000)~=0 or round(lowMit*10000)~=0 then
+					t.Description = t.Description .. "\n" .. "Vitality / avg mit / low mit: "
+						.. pct(increaseVitalityPercent/100) .. " / " .. pct(avgMit) .. " / " .. pct(lowMit)
+				end
+			elseif increaseVitalityPercent<0 then
 				t.Description = t.Description .. "\n" .. "Vitality: " .. StrColor(255,0,0, increaseVitalityPercent .. "%")
 			elseif increaseVitalityPercent>0 then
 				t.Description = t.Description .. "\n" .. "Vitality: " .. StrColor(0,255,0,"+" .. increaseVitalityPercent .. "%")
