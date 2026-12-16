@@ -596,7 +596,33 @@ local function tooltipStatCompare(t)
 			local newDPS1, newDPS2, newDPS3, newVitality, _, newTaken, newWorst=calcPowerVitality(pl)
 			local increaseDPSPercent=round(math.max(newDPS1, newDPS2, newDPS3)/math.max(oldDPS1, oldDPS2, oldDPS3)*10000-10000)/100
 			local increaseVitalityPercent=round(newVitality/oldVitality*10000-10000)/100
-			if increaseDPSPercent<0 then
+			local function pct(x)
+				x=round(x*10000)/100
+				if x<0 then
+					return StrColor(255,0,0, x .. "%")
+				elseif x>0 then
+					return StrColor(0,255,0, "+" .. x .. "%")
+				end
+				return "0%"
+			end
+			if vars.AusterityMode then
+				--Austerity: melee / ranged / spell power each on their own (as M/R and spell
+				--power on the character sheet); "-" when there is none before or after
+				local function change(new, old)
+					if old>0 then
+						return pct(new/old-1), round((new/old-1)*10000)~=0
+					elseif new>0 then
+						return StrColor(0,255,0, "new"), true
+					end
+					return "-", false
+				end
+				local m, mChanged=change(newDPS1, oldDPS1)
+				local r, rChanged=change(newDPS2, oldDPS2)
+				local sp, sChanged=change(newDPS3, oldDPS3)
+				if mChanged or rChanged or sChanged then
+					t.Description = t.Description .. "\n\n" .. "Power M/R/S: " .. m .. " / " .. r .. " / " .. sp
+				end
+			elseif increaseDPSPercent<0 then
 				t.Description = t.Description .. "\n\n" .. "Power: " .. StrColor(255,0,0,increaseDPSPercent .. "%")
 			elseif increaseDPSPercent>0 then
 				t.Description = t.Description .. "\n\n" .. "Power: " .. StrColor(0,255,0,"+" .. increaseDPSPercent .. "%")
@@ -604,15 +630,6 @@ local function tooltipStatCompare(t)
 			if vars.AusterityMode then
 				--Austerity: vitality / average mitigation / lowest mitigation, the last two as
 				--old damage taken / new damage taken - 1 (taken 50% -> 40% shows +25%)
-				local function pct(x)
-					x=round(x*10000)/100
-					if x<0 then
-						return StrColor(255,0,0, x .. "%")
-					elseif x>0 then
-						return StrColor(0,255,0, "+" .. x .. "%")
-					end
-					return "0%"
-				end
 				local avgMit=oldTaken/newTaken-1
 				local lowMit=oldWorst/newWorst-1
 				if increaseVitalityPercent~=0 or round(avgMit*10000)~=0 or round(lowMit*10000)~=0 then
