@@ -525,6 +525,7 @@ Scripts/General/Editor Lods.lua
 Scripts/General/FindHelper.lua
 Scripts/General/VisibleGauntletsRefactored.lua
 Scripts/General/zzMaw-Statistics.lua
+Scripts/General/zzMaw_SpellTrace.lua
 Scripts/General/zzzzMALEKITH.lua
 Scripts/Global/__visible_monsters_overlay.lua
 Scripts/Global/Debug Editor.lua
