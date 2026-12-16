@@ -859,6 +859,16 @@ local function estimateHealingFor(spellId, lvl, skill, m)
 	return heal/(delay/100)
 end
 
+--MAW's average Cure Disease heal per cast at this level (Austerity vitality counts six of them)
+function getPlayerEstimatedCureDisease(lvl)
+	local skill = estimateSkill(lvl)
+	local m = masteryPerLevel(lvl)
+	local sp = getBaseHealingSpells()[const.Spells.CureDisease]
+	local scaling, base = ascendHealingValues(skill,
+		gradualRow(sp.Base, skill, m), gradualRow(sp.Scaling, skill, m))
+	return (base + scaling*skill)*(1 + getHealPersonalityBonus(estimateStat(lvl, true), lvl))
+end
+
 function getPlayerEstimatedHealing(lvl)
 	local skill = estimateSkill(lvl)
 	local m = masteryPerLevel(lvl)
