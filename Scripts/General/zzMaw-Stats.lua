@@ -408,6 +408,14 @@ local function levelHit(skill)
 	return cached[1], cached[2]
 end
 
+--Austerity: Shaman Water and Mana Shield efficiency are divided by this in a party of one or two
+function MawLowPartyDivisor()
+	if not (vars and vars.AusterityMode) then
+		return 1
+	end
+	return MawCore.Formulas.lowPartyDivisor(Party.High+1)
+end
+
 function shamanWaterFlat(pl)
 	local skill=SplitSkill(pl.Skills[const.Skills.Water])
 	if not (vars and vars.AusterityMode) then
@@ -421,7 +429,7 @@ function shamanWaterFlat(pl)
 	local lvl=pl.LevelBase
 	local _,_,_,avgTaken=getPlayerEstimatedVitality(lvl+1)
 	return round(getMonsterDamage(false,(lvl+1))*avgTaken*MawCore.Formulas.shamanAusterity.waterPct
-		*MawCore.Formulas.shamanSchoolFactor(skill, lvl))
+		*MawCore.Formulas.shamanSchoolFactor(skill, lvl)/MawLowPartyDivisor())
 end
 
 function seraphSpiritFlat(pl)
@@ -463,6 +471,11 @@ local function applyPostMitigation(pl, damage, originalDamage, ratioOnly)
 			damage=math.max(damage-flat, damage*(1-MawCore.Formulas.flatClassCap()))
 		end
 	end
+	--Austerity Shaman: Air divides after Water's flat reduction (classDamageReduction leaves it here)
+	if table.find(shamanClass, pl.Class) and vars and vars.AusterityMode then
+		local air=SplitSkill(pl.Skills[const.Skills.Air])
+		damage=math.max(damage/MawCore.Formulas.shamanAirDiv(air), originalDamage*MawCore.Formulas.damageFloor)
+	end
 	if shamanFloor then
 		damage=math.max(damage, shamanFloor)
 	end
@@ -471,6 +484,9 @@ end
 
 local function classDamageReduction(pl, damage, dkSkill)
 	if table.find(shamanClass, pl.Class) then
+		if vars and vars.AusterityMode then
+			return damage	--Austerity: Air divides after Water, in applyPostMitigation
+		end
 		local s=SplitSkill(pl.Skills[const.Skills.Air])
 		damage=damage/MawCore.Formulas.shamanAirDiv(s)
 	elseif table.find(dkClass, pl.Class) then
@@ -985,7 +1001,7 @@ function calcPowerVitality(pl, statsMenu)
 				if statsMenu then
 					sp=math.max(math.min(pl.SP, sp), 0)
 				end
-				local efficiency=round(manaShieldManaEfficiency(false, s)*100)/100
+				local efficiency=round(manaShieldManaEfficiency(false, s)/MawLowPartyDivisor()*100)/100
 				local absorb=share
 				--Austerity Grandmaster takes lethal hits whole, so the whole shield counts
 				if vars.AusterityMode and m>=4 then
