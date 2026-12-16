@@ -646,7 +646,7 @@ Formulas.shamanAusterity = {
 	spiritPct = 1.25, spiritExp = 1,	-- + 1.25% x Spirit melee damage
 	waterPct = 0.40, waterExp = 1.25, waterRef = 0.64,	-- 40% of an average hit at rank 0.64 x expected skill, x (rank/that)^1.25
 	airExp = 1, airDiv = 80,		-- damage / (1 + 1.25% x Air), after Water's flat reduction
-	mindExp = 1.5, mindDiv = 0.75,		-- Mind^1.5 / 0.75 SP per melee hit
+	mindExp = 1.5, mindDiv = 2,		-- Mind^1.5 / 2 SP per melee hit (about a Sorcerer's regen while hitting with 20-30% of his points in Mind)
 	bodyExp = 1.75, bodyDiv = 100,		-- sqrt(full HP) x Body^1.75 / 100 x (0.5 + mastery/2) HP per melee hit
 	spellDiv = 130, spellCostExp = 1.75,	-- damage spells x (1 + school total/130), cost x that^1.75
 	healDiv = 260,				-- heals x (1 + school total/260), cost x the same

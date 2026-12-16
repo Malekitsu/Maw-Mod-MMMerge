@@ -1655,7 +1655,6 @@ Scripts/General/SwordSwing.lua
 Scripts/General/SYNC_SYSTEM_README.md
 Scripts/General/UsableItems.lua
 Scripts/General/VisibleGauntletsRefactored.lua
-Scripts/General/Weather.lua
 Scripts/General/Z_debugConsoleDisabler.txt
 Scripts/General/ZombiePlayers.lua
 Scripts/General/zzMaw-Statistics.lua
@@ -1903,3 +1902,5 @@ ExeMods/soloud_x86.dll
 Scripts.rar
 *.md
 MawDiag.txt
+MawSpellTrace.log
+Scripts/General/zzMaw_SpellTrace.lua

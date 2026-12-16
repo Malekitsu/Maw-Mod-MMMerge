@@ -1400,8 +1400,8 @@ local function stage_leech(t)
 		
 		local fullHP=GetMaxHP(pl) or 0 --if player is disintegrated
 		local manaLeechLeg=false
-		if hasLegendary(index,31) then
-			fullHP=getMaxMana(pl) or 0
+		if hasLegendary(index,31) and (getMaxMana(pl) or 0)>0 then
+			fullHP=getMaxMana(pl)
 			manaLeechLeg=true
 		end
 		--overkill does not leech: only damage the monster could actually

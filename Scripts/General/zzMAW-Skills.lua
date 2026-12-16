@@ -28,42 +28,36 @@ function MawHoldsBackMastery(pl, skill, mastery)
 end
 
 --Austerity: raising a skill past 3/6/9 grants the next mastery the class allows.
---Every skill already at a mastery (or higher) raises that mastery's requirement for the
---next one: +1 rank per skill for Expert, +2 for Master, +3 for Grandmaster. It is checked
---as a sorted set, so the order the skills were raised in does not matter: four Experts
---need ranks 4, 5, 6 and 7, held as 4/5/6/7 or 7/4/5/6 alike. Every skill counts, utility
---ones included. Masteries already held are never taken away. Trainers are not affected.
+--Every other skill already at that mastery or higher raises the requirement: Expert needs
+--rank 4 + 1 per skill at Expert or higher, Master 7 + 2 per skill at Master or higher,
+--Grandmaster 10 + 3 per Grandmaster (with 10 Grandmasters: Expert 14, Master 27, GM 40).
+--Only the skill being raised is checked against it. Every skill counts, utility ones
+--included, except Identify Monster (Austerity gives everyone GM10 in it). Masteries
+--already held are never taken away. Trainers are not affected.
 local masteryRequirement={3,6,9}
 local masteryStackStep={1,2,3}	--Expert, Master, Grandmaster
 local SKILL_IDS=128
 
---true if a skill at `rank` (the skill `self`, left out of the count) can join the
---skills that hold mastery `target` or higher
+--true if a skill at `rank` (the skill `self`, left out of the count) can reach mastery
+--`target`: rank >= base + 1 + step per other skill already at `target` or higher
 function MawStackedMasteryAllows(pl, target, rank, self)
 	local base=masteryRequirement[target-1]
 	if not base then
 		return true
 	end
-	local ranks={rank}
+	local held=0
 	for id=0,SKILL_IDS-1 do
-		if id~=self then
+		if id~=self and id~=const.Skills.IdentifyMonster then
 			local v=Skillz.get(pl,id)
 			if v and v>0 then
 				local s,m=SplitSkill(v)
 				if m>=target then
-					ranks[#ranks+1]=s
+					held=held+1
 				end
 			end
 		end
 	end
-	table.sort(ranks)
-	local step=masteryStackStep[target-1]
-	for i=1,#ranks do
-		if ranks[i]<base+1+(i-1)*step then
-			return false
-		end
-	end
-	return true
+	return rank>=base+1+held*masteryStackStep[target-1]
 end
 
 local function canAutoMaster(pl, skill, rank, m)
@@ -72,9 +66,8 @@ local function canAutoMaster(pl, skill, rank, m)
 		and MawStackedMasteryAllows(pl, m+1, rank, skill)
 end
 
---raising one skill can make room for another (A at Expert 4, B at 4 waiting: A to 5
---lets B in), and a skill held back may now be several masteries behind, so after a
---raise every skill is checked again, highest rank first
+--a skill held back (class limit, spellstrike hold-back, the count rule) may be several
+--masteries behind, so after a raise every skill is checked again, highest rank first
 local function recheckAutoMasteries(index)
 	local pl=Party[index]
 	if not pl or not vars.AusterityMode then
