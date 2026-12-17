@@ -15,8 +15,16 @@ for i=1,#itemListMM6 do
 	itemListMM6[i]=itemListMM6[i]+mm6offset
 end
 
+events.AddFirst("BeforeLoadMap", function()
+	if vars.RandomizerMode then
+		vars.RandomizerMonsters = true
+		vars.RandomizerQuestItems = true
+		vars.RandomizerMode = nil
+	end
+end)
+
 function events.LoadMap()
-	if not vars.RandomizerMode then return end
+	if not vars.RandomizerQuestItems then return end
 	if not vars.Randomizer then
 		vars.OriginalItemOrder=InitializeItemOrder()
 		vars.Randomizer=RandomizerInitialize(vars.OriginalItemOrder)
@@ -54,7 +62,7 @@ function RandomizerInitialize(items)
 end
 
 function events.LoadMap()
-	if not vars.RandomizerMode then return end
+	if not vars.RandomizerQuestItems then return end
 	for i=0,Map.Chests.High do
 		for k=1,Map.Chests[i].Items.High do
 			local it=Map.Chests[i].Items[k]
@@ -79,7 +87,7 @@ function events.LoadMap()
 end
 
 function events.Action(t)
-	if not vars.RandomizerMode then return end
+	if not vars.RandomizerQuestItems then return end
 	if t.Action==404 or t.Action==14 then
 		RunNextTick(function()
 			for idx, itemId in ipairs(vars.OriginalItemOrder) do
@@ -114,7 +122,7 @@ function events.LoadMap()
 	vars.RandomizerFixed=true
 end
 function events.BeforeLoadMap()
-	if vars.RandomizerMode then
+	if vars.RandomizerMonsters then
 		if not vars.MonsterShuffleList then
 			SetMonsterDensity()
 			local monsterPool = {}
@@ -372,38 +380,22 @@ function SetMonsterDensity()
 	end
 end
 
+Game.RandomizerMonsters = "OFF"
+Game.RandomizerQuestItems = "OFF"
+
 function events.GameInitialized2()
-	randomizerButton=CustomUI.CreateButton{
-		IconUp	 	= "TmblrOff",
-		IconDown	= "TmblrOn",
-		Screen		= 21,
-		Layer		= 0,
-		X		=	485,
-		Y		=	55,
-		Action	=	function()
-						if Game.RandomizerMode then
-							Game.RandomizerMode=false
-							randomizerButton.IUpSrc="TmblrOff"
-							randomizerButton.IDwSrc="TmblrOn"
-						else
-							Game.RandomizerMode=true
-							randomizerButton.IUpSrc="TmblrOn"
-							randomizerButton.IDwSrc="TmblrOff"
-						end
-					end
-	}
 	CustomUI.CreateText{
-		Text = " Randomizer",
+		Text = "Randomizer On",
 		X = 380,
 		Y = 58,
-		Width = 45,
+		Width = 160,
 		Height = 16,
-		Screen = 21
+		Screen = 21,
+		Condition = function() return Game.RandomizerMonsters == "ON" or Game.RandomizerQuestItems == "ON" end,
 	}
 end
 
 function events.BeforeNewGameAutosave()
-	if Game.RandomizerMode then
-		vars.RandomizerMode=true
-	end
+	vars.RandomizerMonsters = Game.RandomizerMonsters == "ON" or nil
+	vars.RandomizerQuestItems = Game.RandomizerQuestItems == "ON" or nil
 end

@@ -763,7 +763,7 @@ function events.GameInitialized2()
 end
 --BackupMapStats = deepcopy(Game.MapStats)
 function events.BeforeLoadMap()
-	if vars.RandomizerMode and not mapMonsterDensity then return end
+	if vars.RandomizerMonsters and not mapMonsterDensity then return end
 	AdjustMonsterDensity()
 end
 
