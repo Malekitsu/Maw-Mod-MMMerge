@@ -643,9 +643,9 @@ Formulas.legendary29CarnageMult = 0.25
 Formulas.shamanAusterity = {
 	fireRankExp = 1.25, fireHpExp = 0.75, fireDiv = 150,	-- Fire^1.25 x (monster's current HP)^0.75 / 150
 	earthExp = 2, earthDiv = 7,		-- + Earth^2 / 7 weapon damage, Armsmaster-style
-	spiritPct = 1, spiritExp = 1.25,	-- + 1% x Spirit^1.25 melee damage
+	spiritPct = 1.25, spiritExp = 1,	-- + 1.25% x Spirit melee damage
 	waterPct = 0.40, waterExp = 1.25, waterRef = 0.64,	-- 40% of an average hit at rank 0.64 x expected skill, x (rank/that)^1.25
-	airExp = 1.25, airDiv = 120,		-- damage / (1 + Air^1.25/120)
+	airExp = 1, airDiv = 80,		-- damage / (1 + 1.25% x Air), after Water's flat reduction
 	mindExp = 1.5, mindDiv = 2,		-- Mind^1.5 / 2 SP per melee hit (about a Sorcerer's regen while hitting with 20-30% of his points in Mind)
 	bodyExp = 1.75, bodyDiv = 100,		-- sqrt(full HP) x Body^1.75 / 100 x (0.5 + mastery/2) HP per melee hit
 	spellDiv = 130, spellCostExp = 1.75,	-- damage spells x (1 + school total/130), cost x that^1.75
@@ -719,6 +719,14 @@ Formulas.flatClassMaxReductionAusterity = 0.8
 
 function Formulas.flatClassCap()
 	return Formulas.austerity() and Formulas.flatClassMaxReductionAusterity or Formulas.flatClassMaxReduction
+end
+
+-- Austerity: Shaman Water and Mana Shield efficiency are divided by this in a small party:
+-- one member /2, two members /1.5, three or more /1
+Formulas.lowPartyDivisors = {2, 1.5}
+
+function Formulas.lowPartyDivisor(members)
+	return Formulas.lowPartyDivisors[members] or 1
 end
 
 function Formulas.shamanSchoolReference(level)

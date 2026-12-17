@@ -112,6 +112,10 @@ function calcManaShield(pl, damage)
 
 		-- Calculate mana efficiency based on skill and mastery levels
 		local manaEfficiency = manaShieldManaEfficiency(false, s)
+		--Austerity: less per mana in a party of one or two (MawLowPartyDivisor, zzMaw-Stats)
+		if MawLowPartyDivisor then
+			manaEfficiency = manaEfficiency/MawLowPartyDivisor()
+		end
 		local absorbShare=share
 		--Austerity Grandmaster: at most 75%, so heals have something to work on,
 		--but a hit that would take you to 0 HP or below is absorbed whole

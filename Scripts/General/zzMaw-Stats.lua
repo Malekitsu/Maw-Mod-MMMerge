@@ -408,6 +408,14 @@ local function levelHit(skill)
 	return cached[1], cached[2]
 end
 
+--Austerity: Shaman Water and Mana Shield efficiency are divided by this in a party of one or two
+function MawLowPartyDivisor()
+	if not (vars and vars.AusterityMode) then
+		return 1
+	end
+	return MawCore.Formulas.lowPartyDivisor(Party.High+1)
+end
+
 function shamanWaterFlat(pl)
 	local skill=SplitSkill(pl.Skills[const.Skills.Water])
 	if not (vars and vars.AusterityMode) then
@@ -421,7 +429,7 @@ function shamanWaterFlat(pl)
 	local lvl=pl.LevelBase
 	local _,_,_,avgTaken=getPlayerEstimatedVitality(lvl+1)
 	return round(getMonsterDamage(false,(lvl+1))*avgTaken*MawCore.Formulas.shamanAusterity.waterPct
-		*MawCore.Formulas.shamanSchoolFactor(skill, lvl))
+		*MawCore.Formulas.shamanSchoolFactor(skill, lvl)/MawLowPartyDivisor())
 end
 
 function seraphSpiritFlat(pl)
@@ -463,6 +471,11 @@ local function applyPostMitigation(pl, damage, originalDamage, ratioOnly)
 			damage=math.max(damage-flat, damage*(1-MawCore.Formulas.flatClassCap()))
 		end
 	end
+	--Austerity Shaman: Air divides after Water's flat reduction (classDamageReduction leaves it here)
+	if table.find(shamanClass, pl.Class) and vars and vars.AusterityMode then
+		local air=SplitSkill(pl.Skills[const.Skills.Air])
+		damage=math.max(damage/MawCore.Formulas.shamanAirDiv(air), originalDamage*MawCore.Formulas.damageFloor)
+	end
 	if shamanFloor then
 		damage=math.max(damage, shamanFloor)
 	end
@@ -471,6 +484,9 @@ end
 
 local function classDamageReduction(pl, damage, dkSkill)
 	if table.find(shamanClass, pl.Class) then
+		if vars and vars.AusterityMode then
+			return damage	--Austerity: Air divides after Water, in applyPostMitigation
+		end
 		local s=SplitSkill(pl.Skills[const.Skills.Air])
 		damage=damage/MawCore.Formulas.shamanAirDiv(s)
 	elseif table.find(dkClass, pl.Class) then
@@ -849,7 +865,8 @@ function mawTick_PowerLabels()
 		local i=Game.CurrentPlayer
 		if i<0 or i>Party.High then return end
 		local pl=Party[i]
-		DPS1, DPS2, DPS3, vitality=calcPowerVitality(pl, true)
+		local shownVitality
+		DPS1, DPS2, DPS3, vitality, shownVitality=calcPowerVitality(pl, true)
 		--get spell and its damage
 		spellIndex = pl.AttackSpell==0 and pl.QuickSpell or pl.AttackSpell
 		
@@ -858,7 +875,12 @@ function mawTick_PowerLabels()
 		else
 		    Game.GlobalTxt[47]=string.format("M/R:%s/%s\n\n\n\n\n\n\n",StrColor(255,0,0,DPS1),StrColor(200,200,0,DPS2))
 		end
-		Game.GlobalTxt[172]=string.format("Vitality: %s\n\n\n\n\n\n\n\n",StrColor(0,255,0,vitality))
+		if vars.AusterityMode then
+			--Austerity: vitality / sustained vitality (with healing, see calcPowerVitality)
+			Game.GlobalTxt[172]=string.format("Vit/Sus: %s/%s\n\n\n\n\n\n\n\n",StrColor(0,255,0,vitality),StrColor(0,200,255,shownVitality))
+		else
+			Game.GlobalTxt[172]=string.format("Vitality: %s\n\n\n\n\n\n\n\n",StrColor(0,255,0,vitality))
+		end
 	else
 		Game.GlobalTxt[47]="Condition"
 		Game.GlobalTxt[172]="Quick Spell"
@@ -974,7 +996,12 @@ function calcPowerVitality(pl, statsMenu)
 			local share=s>0 and manaShieldShare(i, m) or 0
 			if share>0 then
 				local sp=getMaxMana(pl)
-				local efficiency=round(manaShieldManaEfficiency(false, s)*100)/100
+				--character sheet: the shield holds the mana you have now, not a full pool
+				--(item tooltips and Retaliation keep the full pool)
+				if statsMenu then
+					sp=math.max(math.min(pl.SP, sp), 0)
+				end
+				local efficiency=round(manaShieldManaEfficiency(false, s)/MawLowPartyDivisor()*100)/100
 				local absorb=share
 				--Austerity Grandmaster takes lethal hits whole, so the whole shield counts
 				if vars.AusterityMode and m>=4 then
@@ -1005,6 +1032,7 @@ function calcPowerVitality(pl, statsMenu)
 	if Game.CharacterPortraits[pl.Face].Race==const.Race.Dragon then
 		dodgeChance = 1
 	end
+	local shieldedHP=fullHP
 	local fullHP=fullHP/dodgeChance
 	--resistances
 	res={0,1,2,3,7,8,12}
@@ -1020,13 +1048,28 @@ function calcPowerVitality(pl, statsMenu)
 		+ (1-res[7])*magicShare*2)*chanceToGetHit
 	
 	vitality=round(fullHP/reduction)
+	--share of an average hit that gets through, and of a hit of the type you resist worst
+	local taken=reduction*dodgeChance
+	local worst=1-acReduction
+	for v=1,7 do
+		worst=math.max(worst, 1-res[v])
+	end
+	worst=worst*chanceToGetHit*dodgeChance
+	--Austerity sustained vitality, shown next to vitality on the character sheet: (HP + six
+	--average Cure Diseases at the reference level) / damage taken / 3, so mitigation, which
+	--every heal is multiplied by, counts for more than raw HP; vitality itself is unchanged
+	local shown=vitality
+	if vars.AusterityMode and getPlayerEstimatedCureDisease then
+		shown=round((shieldedHP+6*getPlayerEstimatedCureDisease(lvl))/taken/3)
+	end
 	if statsMenu then
 		DPS1=shortenNumber(DPS1, 3)
 		DPS2=shortenNumber(DPS2, 3)
 		DPS3=shortenNumber(DPS3, 3)
 		vitality=shortenNumber(vitality, 3)
+		shown=shortenNumber(shown, 3)
 	end
-	return DPS1, DPS2, DPS3, vitality
+	return DPS1, DPS2, DPS3, vitality, shown, taken, worst
 end
 
 --racial skills down below
