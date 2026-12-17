@@ -2896,14 +2896,16 @@ end
 
 --Austerity: every damage spell priced by Formulas.austSpellScales (Ascension and the 1% slowdown;
 --the school doesn't change the price), times the cheap-spell boost its damage gets. Austerity Shamans use the Ascension skill itself
---(Novice at most) and keep their school-sum cost on top; Elementalists use their school average
+--(Novice at most) and keep their school-sum cost on top, on the listed cost (not x manaK); Elementalists use their school average
 --as Ascension and keep their stacks.
 local function austeritySpellCosts(pl, a, elementalist, id, personalityReduction, only)
 	local F=MawCore.Formulas
 	local shamanMult=1
 	if table.find(shamanClass, pl.Class) then
 		a=SplitSkill(pl:GetSkill(const.Skills.Learning))
-		shamanMult=F.shamanSpellCostMult(F.shamanSchoolSum(pl))
+		--his school cost is priced on the listed cost, as tuned before rules v3: the curve's
+		--Ascension-0 share (manaK) is divided out, so Ascension only adds its growth on top
+		shamanMult=F.shamanSpellCostMult(F.shamanSchoolSum(pl))/F.austSpell.manaK
 	end
 	--overload (focused Ascension): the normal cost x A less A mana, never below the normal cost
 	--(Formulas.austOverloadCost)
