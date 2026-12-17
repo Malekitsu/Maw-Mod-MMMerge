@@ -163,6 +163,8 @@ Engine.Addr = {
 	D3DDevice           = 0x38,
 	DirectDraw4         = 0x20,	-- engine texture creation 0x49BA2F: CreateSurface on [renderer+0x20], then QueryInterface with the IID at 0x4EB9C0 (bytes = IID_IDirect3DTexture2), disassembled 2026-12-14
 	D3DTexture2IID      = 0x4EB9C0,
+	StunSpellHitFlag    = 0x4370FB,	-- HitMonsterResolution, Stun branch: mov [ebp-0x20], ebx / jmp 0x437253; [ebp-0x20] ~= 0 skips the to-hit roll at 0x43726B, disassembled 2026-12-17
+	StunSpellContinue   = 0x437253,
 }
 
 -- Ledger of every binary patch MawCore applies. Nothing in the core may
@@ -651,6 +653,18 @@ function Engine.fixHazardTimer()
 			print(("%s: unexpected code at 0x%X, engine timer kept"):format(site.name, site.at))
 		end
 	end
+end
+
+function Engine.stunSpellAlwaysHits()
+	local A = Engine.Addr
+	if not codeIs(A.StunSpellHitFlag, {0x89, 0x5D, 0xE0, 0xE9, 0x50, 0x01, 0x00, 0x00}) then
+		print("StunSpellAlwaysHits: unexpected code at the Stun branch, engine to-hit roll kept")
+		return
+	end
+	Engine.asmpatch("StunSpellAlwaysHits", "Stun spell: no to-hit roll, like every other spell", A.StunSpellHitFlag, ([[
+		mov dword ptr [ebp-0x20], 1
+		jmp absolute 0x%X
+	]]):format(A.StunSpellContinue), 8)
 end
 
 local clientRect, cursorPoint

@@ -114,6 +114,7 @@ function Fixes.start()
 	end)
 
 	Engine.fixHazardTimer()
+	Engine.stunSpellAlwaysHits()
 
 	local DIALOG_EDGE_ROWS = 6
 	function events.WindowMessage(t)
