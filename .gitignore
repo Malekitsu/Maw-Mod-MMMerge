@@ -1904,3 +1904,14 @@ Scripts.rar
 MawDiag.txt
 MawSpellTrace.log
 Scripts/General/zzMaw_SpellTrace.lua
+MawPrivate/Audit.lua
+MawPrivate/build.bat
+MawPrivate/build.lua
+MawPrivate/decode.bat
+MawPrivate/decode.lua
+MawPrivate/key.txt
+MawPrivate/lib.lua
+MawPrivate/save000.dod
+MawPrivate/tools/host.c
+MawPrivate/tools/host.exe
+MawPrivate/tools/host.exe.manifest
