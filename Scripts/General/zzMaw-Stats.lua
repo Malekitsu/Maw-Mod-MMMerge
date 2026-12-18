@@ -1044,17 +1044,17 @@ function calcPowerVitality(pl, statsMenu)
 	local physShare=MawCore.Formulas.physicalVitalityShare
 	local magicShare=(1-physShare)/8
 	local magicTaken=(1-res[1])+(1-res[2])+(1-res[3])+(1-res[4])+(1-res[5])+(1-res[6])
-	local reduction= ((1-acReduction)*physShare + magicTaken*magicShare
-		+ (1-res[7])*magicShare*2)*chanceToGetHit
+	local reduction= (1-acReduction)*physShare*chanceToGetHit + magicTaken*magicShare
+		+ (1-res[7])*magicShare*2
 	
 	vitality=round(fullHP/reduction)
 	--share of an average hit that gets through, and of a hit of the type you resist worst
 	local taken=reduction*dodgeChance
-	local worst=1-acReduction
+	local worst=(1-acReduction)*chanceToGetHit
 	for v=1,7 do
 		worst=math.max(worst, 1-res[v])
 	end
-	worst=worst*chanceToGetHit*dodgeChance
+	worst=worst*dodgeChance
 	--Austerity sustained vitality, shown next to vitality on the character sheet: (HP + six
 	--average Cure Diseases at the reference level) / damage taken / 3, so mitigation, which
 	--every heal is multiplied by, counts for more than raw HP; vitality itself is unchanged

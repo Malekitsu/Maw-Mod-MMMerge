@@ -1965,9 +1965,8 @@ local function pstage_damageRecompute(t)
 	]]
 	roll=math.random()
 
-	local dodgeableHere=data.MonsterAction==2 or data.MonsterAction==3
-		or data.Object~=nil
-	local speedDodged=dodgeableHere and MawRollDodge(mon, pl)==false
+	local speedDodged=not MawEngineRollsHit(data) and MawIsPhysicalHit(data, t.DamageKind)
+		and MawRollDodge(mon, pl)==false
 	if dodgeChance>=roll or speedDodged then
 		t.Result=0
 		-- Use the same player that performed the dodge calculation

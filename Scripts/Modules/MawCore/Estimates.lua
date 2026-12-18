@@ -592,15 +592,14 @@ function getPlayerEstimatedVitality(lvl, damageKind)
 	local health = estimateHealth(lvl)
 	local share = MawCore.Formulas.physicalVitalityShare
 
-	--the swing has to land before anything gets to cut it, and Speed now
-	--dodges the elemental half too
 	local physical = estimatePhysicalDamageTaken(lvl)
 	local magic = estimateMagicDamageTaken(lvl)
-	local mitigation = physical*share + magic*(1-share)
+	local hit = estimateChanceToGetHit(lvl)
+	local mitigation = physical*hit*share + magic*(1-share)
 	if damageKind then
-		mitigation = damageKind==const.Damage.Phys and physical or magic
+		mitigation = damageKind==const.Damage.Phys and physical*hit or magic
 	end
-	local taken = mitigation*estimateChanceToGetHit(lvl)*estimateLegendaryDamageTaken(lvl)
+	local taken = mitigation*estimateLegendaryDamageTaken(lvl)
 
 	return health/taken*coverMultiplier(lvl), physical, magic, taken, health
 end

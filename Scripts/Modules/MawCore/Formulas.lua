@@ -128,7 +128,7 @@ function Formulas.enchantResistanceDamageTaken(itemResistance)
 	return 1/(itemResistance/100 + 1)
 end
 
-Formulas.speedDodgeShare = 0.5
+Formulas.speedDodgeShare = 0.75
 function Formulas.chanceToBeHit(speed, monsterLevel)
 	local expected = estimateStat(monsterLevel)
 	return 1/(1 + speed/(100 + expected)*Formulas.speedDodgeShare)
