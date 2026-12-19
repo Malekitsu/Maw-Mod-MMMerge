@@ -149,6 +149,7 @@ Scripts/General/zzMaw-Monsters.lua
 Scripts/General/zzMaw-MultiBag.lua
 Scripts/General/zzMaw-Multiplayer.lua
 Scripts/General/zzMAW-Skills.lua
+Scripts/General/zzMaw-SkillsFontAutoFit.lua
 Scripts/General/zzMaw-Spells.lua
 Scripts/General/zzMaw-Stats.lua
 Scripts/General/zzMaw-Survival.lua
