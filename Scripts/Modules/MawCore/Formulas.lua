@@ -379,15 +379,17 @@ end
 --     base spells      min(baseCap, a/s)^baseExp          below 1 when the school is higher
 --     dice spells      1 + dicePerRank x (s - a)          below 1 when Ascension is higher
 --     balanced spells  max(1, min(balancedCap, a/s))^balancedExp
--- k and manaK put an even build's Incinerate (29 + 1d18) at about 2/3 of the melee model's damage
--- per recovery, chain-casting it on about half of Meditation regen. Heals, control spells, focused
+-- k and manaK put an even build's Incinerate (29 + 1d18) at about 1-2x the melee model's damage
+-- per recovery (95-205%, enchants included), chain-casting it on about all of Meditation regen at
+-- levels 150-200 and more at lower and higher levels. (Dec 20: was k 0.82, manaK 0.35, about 2/3
+-- of melee on half of regen; cost x 1/0.35 and damage x (1/0.35)^0.5.) Heals, control spells, focused
 -- Ascension and the old-curve classes (dragons, Death Knights, Assassins) keep their own curves.
 Formulas.austSpell = {
-	k = 0.82, manaK = 0.35, growth = 1.035, manaGrowth = 1.05, breakRank = 60, slowPerRank = 0.01,
+	k = 1.386, manaK = 1, growth = 1.035, manaGrowth = 1.05, breakRank = 60, slowPerRank = 0.01,
 	baseCap = 3, baseExp = 0.5, balancedCap = 2, balancedExp = 0.5, dicePerRank = 0.005,
 	boostRefCost = 30, boostRefDelay = 90, boostCostExp = 0.55, boostRate = 0.10,
-	overloadAscDiv = 2, overloadCostAscDiv = 5, overloadExpBase = 0.5, overloadCostDiv = 100,
-	overloadExpFloor = 0.2, overloadFlat = 1,
+	overloadAscDiv = 2, overloadExpBase = 0.5, overloadCostDiv = 200, overloadExpFloor = 0.2,
+	overloadCostRef = 30, overloadFlat = 1,
 }
 
 local function austCurve(rate, a)
@@ -442,24 +444,26 @@ end
 -- the normal v3 cast (split modifier and cheap-spell boost included) with
 --   damage    x D^e, D = 1 + Ascension/overloadAscDiv,
 --             e = max(overloadExpFloor, overloadExpBase - GM cost/overloadCostDiv)
---   mana cost x C, C = 1 + Ascension/overloadCostAscDiv, less overloadFlat x C mana, never below
---             the normal cost (austOverloadCost)
--- Damage grows faster than cost, so cheap spells come out well ahead of a normal cast (more burst
--- and, while regen keeps up, more sustained damage) and 25-30 mana spells a little behind.
--- Cast time and enchants are those of the normal cast. Heals and the other spells keep the
--- focus curves further down. Returns the damage and the cost multiplier.
+--   mana cost x C, C = 1 + Ascension x GM cost/overloadCostRef, less overloadFlat x C mana, never
+--             below the normal cost (austOverloadCost); a 30 mana spell pays x(1 + Ascension)
+-- Cost grows with the spell's own cost and damage gains less the dearer the spell, so cheap spells
+-- come out well ahead of a normal cast and expensive ones about even or behind.
+-- Cast time and enchants are those of the normal cast. Utility and control spells pay the same C on
+-- their listed cost (ascendFocusCosts); heals keep the focus curves further down. Returns the damage
+-- and the cost multiplier.
 function Formulas.austOverload(a, cost)
 	local P = Formulas.austSpell
 	a = math.max(a or 0, 0)
 	local D = 1 + a/P.overloadAscDiv
 	local e = math.max(P.overloadExpFloor, P.overloadExpBase - (cost or 0)/P.overloadCostDiv)
-	return D^e, 1 + a/P.overloadCostAscDiv
+	return D^e, 1 + a*(cost or P.overloadCostRef)/P.overloadCostRef
 end
 
 -- overload mana cost from a spell's normal cost (before Personality): x C, less overloadFlat x C
--- mana (a flat discount that matters for cheap spells at low Ascension), never below the normal cost
-function Formulas.austOverloadCost(normal, a)
-	local _, A = Formulas.austOverload(a)
+-- mana (a flat discount that matters for cheap spells at low Ascension), never below the normal cost.
+-- cost: the spell's GM table cost, which sets C
+function Formulas.austOverloadCost(normal, a, cost)
+	local _, A = Formulas.austOverload(a, cost)
 	return math.max(normal, (normal - Formulas.austSpell.overloadFlat)*A)
 end
 
