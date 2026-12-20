@@ -3856,6 +3856,10 @@ function events.PlayerAttacked(t)
 	--go or the skill can never fire. What lands is a halved hit instead of a
 	--redirected one (MawCore/Formulas.soloCoverDamageTaken).
 	local solo=Party.Count==1
+	--Austerity goblins duck behind the others (MawGoblinDuckChance, zzMAW-Skills.lua)
+	local duck, anyCover=MawGoblinDuckChance(target, masteryRequired, function(s)
+		return 1-(0.99^s-0.05)
+	end)
 	cover={}
 	for i=0,Party.High do
 		local s, m= SplitSkill(Skillz.get(Party[i], 50))
@@ -3867,13 +3871,20 @@ function events.PlayerAttacked(t)
 		else
 			cover[i]=false
 		end
+		if duck and i~=target then
+			local chance=MawGoblinDuckApply(i, cover[i] and cover[i].Chance, duck, anyCover)
+			if chance and chance>0 then
+				cover[i]=cover[i] or {["Mastery"]=m}
+				cover[i].Chance=chance
+			end
+		end
 	end
 
 	--roll once per player with player and pick the one with max hp
 	coverPlayerIndex=-1
 	lastMaxHp=0
 	covered=false
-	for i=0,#cover-1 do
+	for i=0,Party.High do	--cover[0..High]: #cover-1 stopped one short of the last member
 		if cover[i] then
 			local hp=Party[i].HP/Party[i]:GetFullHP()
 			if cover[i].Chance>math.random() and hp>lastMaxHp then

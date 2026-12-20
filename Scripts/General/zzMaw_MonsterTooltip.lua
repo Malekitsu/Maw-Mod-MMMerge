@@ -82,7 +82,9 @@ function events.BuildMonsterInformationBox(t)
 		if mon.SpellChance>0 and mon.Spell>0 then
 			spellId=mon.Spell
 			spell=Game.Spells[spellId]
-			name=Game.SpellsTxt[spellId].Name
+			--the spell's own name, not a Weapon Mastery ability shown in its slot
+			local school=MawCore and MawCore.MeleeSchool
+			name=school and school.realName and school.realName(spellId) or Game.SpellsTxt[spellId].Name
 			skill=SplitSkill(mon.SpellSkill)
 			--damageType
 			damageType=spellToDamageKind[math.ceil(mon.Spell/11)]

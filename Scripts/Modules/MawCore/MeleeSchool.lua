@@ -295,6 +295,17 @@ function MeleeSchool.apply(index)
 	end
 end
 
+-- a spell's own name, also while apply() shows an ability in its slot: monsters' spells and
+-- other characters' real casts keep their names
+function MeleeSchool.realName(id)
+	local saved = applied and applied.spells[id]
+	if saved then
+		return saved.text.Name
+	end
+	local txt = Game.SpellsTxt[id]
+	return txt and txt.Name
+end
+
 -- ===========================================================================
 -- Spellbook and learning
 -- ===========================================================================
@@ -785,6 +796,25 @@ function MeleeSchool.start()
 
 	function events.CanLearnSpell(t)
 		canLearnSpell(t)
+	end
+
+	-- monster info: the game writes a monster's spell names from the spell texts, which show
+	-- the selected character's abilities in the slots; put the spells' own names back
+	function events.BuildMonsterInformationBox(t)
+		local mon = t.Monster
+		if not applied or not mon then
+			return
+		end
+		for field, id in pairs{SpellFirst = mon.Spell, SpellSecond = mon.Spell2} do
+			local line = t[field]
+			local saved = id and id > 0 and applied.spells[id]
+			if saved and line and line.Text then
+				local i, j = line.Text:find(Game.SpellsTxt[id].Name, 1, true)
+				if i then
+					line.Text = line.Text:sub(1, i - 1) .. saved.text.Name .. line.Text:sub(j + 1)
+				end
+			end
+		end
 	end
 
 	-- presentation rides on the two places that rewrite spell texts and costs

@@ -28,23 +28,19 @@ function MawHoldsBackMastery(pl, skill, mastery)
 end
 
 --Austerity: raising a skill past 3/6/9 grants the next mastery the class allows.
---Every other skill already at that mastery or higher raises the requirement: Expert needs
---rank 4 + 1 per skill at Expert or higher, Master 7 + 2 per skill at Master or higher,
---Grandmaster 10 + 3 per Grandmaster (with 10 Grandmasters: Expert 14, Master 27, GM 40).
+--Every other skill already at that mastery or higher raises the requirement, rounded up:
+--Expert needs rank 4 + 0.5 per skill at Expert or higher, Master 7 + 1.5 per skill at
+--Master or higher, Grandmaster 10 + 3 per Grandmaster (with 10 Grandmasters: Expert 9,
+--Master 22, GM 40). The steps are masteryStackStep below.
 --Only the skill being raised is checked against it. Every skill counts, utility ones
 --included, except Identify Monster (Austerity gives everyone GM10 in it). Masteries
 --already held are never taken away. Trainers are not affected.
 local masteryRequirement={3,6,9}
-local masteryStackStep={1,2,3}	--Expert, Master, Grandmaster
+local masteryStackStep={0.5,1.5,3}	--Expert, Master, Grandmaster; the total is rounded up
 local SKILL_IDS=128
 
---true if a skill at `rank` (the skill `self`, left out of the count) can reach mastery
---`target`: rank >= base + 1 + step per other skill already at `target` or higher
-function MawStackedMasteryAllows(pl, target, rank, self)
-	local base=masteryRequirement[target-1]
-	if not base then
-		return true
-	end
+--skills other than `self` (and Identify Monster) already at mastery `target` or higher
+local function stackedMasteryHeld(pl, target, self)
 	local held=0
 	for id=0,SKILL_IDS-1 do
 		if id~=self and id~=const.Skills.IdentifyMonster then
@@ -57,7 +53,28 @@ function MawStackedMasteryAllows(pl, target, rank, self)
 			end
 		end
 	end
-	return rank>=base+1+held*masteryStackStep[target-1]
+	return held
+end
+
+--true if a skill at `rank` (the skill `self`, left out of the count) can reach mastery
+--`target`: rank >= base + 1 + step per other skill already at `target` or higher (rounded up)
+function MawStackedMasteryAllows(pl, target, rank, self)
+	local base=masteryRequirement[target-1]
+	if not base then
+		return true
+	end
+	return rank>=base+1+math.ceil(stackedMasteryHeld(pl, target, self)*masteryStackStep[target-1])
+end
+
+--the rank a skill not yet at each mastery needs now (Expert, Master, Grandmaster = 2, 3, 4)
+--and how many skills already hold it; shown on the Skill Points description
+function MawStackedMasteryNeeds(pl)
+	local needs={}
+	for target=2,4 do
+		local held=stackedMasteryHeld(pl, target)
+		needs[target]={rank=masteryRequirement[target-1]+1+math.ceil(held*masteryStackStep[target-1]), held=held}
+	end
+	return needs
 end
 
 local function canAutoMaster(pl, skill, rank, m)
@@ -1342,6 +1359,47 @@ function events.LoadMap()
 	end
 end
 
+--Austerity, Goblin: a goblin with Cover ducks behind the others. When he is the target and his
+--Cover mastery reaches the attack's requirement, his own cover chance (chanceOf(his rank)) is
+--added to the others' rolls: to everyone who covers (Cover, covering on). With his own covering
+--off and nobody else covering, it goes to everyone else instead. The total is capped at 75%,
+--never below a character's own chance. He still covers the others as usual. Both cover handlers use it (melee here, missiles zzMaw-Monsters).
+local GOBLIN_DUCK_CAP=0.75
+
+local function coversOthers(i)
+	return vars.covering and vars.covering[i] and SplitSkill(Skillz.get(Party[i], 50))>0
+end
+
+function MawGoblinDuckChance(target, masteryRequired, chanceOf)
+	if not vars.AusterityMode or Party.Count<=1 then
+		return nil
+	end
+	local pl=Party[target]
+	if not pl or Game.CharacterPortraits[pl.Face].Race~=const.Race.Goblin then
+		return nil
+	end
+	local s, m=SplitSkill(Skillz.get(pl, 50))
+	if s<=0 or m<masteryRequired then
+		return nil
+	end
+	--only the covering characters get it, unless nobody covers and his own covering is off
+	local onlyCovering=vars.covering and vars.covering[target] and true or false
+	for i=0,Party.High do
+		if i~=target and coversOthers(i) then
+			onlyCovering=true
+		end
+	end
+	return chanceOf(s), onlyCovering
+end
+
+--the chance character i (not the goblin) rolls against a ducking goblin's attacker
+function MawGoblinDuckApply(i, own, duck, onlyCovering)
+	if onlyCovering and not coversOthers(i) then
+		return own
+	end
+	return math.max(own or 0, math.min((own or 0)+duck, GOBLIN_DUCK_CAP))
+end
+
 --plate&shield cover
 --change target
 function events.PlayerAttacked(t)
@@ -1379,6 +1437,9 @@ function events.PlayerAttacked(t)
 		--to go or the skill can never fire. What lands is a halved hit instead
 		--of a redirected one (MawCore/Formulas.soloCoverDamageTaken).
 		local solo=Party.Count==1
+		local duck, anyCover=MawGoblinDuckChance(t.PlayerSlot, masteryRequired, function(s)
+			return math.min(0.1+s*0.01, 0.1+skillCap[50]*0.01)
+		end)
 		cover={}
 		for i=0,Party.High do
 			local s, m= SplitSkill(Skillz.get(Party[i], 50))
@@ -1389,6 +1450,13 @@ function events.PlayerAttacked(t)
 				end
 			else
 				cover[i]=false
+			end
+			if duck and i~=t.PlayerSlot then
+				local chance=MawGoblinDuckApply(i, cover[i] and cover[i].Chance, duck, anyCover)
+				if chance and chance>0 then
+					cover[i]=cover[i] or {["Mastery"]=m}
+					cover[i].Chance=chance
+				end
 			end
 		end
 		--roll once per player with player and pick the one with max hp
