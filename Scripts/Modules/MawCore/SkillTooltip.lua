@@ -256,21 +256,25 @@ SkillTooltip.set(const.Skills.Learning, 1, function(pl)
 		local a = SplitSkill(pl.Skills[const.Skills.Learning])
 		local med = SplitSkill(pl.Skills[const.Skills.Meditation])
 		if isAscensionFocused(pl) then
-			local d4, costX = F.austOverload(s, 4)
-			local d25, d60 = F.austOverload(s, 25), F.austOverload(s, 60)
-			return string.format("%s\n\n%s (trained Ascension %s is above Meditation %s)\n\nAt skill %s:\n- Damage spells: mana cost %s (C = 1 + Ascension/5) less C mana, never below the normal cost; damage %s for a 4 mana spell, %s for 25 mana, %s for 60 mana and up (the dearer the spell, the less it gains); normal cast time\n\n- Healing base: %s\n- Healing scaling: %s\n\n- Other spells' mana cost grows with the spell's own cost:\n  a 2 mana spell costs %s, a 10 mana spell %s, a 30 mana spell %s\n- Heal and other cast time: %s\n",
+			local d4, c4 = F.austOverload(s, 4)
+			local d30 = F.austOverload(s, 30)
+			local _, c25 = F.austOverload(s, 25)
+			local d60, c60 = F.austOverload(s, 60)
+			return string.format("%s\n\n%s (trained Ascension %s is above Meditation %s)\n\nAt skill %s:\n- Damage spells: mana cost x C less C mana, never below the normal cost, C = 1 + Ascension x spell cost/30 (%s for a 4 mana spell, %s for 25 mana, %s for 60 mana); damage %s for a 4 mana spell, %s for 30 mana, %s for 60 mana and up (the dearer the spell, the less it gains); normal cast time\n\n- Healing base: %s\n- Healing scaling: %s\n\n- Utility and control spells: listed cost x C less C mana, C as for damage spells:\n  a 2 mana spell costs %s, a 10 mana spell %s, a 30 mana spell %s\n- Heal and other cast time: %s\n",
 				baseAscStr,
 				StrColor(255, 170, 0, "Focused casting: ON"), a, med,
 				StrColor(255, 255, 100, round(s * 10) / 10),
-				StrColor(255, 100, 100, string.format("x%.2f", costX)),
+				StrColor(255, 100, 100, string.format("x%.2f", c4)),
+				StrColor(255, 100, 100, string.format("x%.2f", c25)),
+				StrColor(255, 100, 100, string.format("x%.2f", c60)),
 				StrColor(0, 255, 0, string.format("x%.2f", d4)),
-				StrColor(0, 255, 0, string.format("x%.2f", d25)),
+				StrColor(0, 255, 0, string.format("x%.2f", d30)),
 				StrColor(0, 255, 0, string.format("x%.2f", d60)),
 				StrColor(0, 255, 0, "+" .. pct(F.focusHealBaseScale(s)) .. "%"),
 				StrColor(0, 255, 0, "+" .. pct(F.focusHealDiceScale(s)) .. "%"),
-				StrColor(255, 100, 100, shortenNumber(math.ceil(F.focusMana(2, s, m)), 3)),
-				StrColor(255, 100, 100, shortenNumber(math.ceil(F.focusMana(10, s, m)), 3)),
-				StrColor(255, 100, 100, shortenNumber(math.ceil(F.focusMana(30, s, m)), 3)),
+				StrColor(255, 100, 100, shortenNumber(math.ceil(F.austOverloadCost(2, s, 2)), 3)),
+				StrColor(255, 100, 100, shortenNumber(math.ceil(F.austOverloadCost(10, s, 10)), 3)),
+				StrColor(255, 100, 100, shortenNumber(math.ceil(F.austOverloadCost(30, s, 30)), 3)),
 				StrColor(255, 100, 100, "+" .. pct(F.ascensionRecoveryMult(s)) .. "%"))
 		end
 		focusLine = string.format("\nFocused casting: OFF. Train Ascension above Meditation (now %s vs %s) for much stronger, much costlier spells.\n", a, med)

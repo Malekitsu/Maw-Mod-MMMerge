@@ -2907,8 +2907,8 @@ local function austeritySpellCosts(pl, a, elementalist, id, personalityReduction
 		--Ascension-0 share (manaK) is divided out, so Ascension only adds its growth on top
 		shamanMult=F.shamanSpellCostMult(F.shamanSchoolSum(pl))/F.austSpell.manaK
 	end
-	--overload (focused Ascension): the normal cost x A less A mana, never below the normal cost
-	--(Formulas.austOverloadCost)
+	--overload (focused Ascension): the normal cost x C less C mana, never below the normal cost,
+	--C = 1 + Ascension x the spell's GM cost/30 (Formulas.austOverloadCost)
 	local overload=isAscensionFocused(pl)
 	for _, num in ipairs(onlyList(spells, only)) do
 		local _, manaMult=F.austSpellScales(a)
@@ -2920,7 +2920,7 @@ local function austeritySpellCosts(pl, a, elementalist, id, personalityReduction
 			if elementalist then
 				points=math.ceil((cost+vars.eleStacks[id])*mult*(1+vars.eleStacks[id]*0.075)*personalityReduction)
 			elseif overloaded then
-				points=math.ceil(F.austOverloadCost(cost*mult, a)*personalityReduction)
+				points=math.ceil(F.austOverloadCost(cost*mult, a, spellCost[num][masteryName[4]])*personalityReduction)
 			else
 				points=math.ceil(cost*mult*personalityReduction)
 			end
@@ -3138,13 +3138,17 @@ local function ascendFocusCosts(pl, s, m, personalityReduction, only)
 	end
 	for id=first,last do
 		local reserved=rework and ((buffSpell and buffSpell[id]) or (utilitySpell and utilitySpell[id]))
-		--damage spells with an Austerity row are priced in austeritySpellCosts (overload factor)
+		--damage spells with an Austerity row are priced in austeritySpellCosts (overload factor).
+		--Austerity: utility and control spells pay the same overload factor on their listed cost,
+		--C = 1 + Ascension x GM cost/30 (Formulas.austOverloadCost); other modes keep focusMana
 		if isFocusSpell(id) and not (healingSpells and healingSpells[id]) and not reserved
 				and not (austeritySpellPowers and austeritySpellPowers[id]) then
+			local gmCost=spellCost[id][masteryName[4]]
 			for v=1,4 do
 				local base=spellCost[id][masteryName[v]]
 				if base and base>0 then
-					Game.Spells[id]["SpellPoints" .. masteryName[v]]=math.min(math.ceil(F.focusMana(base, s, m)*personalityReduction), 65000)
+					local price=F.austerity() and F.austOverloadCost(base, s, gmCost or base) or F.focusMana(base, s, m)
+					Game.Spells[id]["SpellPoints" .. masteryName[v]]=math.min(math.ceil(price*personalityReduction), 65000)
 					focusTouched[id]=true
 				end
 			end
@@ -3449,7 +3453,7 @@ function mawBuffCast(pl, index, spellId)
 				local F=MawCore.Formulas
 				local base=spellCost[spellId][masteryName[math.max(fireM, 1)]]
 				local _, manaMult=F.austSpellScales(s)
-				castCost=math.ceil(F.austOverloadCost(base*manaMult*austerityCheapBoost(spellId, s), s)*getPersonalityManaCostReduction(pl))
+				castCost=math.ceil(F.austOverloadCost(base*manaMult*austerityCheapBoost(spellId, s), s, spellCost[spellId][masteryName[4]])*getPersonalityManaCostReduction(pl))
 			else
 				local base=spellPowers[spellId].cost[math.max(fireM, 1)]
 				castCost=math.ceil(MawCore.Formulas.focusMana(base, s, m)*getPersonalityManaCostReduction(pl))
