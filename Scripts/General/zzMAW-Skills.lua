@@ -1359,6 +1359,47 @@ function events.LoadMap()
 	end
 end
 
+--Austerity, Goblin: a goblin with Cover ducks behind the others. When he is the target and his
+--Cover mastery reaches the attack's requirement, his own cover chance (chanceOf(his rank)) is
+--added to the others' rolls: to everyone who covers (Cover, covering on). With his own covering
+--off and nobody else covering, it goes to everyone else instead. The total is capped at 75%,
+--never below a character's own chance. He still covers the others as usual. Both cover handlers use it (melee here, missiles zzMaw-Monsters).
+local GOBLIN_DUCK_CAP=0.75
+
+local function coversOthers(i)
+	return vars.covering and vars.covering[i] and SplitSkill(Skillz.get(Party[i], 50))>0
+end
+
+function MawGoblinDuckChance(target, masteryRequired, chanceOf)
+	if not vars.AusterityMode or Party.Count<=1 then
+		return nil
+	end
+	local pl=Party[target]
+	if not pl or Game.CharacterPortraits[pl.Face].Race~=const.Race.Goblin then
+		return nil
+	end
+	local s, m=SplitSkill(Skillz.get(pl, 50))
+	if s<=0 or m<masteryRequired then
+		return nil
+	end
+	--only the covering characters get it, unless nobody covers and his own covering is off
+	local onlyCovering=vars.covering and vars.covering[target] and true or false
+	for i=0,Party.High do
+		if i~=target and coversOthers(i) then
+			onlyCovering=true
+		end
+	end
+	return chanceOf(s), onlyCovering
+end
+
+--the chance character i (not the goblin) rolls against a ducking goblin's attacker
+function MawGoblinDuckApply(i, own, duck, onlyCovering)
+	if onlyCovering and not coversOthers(i) then
+		return own
+	end
+	return math.max(own or 0, math.min((own or 0)+duck, GOBLIN_DUCK_CAP))
+end
+
 --plate&shield cover
 --change target
 function events.PlayerAttacked(t)
@@ -1396,6 +1437,9 @@ function events.PlayerAttacked(t)
 		--to go or the skill can never fire. What lands is a halved hit instead
 		--of a redirected one (MawCore/Formulas.soloCoverDamageTaken).
 		local solo=Party.Count==1
+		local duck, anyCover=MawGoblinDuckChance(t.PlayerSlot, masteryRequired, function(s)
+			return math.min(0.1+s*0.01, 0.1+skillCap[50]*0.01)
+		end)
 		cover={}
 		for i=0,Party.High do
 			local s, m= SplitSkill(Skillz.get(Party[i], 50))
@@ -1406,6 +1450,13 @@ function events.PlayerAttacked(t)
 				end
 			else
 				cover[i]=false
+			end
+			if duck and i~=t.PlayerSlot then
+				local chance=MawGoblinDuckApply(i, cover[i] and cover[i].Chance, duck, anyCover)
+				if chance and chance>0 then
+					cover[i]=cover[i] or {["Mastery"]=m}
+					cover[i].Chance=chance
+				end
 			end
 		end
 		--roll once per player with player and pick the one with max hp

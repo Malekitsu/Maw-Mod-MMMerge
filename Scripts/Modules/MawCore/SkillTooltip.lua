@@ -440,6 +440,14 @@ local function manaShieldState(pl)
 		.. " (max " .. round(manaShieldMaxShare(m)*100) .. "%)\n")
 end
 
+--Austerity goblins duck behind the others (MawGoblinDuckChance, zzMAW-Skills.lua)
+local function goblinDuckText(pl)
+	if not (vars and vars.AusterityMode) or Game.CharacterPortraits[pl.Face].Race ~= const.Race.Goblin then
+		return ""
+	end
+	return StrColor(178, 255, 255, "\n\nGoblin: when you are the one attacked, your cover chance is added to the others' rolls to take the blow for you: to everyone who covers. With your own Cover switched off and nobody else covering, everyone else gets it. Your mastery decides which attacks you can duck; at most 75% each.")
+end
+
 SkillTooltip.set(50, 1, function(pl)
 	local s = SplitSkill(Skillz.get(pl, 50))
 	local chance = math.min(10 + s, 10 + skillCap[50])
@@ -452,7 +460,7 @@ SkillTooltip.set(50, 1, function(pl)
 	return "Cover Skill is a defensive prowess enabling a character to shield allies by intercepting incoming damage. This ability strategically positions the user as the primary target of enemy onslaughts, thereby protecting teammates who are more susceptible to damage.\n\nIf available, Expert, Master and Grandmaster is learned at skill "
 		.. (vars.insanityMode and "8-20-30" or "6-12-20")
 		.. ".\n\nGrants 10 plus 1% chance per skill point to Cover, up to 40%, however, something might happen once at max level....\n\nCurrent cover chance: " .. chance .. "%"
-		.. solo .. "\n\nPress P to enable/disable\n"
+		.. solo .. goblinDuckText(pl) .. "\n\nPress P to enable/disable\n"
 		.. toggleState("covering")
 end, "cover chance + toggle state")
 
