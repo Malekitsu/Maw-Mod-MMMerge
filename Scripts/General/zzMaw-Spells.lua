@@ -3732,6 +3732,13 @@ local function getCasterBuffSkill(spell)
 	if type(id)=="string" then
 		-- spécial (Temple/Scroll/Piédestal) : applique localement
 		local s, m, level=getSpecialBuffSkill()
+		--Austerity: a scroll's buff is cast at the reader's level as rank, GM, under the usual
+		--buff caps (zzzzzzMaw_ScrollsWands)
+		local scroll=id~="Temple" and vars.scrollBuffSkill and vars.scrollBuffSkill[spell]
+		if scroll then
+			local cap=(spell==83 or spell==85 or spell==86) and skillEffectCap.dayBuff or skillEffectCap.buff
+			s, m, level=math.min(scroll[1], cap), scroll[2], scroll[3]
+		end
 		if MAW_StrongerRemoteBuff then
 			return MAW_StrongerRemoteBuff(spell, s, m, level)
 		end

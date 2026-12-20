@@ -373,8 +373,8 @@ local function spPerLevel(lvl)
 	return math.min(growth*lvl/promotionLevel, growth) + SP_PER_LEVEL_MIN
 end
 
-local function computeMana(lvl)
-	local perLevel = spPerLevel(lvl)
+local function computeMana(lvl, perLevel)
+	perLevel = perLevel or spPerLevel(lvl)
 	local stat = estimateStat(lvl, true)
 	local skill = estimateCasterSkill(lvl)
 	local mastery = masteryForSkill(skill)
@@ -413,6 +413,12 @@ end
 
 function getPlayerEstimatedMana(lvl)
 	return estimateMana(lvl)
+end
+
+--the same estimate for a class with this mana per level (Game.Classes.SPFactor), not cached
+--(zzzzzzMaw_ScrollsWands: the regen discount on wand casts)
+function getPlayerEstimatedManaFor(lvl, perLevel)
+	return computeMana(lvl, perLevel)
 end
 
 function getPlayerEstimatedEffectiveMana(lvl)
