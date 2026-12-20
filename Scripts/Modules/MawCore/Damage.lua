@@ -1553,14 +1553,14 @@ local function stage_trackAndClamp(t)
 				if slot then
 					checkSkills(slot)
 				end
-				name=Game.SpellsTxt[data.Object.SpellType].Name
+				name=MawCore.MeleeSchool.realName(data.Object.SpellType)
 				attackIsSpell=true
 			else
 				name=t.Player.Name
 				shoot="shoots"
 			end
 		elseif data.Spell then
-			name=Game.SpellsTxt[data.Spell].Name
+			name=MawCore.MeleeSchool.realName(data.Spell)
 			attackIsSpell=true
 		else
 			name=t.Player.Name
