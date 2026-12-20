@@ -370,6 +370,12 @@ end
 
 function events.BuildStatInformationBox(t)
 	if vars and vars.AusterityMode and t.Header and t.Header:lower():find("skill points", 1, true) then
-		t.Text = (t.Text or "") .. MawCore.Spellstrike.skillPointsText(t.Player)
+		local needs=""
+		if MawStackedMasteryNeeds and t.Player then
+			local n=MawStackedMasteryNeeds(t.Player)
+			needs=string.format("\n\nAuto-mastery now needs rank %s for Expert (%d skills at Expert or better), %s for Master (%d at Master or better) and %s for Grandmaster (%d at Grandmaster). Every skill already there raises it, except Identify Monster.",
+				StrColor(255, 255, 100, n[2].rank), n[2].held, StrColor(255, 255, 100, n[3].rank), n[3].held, StrColor(255, 255, 100, n[4].rank), n[4].held)
+		end
+		t.Text = (t.Text or "") .. needs .. MawCore.Spellstrike.skillPointsText(t.Player)
 	end
 end

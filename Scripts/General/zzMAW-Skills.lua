@@ -28,23 +28,19 @@ function MawHoldsBackMastery(pl, skill, mastery)
 end
 
 --Austerity: raising a skill past 3/6/9 grants the next mastery the class allows.
---Every other skill already at that mastery or higher raises the requirement: Expert needs
---rank 4 + 1 per skill at Expert or higher, Master 7 + 2 per skill at Master or higher,
---Grandmaster 10 + 3 per Grandmaster (with 10 Grandmasters: Expert 14, Master 27, GM 40).
+--Every other skill already at that mastery or higher raises the requirement, rounded up:
+--Expert needs rank 4 + 0.5 per skill at Expert or higher, Master 7 + 1.5 per skill at
+--Master or higher, Grandmaster 10 + 3 per Grandmaster (with 10 Grandmasters: Expert 9,
+--Master 22, GM 40). The steps are masteryStackStep below.
 --Only the skill being raised is checked against it. Every skill counts, utility ones
 --included, except Identify Monster (Austerity gives everyone GM10 in it). Masteries
 --already held are never taken away. Trainers are not affected.
 local masteryRequirement={3,6,9}
-local masteryStackStep={1,2,3}	--Expert, Master, Grandmaster
+local masteryStackStep={0.5,1.5,3}	--Expert, Master, Grandmaster; the total is rounded up
 local SKILL_IDS=128
 
---true if a skill at `rank` (the skill `self`, left out of the count) can reach mastery
---`target`: rank >= base + 1 + step per other skill already at `target` or higher
-function MawStackedMasteryAllows(pl, target, rank, self)
-	local base=masteryRequirement[target-1]
-	if not base then
-		return true
-	end
+--skills other than `self` (and Identify Monster) already at mastery `target` or higher
+local function stackedMasteryHeld(pl, target, self)
 	local held=0
 	for id=0,SKILL_IDS-1 do
 		if id~=self and id~=const.Skills.IdentifyMonster then
@@ -57,7 +53,28 @@ function MawStackedMasteryAllows(pl, target, rank, self)
 			end
 		end
 	end
-	return rank>=base+1+held*masteryStackStep[target-1]
+	return held
+end
+
+--true if a skill at `rank` (the skill `self`, left out of the count) can reach mastery
+--`target`: rank >= base + 1 + step per other skill already at `target` or higher (rounded up)
+function MawStackedMasteryAllows(pl, target, rank, self)
+	local base=masteryRequirement[target-1]
+	if not base then
+		return true
+	end
+	return rank>=base+1+math.ceil(stackedMasteryHeld(pl, target, self)*masteryStackStep[target-1])
+end
+
+--the rank a skill not yet at each mastery needs now (Expert, Master, Grandmaster = 2, 3, 4)
+--and how many skills already hold it; shown on the Skill Points description
+function MawStackedMasteryNeeds(pl)
+	local needs={}
+	for target=2,4 do
+		local held=stackedMasteryHeld(pl, target)
+		needs[target]={rank=masteryRequirement[target-1]+1+math.ceil(held*masteryStackStep[target-1]), held=held}
+	end
+	return needs
 end
 
 local function canAutoMaster(pl, skill, rank, m)
