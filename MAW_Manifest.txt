@@ -170,9 +170,12 @@ Scripts/General/zzzMaw_Experience.lua
 Scripts/General/zzzOnlineVariableSender.lua
 Scripts/General/zzzzMalekith-Randomizer.lua
 Scripts/General/zzzzzMaw_Core.lua
+Scripts/General/zzzzzzMaw_ChestLock.lua
+Scripts/General/zzzzzzMaw_CureBundle.lua
 Scripts/General/zzzzzzMaw_IceBlastAim.lua
 Scripts/General/zzzzzzMaw_PermanentBuffs.lua
 Scripts/General/zzzzzzMaw_RepairIdentify.lua
+Scripts/General/zzzzzzMaw_ScrollsWands.lua
 Scripts/General/zzzzzzMaw_ShopPrices.lua
 Scripts/General/zzzzzzMaw_SightGate.lua
 Scripts/General/zzzzzzMaw_SpellTweaks.lua
