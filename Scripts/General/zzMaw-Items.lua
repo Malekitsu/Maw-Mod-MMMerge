@@ -3041,7 +3041,8 @@ local function addWeaponRows(pl, index, it, txt, tab, floorPaid)
 	if skill==7 then
 		armsDmg=0
 	end
-	--floor: a weapon skill point is always worth at least 1 average damage.
+	--floor: a weapon skill point is always worth at least 1 average damage
+	--(Austerity: the skill's % of Formulas.austSkillFloor if more).
 	--armsDmg/mult recovers what the percentage is applied to, so the top-up is
 	--only what the percentage failed to deliver on a weak weapon
 	--the top-up is a skill bonus, so a second weapon of the same skill does not
@@ -3051,7 +3052,8 @@ local function addWeaponRows(pl, index, it, txt, tab, floorPaid)
 			floorPaid[skill]=true
 		end
 		local scalable=bonus+sidesBonus*txt.Mod1DiceCount/2+armsDmg/mult
-		add=add+math.max(s2-scalable*(mult-1),0)
+		local perPoint=MawCore.Formulas.skillDamageFloorPerPoint(skillDamage[skill])
+		add=add+math.max(s2*perPoint-scalable*(mult-1),0)
 	end
 	local totBonus=armsDmg+add
 	if skill ~= 5 then
@@ -3097,21 +3099,24 @@ local function addArmorSkillAC(pl, tab)
 	local shieldMult=(skillItemAC[const.Skills.Shield][m]*s/100)
 	local shieldResMult=(skillItemRes[const.Skills.Shield][m]*s/100)
 
-	itemArmorClassBonus1=math.round(armorAC*armorMult)
+	--Austerity: the % counts the armor/shield AC as at least Formulas.austSkillFloor
+	local armorBase=armorAC>=1 and MawCore.Formulas.skillFloorValue(armorAC) or 0
+	local shieldBase=shieldAC>=1 and MawCore.Formulas.skillFloorValue(shieldAC) or 0
+	itemArmorClassBonus1=math.round(armorBase*armorMult)
 	if armorAC>=1 and vars.AusterityMode then
 		itemArmorClassBonus1=math.max(itemArmorClassBonus1,math.round(bodyS*bodyM)*2)
 	end
-	itemArmorClassBonus2=math.round(shieldAC*shieldMult)
+	itemArmorClassBonus2=math.round(shieldBase*shieldMult)
 	if shieldAC>=1 and vars.AusterityMode then
 		itemArmorClassBonus2=math.max(itemArmorClassBonus2,math.round(s*m)*2)
 	end
 	tab[10]=tab[10]+itemArmorClassBonus1+itemArmorClassBonus2
 
-	itemResistanceBonus1=math.round(armorAC*armorResMult)
+	itemResistanceBonus1=math.round(armorBase*armorResMult)
 	if armorAC>=1 and vars.AusterityMode then
 		itemResistanceBonus1=math.max(itemResistanceBonus1,math.round(bodyS*bodyM)*2)
 	end
-	itemResistanceBonus2=math.round(shieldAC*shieldResMult)
+	itemResistanceBonus2=math.round(shieldBase*shieldResMult)
 	if shieldAC>=1 and vars.AusterityMode then
 		itemResistanceBonus2=math.max(itemResistanceBonus2,math.round(s*m)*2)
 	end
@@ -3364,7 +3369,7 @@ local function addWeaponACRes(pl, index, tab)
 				local s,m=SplitSkill(pl:GetSkill(skill))
 				s=s+10
 				local attack = GetWeaponDamageRows(it)
-				local bonusBase = round(attack)
+				local bonusBase = MawCore.Formulas.skillFloorValue(round(attack))
 				local bonusAC = round(skillAC[skill][m]*bonusBase/100*s)
 				local bonusRes = round(skillResistance[skill][m]*bonusBase/100*s)
 				tab[10]=tab[10]+bonusAC
@@ -3431,7 +3436,7 @@ local function addStaffPartyRes(tab)
 				local s,m=SplitSkill(Party[i]:GetSkill(const.Skills.Staff))
 				s=s+10
 				local attack = GetWeaponDamageRows(it)
-				local bonusBase = round(attack)
+				local bonusBase = MawCore.Formulas.skillFloorValue(round(attack))
 				bonusRes = bonusRes + round(skillResistance[skill][m]*bonusBase/100*s)
 			end
 		end

@@ -211,6 +211,33 @@ function Formulas.austerity()
 	return vars ~= nil and vars.AusterityMode == true
 end
 
+-- AUSTERITY SKILL FLOOR -- the one number to edit.
+-- Every skill % that is taken of an item value counts that value as at least
+-- this much in Austerity: weapon AC and resistances (Staff, Sword, Spear; the
+-- Staff's party resistances too), body armor and shield AC and resistances
+-- (of the worn armor AC / the shield's AC), and weapon damage (of the weapon
+-- rows + Armsmaster). 100 means a % is never worth less than its own number
+-- per rank: Spear GM 8% -> at least 8 AC per rank, weapon damage 4% -> at
+-- least 4 damage per point. 0 turns it off (damage then keeps MAW's 1 per point).
+Formulas.austSkillFloor = 100
+
+-- The item value a skill % is taken of: the value, or the Austerity floor if higher.
+function Formulas.skillFloorValue(value)
+	if Formulas.austerity() then
+		return math.max(value, Formulas.austSkillFloor)
+	end
+	return value
+end
+
+-- Damage a weapon skill point is worth at least: MAW's 1, or the skill's % of
+-- the Austerity floor if that is more.
+function Formulas.skillDamageFloorPerPoint(pct)
+	if Formulas.austerity() then
+		return math.max(1, pct*Formulas.austSkillFloor/100)
+	end
+	return 1
+end
+
 -- MAW's spell damage and mana from Ascension (a), getAscensionManaMult in Estimates.lua:
 --   level = level with ascensionRefMana effective mana + level with skill a
 --   mult  = estimated effective mana at that level / ascensionRefMana
