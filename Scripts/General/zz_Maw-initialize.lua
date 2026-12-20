@@ -1,8 +1,7 @@
 -- MAW Settings Loader
 -- This script loads settings from the external MAWSettings.lua file
 
-local function createDefaultSettingsFile(settingsPath)
-    local defaultSettings = [[-- MAW Settings Configuration File
+local defaultSettingsText = [[-- MAW Settings Configuration File
 -- This file stores all configurable settings for the Might and Magic 8 ONLINE mod
 -- Edit these values to customize your gameplay experience
 
@@ -35,7 +34,11 @@ return {
     enableAllTrainers = true,           -- find trainers that weren't previously available in all continents
     onlineQualityOfLifeFeatures = true, -- remove travel/training time, coaches/ships always available
 	teleportDeadMonstersAndCraftingKey = 75, -- teleports up to 30 monsters and 30 crafting items to the player location
-    
+
+    -- Randomizer (read when a new game starts, a running game keeps its choice)
+    randomizerMonsters = false,         -- shuffle the monsters of every map
+    randomizerQuestItems = false,       -- shuffle quest items and keys
+
     -- Movement
     fasterStrafing = true,              -- faster strafing speed
     slowerBackpedaling = true,          -- slower backpedaling speed
@@ -225,10 +228,11 @@ return {
 --PA1= 253	
 --OEM_CLEAR= 254
 ]]
-    
+
+local function createDefaultSettingsFile(settingsPath)
     local file = io.open(settingsPath, "w")
     if file then
-        file:write(defaultSettings)
+        file:write(defaultSettingsText)
         file:close()
         print("Created default MAWSettings.lua file")
         return true
@@ -236,6 +240,50 @@ return {
         print("Error: Could not create MAWSettings.lua file")
         return false
     end
+end
+
+local function addMissingSettings(settingsPath, settings)
+    local file = io.open(settingsPath, "r")
+    if not file then
+        return settings
+    end
+    local text = file:read("*a")
+    file:close()
+    local ok, defaults = pcall(function() return assert(loadstring(defaultSettingsText))() end)
+    if not ok or type(defaults) ~= "table" then
+        return settings
+    end
+    local missing = {}
+    for line in defaultSettingsText:gmatch("[^\r\n]+") do
+        local key = line:match("^%s*([%w_]+)%s*=")
+        if key and defaults[key] ~= nil and not ("\n" .. text):find("[^%w_]" .. key .. "%s*=") then
+            if type(defaults[key]) == "boolean" then
+                line = line:gsub("=%s*true", "= false", 1)
+            end
+            missing[#missing + 1] = line
+        end
+    end
+    local _, brace = text:find("return%s*{")
+    if #missing == 0 or not brace then
+        return settings
+    end
+    file = io.open(settingsPath, "w")
+    if not file then
+        return settings
+    end
+    file:write(text:sub(1, brace) .. "\n" .. table.concat(missing, "\n") .. text:sub(brace + 1))
+    file:close()
+    local loaded, updated = pcall(dofile, settingsPath)
+    if loaded and type(updated) == "table" then
+        print("Added missing MAW settings: " .. #missing)
+        return updated
+    end
+    file = io.open(settingsPath, "w")
+    if file then
+        file:write(text)
+        file:close()
+    end
+    return settings
 end
 
 local function loadMAWSettings()
@@ -250,7 +298,7 @@ local function loadMAWSettings()
         -- Load the settings using dofile
         local success, settings = pcall(dofile, settingsPath)
         if success and type(settings) == "table" then
-            return settings
+            return addMissingSettings(settingsPath, settings)
         else
             print("Error loading settings file, using fallback defaults...")
             -- Don't overwrite existing file, just use fallback
@@ -293,6 +341,8 @@ AlchemyBagKey = mawSettings.AlchemyBagKey
 disableSpellBookRework = mawSettings.disableSpellBookRework
 teleportDeadMonstersAndCraftingKey = mawSettings.teleportDeadMonstersAndCraftingKey
 crashDiagnostics = mawSettings.crashDiagnostics
+randomizerMonsters = mawSettings.randomizerMonsters
+randomizerQuestItems = mawSettings.randomizerQuestItems
 
 -- Store settings in vars for access by other scripts
 function events.LoadMap()
@@ -569,15 +619,13 @@ function events.MultiplayerInitialized()
     end
 
     -- Define switches
-    createSwitch(164, "Buff Rework", "buffRework", {"ON","OFF"})
-    createSwitch(191, "M&M6 Projectiles", "restoreProjectiles", {"ON","OFF"})
-    createSwitch(218, "Homing Projectiles", "homingProjectiles", {"ON","OFF"})
-    createSwitch(245, "Damage on Friendly Units", "friendlyDamage", {"ON","OFF"})
-    createSwitch(272, "Loot Filter", "lootFilter", {"OFF","Common", "Uncom.", "Rare", "Epic","Ancient","Primordial"})
-    createSwitch(299, "Extra Item Tooltip", "extraItemTooltip", {"OFF","ON"})
-    createSwitch(326, "Trainer Hints", "trainerHints", {"OFF","ON"})
-    createSwitch(353, "Random Monsters (New Run)", "RandomizerMonsters", {"OFF","ON"}, Game)
-    createSwitch(380, "Random Quest Items (New Run)", "RandomizerQuestItems", {"OFF","ON"}, Game)
+    createSwitch(170, "Buff Rework", "buffRework", {"ON","OFF"})
+    createSwitch(205, "M&M6 Projectiles", "restoreProjectiles", {"ON","OFF"})
+    createSwitch(240, "Homing Projectiles", "homingProjectiles", {"ON","OFF"})
+    createSwitch(275, "Damage on Friendly Units", "friendlyDamage", {"ON","OFF"})
+    createSwitch(310, "Loot Filter", "lootFilter", {"OFF","Common", "Uncom.", "Rare", "Epic","Ancient","Primordial"})
+    createSwitch(345, "Extra Item Tooltip", "extraItemTooltip", {"OFF","ON"})
+    createSwitch(380, "Trainer Hints", "trainerHints", {"OFF","ON"})
 	
     function events.OpenExtraSettingsMenu()
         for _, v in pairs(mawSettingsButton) do

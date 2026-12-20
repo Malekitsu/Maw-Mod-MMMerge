@@ -4423,7 +4423,15 @@ function events.KeyDown(t)
 						local pl=Party[j]
 						for k=1,pl.Items.High do
 							if isGemOfTier(pl.Items[k], i) then
-								pl.Items[k].Number=0
+								local cell=0
+								while cell<126 and pl.Inventory[cell]~=k do
+									cell=cell+1
+								end
+								if cell<126 then
+									pl:RemoveFromInventory(cell)
+								else
+									pl.Items[k].Number=0
+								end
 								gemsRemoved=gemsRemoved+1
 								if gemsRemoved==3 then
 									evt.Add("Items",1041)

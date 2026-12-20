@@ -380,9 +380,6 @@ function SetMonsterDensity()
 	end
 end
 
-Game.RandomizerMonsters = "OFF"
-Game.RandomizerQuestItems = "OFF"
-
 function events.GameInitialized2()
 	CustomUI.CreateText{
 		Text = "Randomizer On",
@@ -391,11 +388,11 @@ function events.GameInitialized2()
 		Width = 160,
 		Height = 16,
 		Screen = 21,
-		Condition = function() return Game.RandomizerMonsters == "ON" or Game.RandomizerQuestItems == "ON" end,
+		Condition = function() return randomizerMonsters or randomizerQuestItems end,
 	}
 end
 
 function events.BeforeNewGameAutosave()
-	vars.RandomizerMonsters = Game.RandomizerMonsters == "ON" or nil
-	vars.RandomizerQuestItems = Game.RandomizerQuestItems == "ON" or nil
+	vars.RandomizerMonsters = randomizerMonsters or nil
+	vars.RandomizerQuestItems = randomizerQuestItems or nil
 end
