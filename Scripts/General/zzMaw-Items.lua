@@ -2006,7 +2006,8 @@ function checktext(MaxCharges,bonus2,it)
 		[76] = " +" .. math.floor(bonusEffects[76].statModifier * mult) .. " Intellect and Accuracy.",
 		[77] = " +" .. math.floor(bonusEffects[77].statModifier * mult) .. " Might, Intellect and Personality.",
 		[78] = " +" .. math.floor(bonusEffects[78].statModifier * mult) .. " Elemental Resistances.",
-		[79] = " +" .. math.floor(bonusEffects[79].statModifier * mult) .. " Body and mind Resistances.",
+		[79] = " +" .. math.floor(bonusEffects[79].statModifier * mult
+			* ((MawAusterityStats and MawAusterityStats.on()) and MawAusterityStats.MIND_BODY_MULT or 1)) .. " Body and mind Resistances.",
 		[80] = " +" .. math.floor(bonusEffects[80].statModifier * mult) .. " to Seven Stats, HP, SP, Armor, Resistances.",
 	}
 
@@ -2849,8 +2850,10 @@ local function collectEnchant(index, it, bonus, power, tab, isSecond)
 	if txt.EquipStat==5 and txt.Mod2==0 then
 		power=math.ceil(power*1.5)
 	end
+	local austStats=MawAusterityStats and MawAusterityStats.on() and MawAusterityStats
 	if bonus<=10 then
-		tab[bonus]=tab[bonus]+power
+		--Austerity: AC enchants count double (zzzzzzMaw_AusterityStats.lua)
+		tab[bonus]=tab[bonus]+((bonus==10 and austStats) and power*austStats.AC_MULT or power)
 		--legendary power 12: stat enchants echo into their counterparts
 		if table.find(vars.legendaries[index], 12) then
 			if bonus==1 or bonus==5 then -- might or accuracy
@@ -2868,7 +2871,14 @@ local function collectEnchant(index, it, bonus, power, tab, isSecond)
 			value=power+10
 		end
 		value=MawCore.Formulas.resistanceEnchantPower(value, GetItemEquipStat(it)==10)
-		res[bonus]=math.max(res[bonus] or 0, value)
+		if austStats then
+			--Austerity: a + resistance (stacks, armor skill multiplies it) plus the item
+			--reduction of a one-element resistance (zzzzzzMaw_AusterityStats.lua)
+			tab[bonus]=tab[bonus]+value
+			res[bonus]=math.max(res[bonus] or 0, austStats.pctPart(value))
+		else
+			res[bonus]=math.max(res[bonus] or 0, value)
+		end
 	elseif bonusBaseEnchantSkill[bonus] then
 		local slot=bonusBaseEnchantSkill[bonus]+50
 		tab[slot]=(tab[slot] or 0)+power
@@ -2876,7 +2886,8 @@ local function collectEnchant(index, it, bonus, power, tab, isSecond)
 end
 
 --phase 1: equipment effects keyed by the special-enchant id (it.Bonus2)
-local function collectEquipEffects(it, tab)
+local function collectEquipEffects(index, it, tab)
+	local austStats=MawAusterityStats and MawAusterityStats.on() and MawAusterityStats
 	--fix for double enchants
 	if it.Bonus2==62 then
 		tab[74]=(tab[74] or 0)+3
@@ -2891,6 +2902,9 @@ local function collectEquipEffects(it, tab)
 					tab[i]=tab[i]+bonusData.statModifier*mult
 				end
 			elseif bonusData.bonusValues then
+				if austStats and it.Bonus2==austStats.MIND_BODY_ENCHANT then
+					mult=mult*austStats.MIND_BODY_MULT
+				end
 				for i=1,3 do
 					if bonusData.bonusValues[i] then
 						local modifier=bonusData.statModifier
@@ -2900,6 +2914,13 @@ local function collectEquipEffects(it, tab)
 							tab[bonusData.bonusValues[i]]=round(tab[bonusData.bonusValues[i]]+modifier*mult)
 						end
 					end
+				end
+				--Austerity: a special that adds ONE resistance also gives its item reduction
+				local only=bonusData.bonusValues[1]
+				if austStats and not bonusData.bonusValues[2] and only>=11 and only<=16
+						and type(bonusData.statModifier)=="number" then
+					local res=vars.normalEnchantResistance[index]
+					res[only]=math.max(res[only] or 0, austStats.pctPart(bonusData.statModifier*mult))
 				end
 			end
 		end
@@ -2922,6 +2943,21 @@ local function collectArtifactBonuses(pl, index, it, tab)
 	end
 	for key,value in pairs(bonuses.Stats) do
 		tab[key+1]=tab[key+1]+value
+	end
+	--Austerity: an artifact with exactly one resistance also gives that element's item
+	--reduction (zzzzzzMaw_AusterityStats.lua); immunities don't count
+	local austStats=MawAusterityStats and MawAusterityStats.on() and MawAusterityStats
+	if austStats then
+		local onlyKey, count=nil, 0
+		for key,value in pairs(bonuses.Stats) do
+			if austStats.isResistanceStat(key) and value>0 and value<60000 then
+				onlyKey, count=key, count+1
+			end
+		end
+		if count==1 then
+			local res=vars.normalEnchantResistance[index]
+			res[onlyKey+1]=math.max(res[onlyKey+1] or 0, austStats.pctPart(bonuses.Stats[onlyKey]))
+		end
 	end
 	for key,value in pairs(bonuses.Skills) do
 		tab[key+50]=(tab[key+50] or 0)+value
@@ -3215,9 +3251,25 @@ end
 local function addLuckRes(pl, tab)
 	local luck=tab[7]+pl.LuckBase+pl.LuckBonus
 	local luckEff=Game.GetStatisticEffect(luck)
+	--Austerity: Luck counts in full (zzzzzzMaw_AusterityStats.lua)
+	if MawAusterityStats and MawAusterityStats.on() then
+		luckEff=MawAusterityStats.luckResistance(luck)
+	end
 	for i=11, 16 do
 		tab[i]=tab[i]+luckEff -- -penalty
 	end
+end
+
+--phase 2, Austerity: Accuracy/2 to melee and ranged attack instead of its statistic
+--effect, which the engine already adds (zzzzzzMaw_AusterityStats.lua)
+local function addAccuracyAttack(pl, tab)
+	if not (MawAusterityStats and MawAusterityStats.on()) then
+		return
+	end
+	local accuracy=tab[5]+pl.AccuracyBase+pl.AccuracyBonus
+	local extra=MawAusterityStats.accuracyAttack(accuracy)-Game.GetStatisticEffect(accuracy)
+	tab[40]=tab[40]+extra
+	tab[44]=tab[44]+extra
 end
 
 --phase 2: endurance + bodybuilding HP into tab[8]; also fills hpStatsMap
@@ -3538,7 +3590,7 @@ function itemStats(index)
 			local bonus,power=GetEnc2(it)
 			collectEnchant(index, it, bonus, power, tab, true)
 		end
-		collectEquipEffects(it, tab)
+		collectEquipEffects(index, it, tab)
 		collectArtifactBonuses(pl, index, it, tab)
 		if it.Bonus2==36 then
 			gotShieldEnchant=true
@@ -3562,6 +3614,7 @@ function itemStats(index)
 	applyDragonMult(pl, tab)
 	local enduranceStatBuff=addBuffStats(pl, tab)
 	addLuckRes(pl, tab)
+	addAccuracyAttack(pl, tab)
 	addHP(pl, id, tab, enduranceStatBuff)
 	addMana(pl, tab)
 	addSlotAttackRows(pl, tab)

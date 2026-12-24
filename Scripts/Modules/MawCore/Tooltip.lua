@@ -21,6 +21,24 @@ local function resistancePercent(roll, it)
 	return Formulas.reductionPercent(Formulas.resistanceEnchantPower(roll, GetItemEquipStat(it)==10))
 end
 
+--Austerity (zzzzzzMaw_AusterityStats.lua): a resistance enchant is a + resistance, and
+--its item reduction is worked out from that value. Returns nil outside Austerity.
+local function austerityResistanceText(roll, it, legendary16)
+	local S = MawAusterityStats
+	if not (S and S.on()) then
+		return nil
+	end
+	local value = Formulas.resistanceEnchantPower(roll, GetItemEquipStat(it)==10)
+	local pct = S.pctPart(value)*(legendary16 and 1.5 or 1)
+	return round(value) .. " (" .. Formulas.reductionPercent(pct) .. "% item reduction)"
+end
+
+--Austerity: AC enchants count double
+local function austerityACMult()
+	local S = MawAusterityStats
+	return (S and S.on()) and S.AC_MULT or 1
+end
+
 local sections = {}
 local seq = 0
 
@@ -258,42 +276,52 @@ local function tooltipEnchantStats(t)
 			if t.Item.Bonus>0 then
 				local power=t.Item.BonusStrength
 				if t.Item.Bonus==8 or t.Item.Bonus==9 then
-					local mult=GetSlotMult(it)
-					power=round(power*(1+math.min(power/50/mult,5)))
+					--the same call collectEnchant makes (Austerity doubles it)
+					power=round(Formulas.vitalityEnchantPower(power, GetSlotMult(it)))
 				end
 				if t.Item:T().EquipStat==5 and t.Item:T().Mod2==0 then
 					power=math.ceil(power*1.5)
 				end
+				if t.Item.Bonus==10 then
+					power=power*austerityACMult()
+				end
 				if t.Item.Bonus>=11 and t.Item.Bonus<=16 then
+					local legendary16=false
 					local id=Game.CurrentPlayer
 					if id>=0 and id<=Party.High then
 						local index=Party[id]:GetIndex()
 						if vars.legendaries and vars.legendaries[index] and table.find(vars.legendaries[index], 16) then
-							power=power*1.5
+							legendary16=true
 						end
 					end
-					power=resistancePercent(power+10, t.Item) .. "%"
+					power=austerityResistanceText(power+10, t.Item, legendary16)
+						or resistancePercent((legendary16 and power*1.5 or power)+10, t.Item) .. "%"
 				end
 				t.Enchantment = itemStatName[t.Item.Bonus] .. " +" .. power
 			end
 			if HasEnc2(t.Item) then
 				local bonus,strength=GetEnc2(t.Item)
 				if bonus==8 or bonus==9 then
-					local mult=GetSlotMult(it)
-					strength=round(strength*(1+math.min(strength/50/mult,5)))
+					strength=round(Formulas.vitalityEnchantPower(strength, GetSlotMult(it)))
 				end
 				if t.Item:T().EquipStat==5 and t.Item:T().Mod2==0 then
 					strength=math.ceil(strength*1.5)
-				end				
+				end
+				if bonus==10 then
+					strength=strength*austerityACMult()
+				end
 				if bonus>=11 and bonus<=16 then
+					local legendary16=false
 					local id=Game.CurrentPlayer
 					if id>=0 and id<=Party.High then
 						local index=Party[id]:GetIndex()
 						if vars.legendaries and vars.legendaries[index] and table.find(vars.legendaries[index], 16) then
-							strength=strength*1.5
+							legendary16=true
 						end
 					end
-					strength=resistancePercent(strength+10, t.Item) .. "%"
+					--Austerity: second enchants grant the raw strength, no +10 (collectEnchant)
+					strength=austerityResistanceText(strength, t.Item, legendary16)
+						or resistancePercent((legendary16 and strength*1.5 or strength)+10, t.Item) .. "%"
 				end
 				if itemStatName[bonus] then
 					t.Enchantment = itemStatName[bonus] .. " +" .. strength .. "\n" .. t.Enchantment
@@ -306,9 +334,13 @@ local function tooltipEnchantStats(t)
 					if stat==8 or stat==9 then
 						strength=round(MawCore.Formulas.vitalityEnchantPower(strength, GetSlotMult(t.Item)))
 					end
+					if stat==10 then
+						strength=strength*austerityACMult()
+					end
 					if stat>=11 and stat<=16 then
 						--second enchants grant the raw strength, no +10 (collectEnchant)
-						strength=resistancePercent(strength, t.Item) .. "%"
+						strength=austerityResistanceText(strength, t.Item)
+							or resistancePercent(strength, t.Item) .. "%"
 					end
 					txt=baseStatName[bonus] .. " +" .. strength .. "\n" .. t.Enchantment
 					t.Enchantment = StrColor(100,100,100, txt)

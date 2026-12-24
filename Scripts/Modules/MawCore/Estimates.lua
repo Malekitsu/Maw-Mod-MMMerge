@@ -327,6 +327,11 @@ local function computeHealth(lvl)
 	--flat HP enchants: they roll on their own curve, not the per-level one
 	local strength = GetMaxEnchantStrength(lvl)
 	local flatBonus = statEnchantPower(lvl)*(1 + math.min(strength/50, 5))
+	--Austerity: HP enchants count double (zzzzzzMaw_AusterityStats.lua)
+	local austStats = (MawAusterityStats and MawAusterityStats.on() and MawAusterityStats)
+	if austStats then
+		flatBonus = flatBonus*austStats.HPSP_MULT
+	end
 
 	--endurance and bodybuilding both buy extra HP on every level
 	local enduranceEffect = stat/5
@@ -383,6 +388,11 @@ local function computeMana(lvl, perLevel)
 
 	local strength = GetMaxEnchantStrength(lvl)
 	local flatBonus = statEnchantPower(lvl, true)*(1 + math.min(strength/50, 5))
+	--Austerity: SP enchants count double (zzzzzzMaw_AusterityStats.lua)
+	local austStats = (MawAusterityStats and MawAusterityStats.on() and MawAusterityStats)
+	if austStats then
+		flatBonus = flatBonus*austStats.HPSP_MULT
+	end
 
 	local pool = BASE_SP + perLevel*(lvl + 2*statEffect + skill*gradualRow(MED_PER_RANK, skill, mastery)) + flatBonus
 	local enlightenment = gradualRow(MawCore.Formulas.enlightenmentManaPerSkill, skill, mastery)/100*skill
@@ -526,10 +536,24 @@ local function estimateArmorClass(lvl)
 	return estimateWornArmor(lvl)*(legendary + armorMult) + stoneskin
 end
 
+--the resistance enchant the average character carries for an element: ring strength
+local function averageItemResistance(level)
+	return MawCore.Formulas.resistanceEnchantPower(GetMaxEnchantStrength(level), true)*gearedFraction(level)
+end
+
 local function estimateResistance(lvl)
 	local skill = estimateSkill(lvl)
 	local mastery = masteryPerLevel(lvl)
 	local resMult = gradualRow(skillItemRes[const.Skills.Chain], skill, mastery)*skill/100
+	local austStats = (MawAusterityStats and MawAusterityStats.on() and MawAusterityStats)
+	if austStats then
+		--Austerity (zzzzzzMaw_AusterityStats.lua): the resistance enchant is a + resistance
+		--that body-armor skill multiplies, and Luck counts in full
+		return estimateWornArmor(lvl)*resMult
+			+ averageItemResistance(lvl)*(1 + resMult)
+			+ buffFlat(const.Spells.FireResistance, skill, mastery, lvl)
+			+ austStats.luckResistance(estimateStat(lvl))
+	end
 	--the six element buffs all carry the same numbers; one stands for all
 	return estimateWornArmor(lvl)*resMult
 		+ buffFlat(const.Spells.FireResistance, skill, mastery, lvl)
@@ -539,7 +563,12 @@ end
 local LEGENDARY_16_RESISTANCE = 0.5
 
 local function estimateEnchantResistance(level)
-	local power = MawCore.Formulas.resistanceEnchantPower(GetMaxEnchantStrength(level), true)*gearedFraction(level)
+	local power = averageItemResistance(level)
+	local austStats = (MawAusterityStats and MawAusterityStats.on() and MawAusterityStats)
+	if austStats then
+		--Austerity: the item reduction of a one-element resistance
+		power = austStats.pctPart(power)
+	end
 	return power*(1 + LEGENDARY_16_RESISTANCE*legendaryRamp(level))
 end
 
@@ -701,7 +730,8 @@ function getPlayerEstimatedAttack(lvl)
 	return (wDmg-wDice-wFlat)/2 + wFlat
 		+ GetGradualMasteryValue(skillAttack[const.Skills.Sword], meleeSkill, masteryForSkill(meleeSkill))*meleeSkill
 		+ GetGradualMasteryValue(armsmasterSkill.Attack, skill, m)*skill
-		+ Game.GetStatisticEffect(estimateStat(lvl))
+		+ ((MawAusterityStats and MawAusterityStats.on() and MawAusterityStats) and MawAusterityStats.accuracyAttack(estimateStat(lvl))	--Austerity: Accuracy/2
+			or Game.GetStatisticEffect(estimateStat(lvl)))
 		+ buffFlat(const.Spells.Bless, skill, m, lvl)
 end
 
