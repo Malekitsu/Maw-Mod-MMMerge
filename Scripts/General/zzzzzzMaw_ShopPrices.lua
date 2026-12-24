@@ -2,9 +2,10 @@
 -- Other modes keep MAW's prices (zzMaw-Items.lua, zzMAW-Skills.lua); every handler here
 -- returns at once outside Austerity.
 --
--- Merchant factor F = 1 + (5 x best mastery + total skill x best mastery)/100
+-- Merchant factor F = 1 + (5 x best mastery + sum of skill x mastery)/100
 --   best mastery = the highest Merchant mastery in the party (Novice 1 .. GM 4),
---   total skill  = every party member's Merchant skill level, items included, added up.
+--   skill x mastery = each party member's Merchant skill level (items included) times
+--   that member's own mastery, added up over the party.
 --   No Merchant in the party: F = 1.
 -- Buying (any shop or guild):  item value^1.15 / F
 -- Selling:                     item value^0.85 x F   (no cap at the item's value)
@@ -65,14 +66,15 @@ local function isShop(id)
 	return h and SHOP_TYPES[h.Type] or false
 end
 
--- best mastery (0..4) and the party's total Merchant skill
+-- best mastery (0..4) and the party's Merchant skill x mastery, each member's own mastery
 function P.merchantSkill()
 	local best, total = 0, 0
 	for i = 0, Party.High do
 		local s, m = SplitSkill(Party[i]:GetSkill(const.Skills.Merchant))
 		if s > 0 and m > 0 then
-			total = total + s
-			best = math.max(best, math.min(m, 4))
+			m = math.min(m, 4)
+			total = total + s*m
+			best = math.max(best, m)
 		end
 	end
 	return best, total
@@ -84,7 +86,7 @@ function P.merchantFactor()
 	if best == 0 then
 		return 1
 	end
-	return 1 + (P.MASTERY_PCT*best + total*best)/100
+	return 1 + (P.MASTERY_PCT*best + total)/100
 end
 
 function P.partyLevel()
@@ -199,10 +201,10 @@ end)
 
 -- Merchant skill text: Austerity's rule while an Austerity game is loaded
 local MERCHANT_TEXT = {
-	"Austerity: every party member's Merchant skill counts, times the party's best mastery. "
+	"Austerity: every party member's Merchant skill counts, times that member's own mastery. "
 		.. "Shops sell items at value^1.15 and buy them at value^0.85. Everything the party pays for "
-		.. "(items, training, identify, repair, shop renew) is divided by 1 + (5 x best mastery + "
-		.. "total skill x best mastery)%, and what shops pay is multiplied by the same.",
+		.. "(items, training, identify, repair, shop renew) is divided by 1 + (5 x the party's best "
+		.. "mastery + the sum of skill x mastery)%, and what shops pay is multiplied by the same.",
 	"+5%, skill counts x1",
 	"+10%, skill counts x2",
 	"+15%, skill counts x3",
