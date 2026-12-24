@@ -172,9 +172,16 @@ function events.PlayerCastSpell(t)
 	end
 	for i=0,Party.High do
 		if Party[i]:GetIndex()==t.PlayerIndex then
-			ascension(i)
-			if not t.IsSpellScroll then
-				t.SPCost=select(2, Merge.Functions.EnoughSP(t.SpellId, t.Player))
+			if t.MeleeDirect then
+				--a melee school ability (MawCore/MeleeSchool.lua, which runs first and marks it):
+				--always free, and Ascension has no say in it. Re-running Ascension here would
+				--rewrite the cost of the spell an ability borrows for its one free cast.
+				t.SPCost=0
+			else
+				ascension(i)
+				if not t.IsSpellScroll then
+					t.SPCost=select(2, Merge.Functions.EnoughSP(t.SpellId, t.Player))
+				end
 			end
 		end
 	end

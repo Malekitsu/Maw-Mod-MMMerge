@@ -308,6 +308,21 @@ end
 ----------------------------------
 --data and formulas live in MawCore/Classes.lua, with the handlers that use them
 
+--Dragon Ability text; set again on every map load, as Austerity is only known once a game is loaded
+function dragonAbilityDesc()
+	local dragonBreath=MawCore.Classes.dragonBreath
+	if vars and vars.AusterityMode then
+		local C=MawCore.Classes
+		Skillz.setDesc(23,1,"Dragons are powerful creatures with innate abilities.\nLike the racial abilities of Dark Elves and Vampires, Dragon abilities are cast like spells, but are acquired like skills. Dragons begin able to cast Fear, the gain a second breath weapon, Flight and Wing Bugget at expert, master and grandmaster rankings.\n\nBreath damage is " .. C.AUSTERITY_DRAGON_ADD/2 .. " + level^" .. C.AUSTERITY_DRAGON_EXP .. "/" .. C.AUSTERITY_DRAGON_DIV*2 .. " and total damage is increased by " .. dragonBreath.Damage[1] .. "-" .. dragonBreath.Damage[2] .. "-" .. dragonBreath.Damage[3] .. "-" .. dragonBreath.Damage[4] .. "% at novice, expert, master and grandmaster rankings per point of skill in Dragon Ability.\nEach point in the skill increases damage by 2% and recovery time by 1.5%.\nBreath damage is multiplied by " .. dragonBreath.Mult[3] .. " at master and " .. dragonBreath.Mult[4] .. " at grandmaster.")
+		return
+	end
+	Skillz.setDesc(23,1,"Dragons are powerful creatures with innate abilities.\nLike the racial abilities of Dark Elves and Vampires, Dragon abilities are cast like spells, but are acquired like skills. Dragons begin able to cast Fear, the gain a second breath weapon, Flight and Wing Bugget at expert, master and grandmaster rankings.\n\nBreath damage is 5 + 1 per level (up to level 600, or 900 in madness) and total damage is increased by " .. dragonBreath.Damage[1] .. "-" .. dragonBreath.Damage[2] .. "-" .. dragonBreath.Damage[3] .. "-" .. dragonBreath.Damage[4] .. "% at novice, expert, master and grandmaster rankings per point of skill in Dragon Ability.\nEach point in the skill increases damage by 2% and recovery time by 1.5%.\nBreath damage is multiplied by " .. dragonBreath.Mult[3] .. " at master and " .. dragonBreath.Mult[4] .. " at grandmaster."  )
+end
+
+function events.LoadMap()
+	dragonAbilityDesc()
+end
+
 function events.GameInitialized2()
 	local dragonFang, dragonBreath, dragonScales =
 		MawCore.Classes.dragonFang, MawCore.Classes.dragonBreath, MawCore.Classes.dragonScales
@@ -324,7 +339,7 @@ function events.GameInitialized2()
 	Game.Classes.SPFactor[11]=0
 	Game.Classes.SPStats[11]=3
 	
-	Skillz.setDesc(23,1,"Dragons are powerful creatures with innate abilities.\nLike the racial abilities of Dark Elves and Vampires, Dragon abilities are cast like spells, but are acquired like skills. Dragons begin able to cast Fear, the gain a second breath weapon, Flight and Wing Bugget at expert, master and grandmaster rankings.\n\nBreath damage is 5 + 1 per level (up to level 600, or 900 in madness) and total damage is increased by " .. dragonBreath.Damage[1] .. "-" .. dragonBreath.Damage[2] .. "-" .. dragonBreath.Damage[3] .. "-" .. dragonBreath.Damage[4] .. "% at novice, expert, master and grandmaster rankings per point of skill in Dragon Ability.\nEach point in the skill increases damage by 2% and recovery time by 1.5%.\nBreath damage is multiplied by " .. dragonBreath.Mult[3] .. " at master and " .. dragonBreath.Mult[4] .. " at grandmaster."  )
+	dragonAbilityDesc()
 	--skill text: one row per mastery from the dragonFang/dragonScales tables
 	local function fangRow(m)
 		return string.format("      %s|     %s|",dragonFang.Attack[m],dragonFang.Damage[m])
