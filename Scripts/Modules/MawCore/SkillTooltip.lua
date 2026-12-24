@@ -773,6 +773,10 @@ local function registerClassBuilders()
 	--slots don't overlap it)
 	local dragonSlots={
 		[33]={[1]=function(pl)
+			if vars.AusterityMode then
+				local C=MawCore.Classes
+				return "Dragons can use their fangs to deal atrocious damage to enemies. Damage is " .. C.AUSTERITY_DRAGON_ADD .. " + level^" .. C.AUSTERITY_DRAGON_EXP .. "/" .. C.AUSTERITY_DRAGON_DIV .. " (" .. math.floor(C.dragonBase(pl)) .. " now). Fang skill increases this amount by a percentage based on mastery and skill level.\n\nWhenever this skill is below dragon skill it will push monsters away\n+ Fangs and + Scales from rings, amulet and gauntlets count " .. DRAGON_ITEM_SKILL_MULT_AUSTERITY .. " times.\n" .. "\n------------------------------------------------------------\n            Attack| Dmg|"
+			end
 			local cap=vars.madnessMode and 900 or 600
 			return "Dragons can use their fangs to deal atrocious damage to enemies. Damage is 10 + 2 per level (up to level " .. cap .. "). Fang skill increases this amount by a percentage based on mastery and skill level.\n\nWhenever this skill is below dragon skill it will push monsters away\nEach point in the skill increases damage by 3% and recovery time by 1.5%.\n" .. "\n------------------------------------------------------------\n            Attack| Dmg|"
 		end,

@@ -3162,17 +3162,20 @@ local function addArmorSkillAC(pl, tab)
 	end
 end
 
---phase 2: dragons triple their item-derived stats and resistances
+--phase 2: dragons triple their item-derived stats and resistances, and + Scales / + Fangs
+--(x3, Austerity x1.5)
+DRAGON_ITEM_SKILL_MULT_AUSTERITY = 1.5
 local function applyDragonMult(pl, tab)
 	if Game.CharacterPortraits[pl.Face].Race==const.Race.Dragon then
 		for i=1,16 do
 			tab[i]=tab[i]*3
 		end
+		local skillMult=vars.AusterityMode and DRAGON_ITEM_SKILL_MULT_AUSTERITY or 3
 		if tab[82] then
-			tab[82]=tab[82]*3
+			tab[82]=math.floor(tab[82]*skillMult+0.5)	--whole ranks
 		end
 		if tab[83] then
-			tab[83]=tab[83]*3
+			tab[83]=math.floor(tab[83]*skillMult+0.5)	--whole ranks
 		end
 	end
 end

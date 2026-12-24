@@ -667,11 +667,29 @@ local function dragonEffLevel(pl)
 	end
 	return math.min(lvl,cap)
 end
+--Austerity: bite and breath grow from level^1.25/2.5 + 10 instead of 2 x level + 10, with no
+--level cap (Scales keep dragonEffLevel); the level is halved the same way when it runs far
+--ahead of the party
+Classes.AUSTERITY_DRAGON_EXP = 1.25
+Classes.AUSTERITY_DRAGON_DIV = 2.5
+Classes.AUSTERITY_DRAGON_ADD = 10
+local function dragonBase(pl)
+	if not vars.AusterityMode then
+		return dragonEffLevel(pl)*2 + 10
+	end
+	local bolster=getPartyLevel(4)+1
+	local lvl=pl.LevelBase
+	if pl.LevelBase/bolster>1.2 then
+		lvl=math.min(pl.LevelBase/2,bolster)
+	end
+	return math.max(lvl, 0)^Classes.AUSTERITY_DRAGON_EXP/Classes.AUSTERITY_DRAGON_DIV + Classes.AUSTERITY_DRAGON_ADD
+end
+Classes.dragonBase = dragonBase
 local function dragonHitDamage(pl, skill, damageRow)
 	local s, m = SplitSkill(pl:GetSkill(skill))
 	local might=pl:GetMight()
 	local mightEffect=Game.GetStatisticEffect(might)
-	local bonus= (1 + (damageRow[m]) * s / 100)  * (dragonEffLevel(pl) * 2 +10)
+	local bonus= (1 + (damageRow[m]) * s / 100)  * dragonBase(pl)
 	return bonus*(1+might/1000)+(mightEffect*might/1000), s, m
 end
 local function dragonFangDamage(pl, mult)
@@ -681,7 +699,10 @@ local function dragonFangDamage(pl, mult)
 		local hs, hm=getBuffSkill(51, pl)
 		heroismMult=GetBuffMultiplier(const.Spells.Heroism, hs, hm)
 	end
-	return round(damage*(1+heroismMult)*mult*(1+s*dragonDamagePerSkill))
+	--Austerity: Fangs grow in a straight line (no extra 3% per point, and no 1.5% slower per
+	--point in GetAttackDelay below)
+	local perSkill=vars.AusterityMode and 1 or (1+s*dragonDamagePerSkill)
+	return round(damage*(1+heroismMult)*mult*perSkill)
 end
 local function dragonBreathDamage(pl, mult)
 	local damage, s, m = dragonHitDamage(pl, const.Skills.DragonAbility, dragonBreath.Damage)
@@ -742,7 +763,7 @@ function Classes.start()
 				local s, m = SplitSkill(t.Player:GetSkill(const.Skills.DragonAbility))
 				t.Result=t.Result * (1+dragonRecoveryPerSkill*s)
 				useBreathCooldown=false
-			else
+			elseif not vars.AusterityMode then	--Austerity: Fangs don't slow the bite
 				local s, m = SplitSkill(t.Player:GetSkill(const.Skills.Unarmed))
 				t.Result=t.Result * (1+dragonRecoveryPerSkill*s)
 			end
