@@ -3,6 +3,13 @@
 -- Scrolls cast at the reader's level as their rank (at most 1023, the most a rank can hold),
 -- at Grandmaster. With the Buff Rework on, a buff scroll gives the buff at that rank and the
 -- reader's level, under the usual buff caps (getCasterBuffSkill in zzMaw-Spells).
+-- A scroll's buff lasts SCROLL_BUFF_TIME (2 game hours, about 4 real minutes of walking;
+-- resting and travel use it up), wherever you go: with the Buff Rework on it is kept across
+-- maps until then (MAW otherwise drops pedestal and scroll buffs on entering another outdoor
+-- map) and ended when the time is up. Buffs the Buff Rework doesn't keep (Fly, Invisibility),
+-- and every scroll buff with the Buff Rework off, have the timed buffs the scroll set cut to
+-- that time. Recasting the buff yourself, or a pedestal, takes it over. Pedestal and temple
+-- buffs are unchanged.
 --
 -- Wands
 --   * never run out: a shot at 1 charge leaves it at 1 charge;
@@ -19,6 +26,7 @@
 -- Other modes keep the game's scrolls and wands.
 
 local SCROLL_MASTERY = 4
+local SCROLL_BUFF_TIME = 2*const.Hour
 local MAX_RANK = 1023				-- Merge keeps a rank in the low 10 bits of a skill word
 local WAND_SKILL, WAND_MASTERY = 8, 1		-- what the game queues a wand shot with (mm8.exe 0x42DAE5)
 local WAND_BONUS_ABOVE = 2			-- more charges than this before the shot: more damage
@@ -117,6 +125,114 @@ local function wandCast(t, charges)
 end
 
 ---------------------------------------------------------------------------------------------
+-- a scroll's buff lasts SCROLL_BUFF_TIME
+---------------------------------------------------------------------------------------------
+
+local function buffRework()
+	return vars.MAWSETTINGS ~= nil and vars.MAWSETTINGS.buffRework == "ON"
+end
+
+-- every buff's expiry now, keyed "p:<party buff>" and "c:<roster index>:<buff>"
+local function buffTimes()
+	local t = {}
+	for i, b in Party.SpellBuffs do
+		t["p:" .. i] = b.ExpireTime
+	end
+	for _, pl in Party do
+		local id = pl:GetIndex()
+		for i, b in pl.SpellBuffs do
+			t["c:" .. id .. ":" .. i] = b.ExpireTime
+		end
+	end
+	return t
+end
+
+local function buffAt(key)
+	local i = key:match("^p:(%d+)$")
+	if i then
+		return Party.SpellBuffs[tonumber(i)]
+	end
+	local id, b = key:match("^c:(%d+):(%d+)$")
+	if id then
+		return Party.PlayersArray[tonumber(id)].SpellBuffs[tonumber(b)]
+	end
+end
+
+-- Buff Rework off: the buffs a scroll just set are the ones whose expiry moved when it was
+-- read (looked for over the next few frames, the cast lands after this event); they are cut
+-- to end at `ends`
+local function cutScrollBuffs(before, ends, tries)
+	local found = false
+	for key, expire in pairs(buffTimes()) do
+		if expire ~= before[key] and expire > Game.Time then
+			local ok, b = pcall(buffAt, key)
+			if ok and b and b.ExpireTime > ends then
+				b.ExpireTime = ends
+			end
+			found = true
+		end
+	end
+	if not found and tries > 0 then
+		RunNextTick(function()
+			cutScrollBuffs(before, ends, tries - 1)
+		end)
+	end
+end
+
+local function watchScrollBuffs(ends)
+	local before = buffTimes()
+	RunNextTick(function()
+		cutScrollBuffs(before, ends, 10)
+	end)
+end
+
+-- Buff Rework on: the scroll's buffs are vars.mawbuff entries holding a map name (zzMaw-Spells);
+-- vars.scrollBuffEnds[spell] is when each one ends
+local function forget(spell)
+	if vars.scrollBuffSkill then
+		vars.scrollBuffSkill[spell] = nil
+	end
+	vars.scrollBuffEnds[spell] = nil
+end
+
+local function checkScrollBuffs(retag)
+	if not (active() and vars.scrollBuffEnds and vars.mawbuff) then
+		return
+	end
+	local changed = false
+	for spell, ends in pairs(vars.scrollBuffEnds) do
+		local where = vars.mawbuff[spell]
+		if type(where) == "number" or type(where) == "table" or where == "Temple" then
+			forget(spell)	-- recast by a character or at a temple: not the scroll's any more
+		elseif Game.Time >= ends or not buffRework() then
+			if type(where) == "string" then
+				vars.mawbuff[spell] = false
+				changed = true
+			end
+			forget(spell)
+		elseif retag and where ~= Map.Name then
+			--MAW drops pedestal and scroll buffs on entering another outdoor map (LoadMap in
+			--zzMaw-Spells, which runs before this file): a scroll's buff is kept until it ends
+			vars.mawbuff[spell] = Map.Name
+			changed = true
+		end
+	end
+	if changed and buffRework() and mawBuffApply then
+		mawBuffApply()
+	end
+end
+
+function events.LoadMap()
+	checkScrollBuffs(true)
+end
+
+function events.GameInitialized2()
+	MawCore.Scheduler.every("scrolls/buffEnds", 2000, function()
+		checkScrollBuffs(false)
+	end)
+end
+
+---------------------------------------------------------------------------------------------
 -- scrolls and wands at cast time
 ---------------------------------------------------------------------------------------------
 
@@ -129,11 +245,25 @@ function events.PlayerCastSpell(t)
 		t.Skill, t.Mastery = math.min(level, MAX_RANK), SCROLL_MASTERY
 		vars.scrollBuffSkill = vars.scrollBuffSkill or {}
 		vars.scrollBuffSkill[t.SpellId] = {t.Skill, SCROLL_MASTERY, level}
+		local ends = Game.Time + SCROLL_BUFF_TIME
+		local id = t.SpellId
+		-- the buffs the Buff Rework keeps in vars.mawbuff (zzMaw-Spells)
+		if buffRework() and (buffSpell and buffSpell[id] or utilitySpell and utilitySpell[id]) then
+			vars.scrollBuffEnds = vars.scrollBuffEnds or {}
+			vars.scrollBuffEnds[t.SpellId] = ends
+		else
+			watchScrollBuffs(ends)
+		end
 		return
 	end
 	-- a pedestal's buff takes the slot a scroll's buff had (both are kept by map name)
-	if t.TargetKind == 4 and vars.scrollBuffSkill then
-		vars.scrollBuffSkill[t.SpellId] = nil
+	if t.TargetKind == 4 then
+		if vars.scrollBuffSkill then
+			vars.scrollBuffSkill[t.SpellId] = nil
+		end
+		if vars.scrollBuffEnds then
+			vars.scrollBuffEnds[t.SpellId] = nil
+		end
 	end
 	local p = pendingWand[t.PlayerIndex]
 	pendingWand[t.PlayerIndex] = nil
