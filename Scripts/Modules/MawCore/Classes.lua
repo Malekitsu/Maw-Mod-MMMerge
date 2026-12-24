@@ -729,8 +729,9 @@ function Classes.start()
 			t.Result=t.Result+bonus
 		end
 		
-		--no mana from items
-		if t.Stat==const.Stats.SpellPoints then
+		--no mana from items for the Dragon class (its SP comes from bites); a dragon of another
+		--class keeps what items give (SP enchants, Enlightenment, the second stat effect)
+		if t.Stat==const.Stats.SpellPoints and (t.Player.Class==const.Class.Dragon or t.Player.Class==const.Class.GreatWyrm) then
 			t.Result=0
 		end
 	end
