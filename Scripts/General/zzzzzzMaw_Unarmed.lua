@@ -1,5 +1,5 @@
--- zzzzzzMaw_Unarmed.lua -- Austerity: bare-handed melee damage x (1 + 5% per trained Unarmed rank).
--- Other modes unchanged. Kept out of the stock MAW files: delete this file to undo it.
+-- zzzzzzMaw_Unarmed.lua -- bare-handed melee damage x (1 + 5% per trained Unarmed rank), in every
+-- mode and difficulty (was Austerity only). Kept out of the stock MAW files: delete this file to undo it.
 --
 -- Bare-handed = nothing in either hand (no weapon, no shield), Unarmed at Novice or better,
 -- not a dragon (dragons have their own fang damage). The rank is the trained Unarmed level,
@@ -13,7 +13,7 @@
 local PER_RANK = 0.05
 
 function MawUnarmedBareMult(pl)
-	if not (vars and vars.AusterityMode) or not pl or pl:GetActiveItem(0) or pl:GetActiveItem(1) then
+	if not pl or pl:GetActiveItem(0) or pl:GetActiveItem(1) then
 		return 1
 	end
 	local portrait = Game.CharacterPortraits[pl.Face]
@@ -38,7 +38,7 @@ function events.CalcStatBonusByItems(t)
 end
 
 function events.BuildSkillInformationBox(t)
-	if t.Skill ~= const.Skills.Unarmed or not (vars and vars.AusterityMode) then
+	if t.Skill ~= const.Skills.Unarmed then
 		return
 	end
 	local line = ("\n\nBare-handed (nothing in either hand): melee damage x(1 + %d%% per trained Unarmed rank)."):format(PER_RANK*100)
