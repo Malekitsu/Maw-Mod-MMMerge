@@ -12,7 +12,9 @@
 --   item value = the value shown on the item; in Austerity the shop's own multiplier
 --   and the extra price for enchants on the buy screen are not used.
 -- Identify and repair:         total level^1.75 / F per item
--- Training:                    level^(1.1 + level/1000) / F per character level
+-- Training:                    level^(1.2 + level/1000) x the hall's price multiplier / F
+--                              per character level (the hall's multiplier is its Val in
+--                              2DEvents, 10 to 80; the game's own price is level x Val)
 -- Shop renew (R in a shop):    MAW's renew price / F (zzMaw-Items.lua refreshItems)
 -- Loot filter:                 pays value^0.85, what a shop pays with no Merchant
 --                              (zzMaw-Items.lua getItemValue)
@@ -23,7 +25,8 @@
 --   buy and sell: the engine's two price functions (0x4B66D1 buy, 0x4B6691 sell, both
 --     thiscall(player, value, shop multiplier)) are replaced in Austerity.
 --   training: the engine prices it at 0x4B3107; after its Merchant discount the price is
---     in eax at 0x4B3192 (esi = the player) and is replaced there.
+--     in eax at 0x4B3192 (esi = the player) and is replaced there, before the engine
+--     stores it (an autohook2 there ran after the store and changed nothing).
 --   identify and repair: the engine prices them from the shop's multiplier
 --     (Game.Houses[id].Val) and the Merchant total M (identify = Val*50, repair =
 --     value/(6 - Val), both less M%, never below a third). On the sell, identify and
@@ -40,7 +43,7 @@ P.MASTERY_PCT = 5			-- % per point of the best mastery
 P.BUY_POWER = 1.15
 P.SELL_POWER = 0.85
 P.SERVICE_POWER = 1.75
-P.TRAIN_POWER = 1.1
+P.TRAIN_POWER = 1.2
 P.TRAIN_POWER_PER_LEVEL = 1/1000
 
 local SHOP_TYPES = {[1] = true, [2] = true, [3] = true, [4] = true}	-- weapon, armor, magic, alchemist
@@ -111,10 +114,28 @@ function P.servicePrice()
 	return gold(P.partyLevel()^P.SERVICE_POWER/P.merchantFactor())
 end
 
--- gold to train a character from this level to the next
-function P.trainingPrice(level)
+-- gold to train a character from this level to the next, at a hall with this price
+-- multiplier (default 1)
+function P.trainingPrice(level, hallMult)
 	level = math.max(level or 1, 1)
-	return gold(level^(P.TRAIN_POWER + level*P.TRAIN_POWER_PER_LEVEL)/P.merchantFactor())
+	return gold(level^(P.TRAIN_POWER + level*P.TRAIN_POWER_PER_LEVEL)*(hallMult or 1)/P.merchantFactor())
+end
+
+-- the price multiplier of the training hall the party is in: the same Val the engine
+-- reads (house id from the open dialog)
+function P.hallMult()
+	for _, houseId in ipairs{
+		function() return mem.i4[mem.u4[0x519328] + 0x1c] end,
+		function() return GetCurrentHouse() end,
+	} do
+		local ok, v = pcall(function()
+			return Game.Houses[houseId()].Val
+		end)
+		if ok and v and v > 0 then
+			return v
+		end
+	end
+	return 1
 end
 
 -- the multiplier that makes the engine's formula give the identify/repair price above
@@ -192,10 +213,11 @@ mem.hookfunction(0x4B6691, 1, 2, function(d, def, pl, value, mult)
 	return def(pl, value, mult)
 end)
 
--- training: the discounted price is in eax, esi is the player (level at +0x372)
-mem.autohook2(0x4B3192, function(d)
+-- training: the discounted price is in eax, esi is the player (level at +0x372); replaced
+-- before the engine stores it in the caller's variable
+mem.autohook(0x4B3192, function(d)
 	if austerity() then
-		d.eax = P.trainingPrice(mem.i2[d.esi + 0x372])
+		d.eax = math.min(P.trainingPrice(mem.i2[d.esi + 0x372], P.hallMult()), 0x7FFFFFFF)
 	end
 end)
 
@@ -240,8 +262,8 @@ end
 function P.report()
 	local best, total = P.merchantSkill()
 	local L = P.partyLevel()
-	return string.format("Merchant best mastery %d, total skill %d: F = %.2f | identify/repair %d gold, "
-		.. "training at level %d: %d gold | value 1000 buys for %d, sells for %d",
-		best, total, P.merchantFactor(), P.servicePrice(), L, P.trainingPrice(L),
+	return string.format("Merchant best mastery %d, skill x mastery %d: F = %.2f | identify/repair %d gold, "
+		.. "training at level %d: %d gold in a x30 hall | value 1000 buys for %d, sells for %d",
+		best, total, P.merchantFactor(), P.servicePrice(), L, P.trainingPrice(L, 30),
 		P.buyPrice(1000), P.sellPrice(1000))
 end
